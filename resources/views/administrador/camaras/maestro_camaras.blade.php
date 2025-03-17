@@ -2336,7 +2336,7 @@
                 $.ajax({
                     url: '/administrador/camara/detalle/' + camaraId,
                     method: 'GET',
-                    success: function(response) {
+                    success: function(response) { 
                         camara_selected = response;
                         console.log('Datos recibidos:', response);
 
