@@ -58,11 +58,17 @@ return [
             'ignore_exceptions' => false,
         ],
 
-        'single' => [
+        /*'single' => [
             'driver' => 'single',
             'path' => storage_path('logs/laravel.log'),
             'level' => env('LOG_LEVEL', 'debug'),
             'replace_placeholders' => true,
+        ],*/
+
+        'single' => [
+            'driver' => 'single',
+            'path' => storage_path('logs/test.log'),  // Asegúrate de que esté apuntando a test.log
+            'level' => env('LOG_LEVEL', 'debug'),
         ],
 
         'daily' => [
