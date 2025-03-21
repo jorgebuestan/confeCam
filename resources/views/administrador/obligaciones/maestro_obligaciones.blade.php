@@ -932,7 +932,7 @@
 
 
                 $.ajax({
-                    url: '/confeCam/administradorobligacion/detalle/' + obligacionId,
+                    url: '/confeCam/administrador/obligacion/detalle/' + obligacionId,
                     method: 'GET',
                     success: function(response) {
                         console.log('Datos recibidos:', response);
@@ -998,7 +998,7 @@
 
                 if (result.isConfirmed) {
                     $.ajax({
-                        url: '/confeCam/administradorobligacion/eliminar/' + obligacionId,
+                        url: '/confeCam/administrador/obligacion/eliminar/' + obligacionId,
                         method: 'POST',
                         data: {
                             _token: '{{ csrf_token() }}' // Asegúrate de incluir el token CSRF

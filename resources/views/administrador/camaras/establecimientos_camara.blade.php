@@ -2123,7 +2123,7 @@
 
 
                 $.ajax({
-                    url: '/confeCam/administradorestablecimiento/detalle/' + establecimientoId,
+                    url: '/confeCam/administrador/establecimiento/detalle/' + establecimientoId,
                     method: 'GET',
                     success: function(response) {
                         establecimiento_camara_selected = response;
@@ -2786,7 +2786,7 @@
                     });
                     //alert('Eliminar');
                     $.ajax({
-                        url: '/confeCam/administradorestablecimiento/eliminar/' + establecimientoId,
+                        url: '/confeCam/administrador/establecimiento/eliminar/' + establecimientoId,
                         method: 'POST',
                         data: {
                             _token: '{{ csrf_token() }}' // Asegúrate de incluir el token CSRF

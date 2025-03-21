@@ -745,7 +745,7 @@
                 });
 
                 $.ajax({
-                    url: '/confeCam/administradorobligacion/detalle/' + obligacionId,
+                    url: '/confeCam/administrador/obligacion/detalle/' + obligacionId,
                     method: 'GET',
                     success: function (response) {
                         console.log('Datos recibidos:', response);
@@ -968,7 +968,7 @@
                 }).then((result) => {
                     if (result.isConfirmed) {
                         $.ajax({
-                            url: "/confeCam/administradorobligacion_establecimiento_socio/eliminar/" + id,
+                            url: "/confeCam/administrador/obligacion_establecimiento_socio/eliminar/" + id,
                             type: 'POST',
                             data: {
                                 id: id
@@ -1059,7 +1059,7 @@
                 }
 
                 $.ajax({
-                    url: '/confeCam/administradorobligacion_establecimiento_socio/detalle/' + Id,
+                    url: '/confeCam/administrador/obligacion_establecimiento_socio/detalle/' + Id,
                     method: 'GET',
                     success: function(response) { 
                         establecimiento_socio_selected = response;

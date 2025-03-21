@@ -721,7 +721,7 @@
     <script>
         function showFile(id) {
             $.ajax({
-                url: "{{ url('/confeCam/administradorsocio/file/ver/') }}/" + id,
+                url: "{{ url('/confeCam/administrador/socio/file/ver/') }}/" + id,
                 type: "get",
                 dataType: "html",
                 contentType: false,
