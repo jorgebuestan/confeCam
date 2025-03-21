@@ -250,4 +250,4 @@ Route::middleware(['auth', 'password.change'])->group(function () {
 
 });
 
-require __DIR__ . '/auth.php';
+require __DIR__ . '/auth.php'; 
