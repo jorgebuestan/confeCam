@@ -254,7 +254,7 @@ class SocioController extends Controller
                     'estado_sri' => $socio->datos_tributarios->estado_sri ?? '',
                     'estado' => $estado,
                     'establecimientos' => $socioEstablecimientoArray,
-                    'btn' => '<div class="d-flex justify-content-center align-items-center flex-wrap gap-2"><button class="btn btn-outline-primary btn-sm rounded-pill" title="Archivos" onclick="window.open(\'/confeCam/administradorsocio/documentos/' . $socio->id . '\', \'_blank\')">&nbsp;<i class="fa-solid fa-file"></i>&nbsp;</button>'.
+                    'btn' => '<div class="d-flex justify-content-center align-items-center flex-wrap gap-2"><button class="btn btn-outline-primary btn-sm rounded-pill" title="Archivos" onclick="window.open(\'/confeCam/administrador/socio/documentos/' . $socio->id . '\', \'_blank\')">&nbsp;<i class="fa-solid fa-file"></i>&nbsp;</button>'.
                              '<button class="btn btn-outline-warning btn-sm rounded-pill edit-modal " title="Modificar" data-id="' . $socio->id . '">&nbsp;<i class="fa-solid fa-pencil"></i>&nbsp;</button>' .
                              '<button class="btn btn-outline-danger btn-sm rounded-pill  delete-socio " title="Eliminar" data-id="' . $socio->id . '">&nbsp;<i class="fa-solid fa-trash"></i>&nbsp;</button></div>'
                 ]);

@@ -885,7 +885,7 @@ Documentos registrados por Socio
         
         function showFile(id){
             $.ajax({
-                url: "{{ asset('/confeCam/administradorsocio/file/ver/') }}/"+id,
+                url: "{{ asset('/confeCam/administrador/socio/file/ver/') }}/"+id,
                 type: "get",
                 dataType: "html",
                 contentType: false,
@@ -914,7 +914,7 @@ Documentos registrados por Socio
                 // Si el usuario confirma la eliminación
                 if (result.isConfirmed) {
                     $.ajax({
-                        url: "{{ asset('/confeCam/administradorsocio/file/eliminar/') }}/" + id,
+                        url: "{{ asset('/confeCam/administrador/socio/file/eliminar/') }}/" + id,
                         type: "get",
                         dataType: "html",
                         contentType: false,

@@ -695,7 +695,7 @@
                     }
                 });
                 $.ajax({
-                    url: '/confeCam/administradorentidad_obligacion/detalle/' + obligacionId,
+                    url: '/confeCam/administrador/entidad_obligacion/detalle/' + obligacionId,
                     method: 'GET',
                     success: function(response) {
                         entidad_obligacion_selected = response;
@@ -770,7 +770,7 @@
                         }
                     });
                     $.ajax({
-                        url: '/confeCam/administradorentidades_obligaciones/eliminar/' + obligacionId,
+                        url: '/confeCam/administrador/entidades_obligaciones/eliminar/' + obligacionId,
                         method: 'POST',
                         data: {
                             _token: '{{ csrf_token() }}' // Asegúrate de incluir el token CSRF

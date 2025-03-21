@@ -1013,7 +1013,7 @@
     <script>
         function showFile(id) {
             $.ajax({
-                url: "{{ url('/confeCam/administradorcamara/file/ver/') }}/" + id,
+                url: "{{ url('/confeCam/administrador/camara/file/ver/') }}/" + id,
                 type: "get",
                 dataType: "html",
                 contentType: false,
@@ -2334,7 +2334,7 @@
 
 
                 $.ajax({
-                    url: '/confeCam/administradorcamara/detalle/' + camaraId,
+                    url: '/confeCam/administrador/camara/detalle/' + camaraId,
                     method: 'GET',
                     success: function(response) { 
                         camara_selected = response;
@@ -3496,7 +3496,7 @@
                         }
                     });
                     $.ajax({
-                        url: '/confeCam/administradorcamara/eliminar/' + camaraId,
+                        url: '/confeCam/administrador/camara/eliminar/' + camaraId,
                         method: 'POST',
                         data: {
                             _token: '{{ csrf_token() }}' // Asegúrate de incluir el token CSRF
