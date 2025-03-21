@@ -2151,7 +2151,7 @@
 
 
                 $.ajax({
-                    url: '/administrador/establecimiento_socio/detalle/' + establecimientoId,
+                    url: '/confeCam/administradorestablecimiento_socio/detalle/' + establecimientoId,
                     method: 'GET',
                     success: function(response) {
                         establecimientoSocioSelected = response;
@@ -2818,7 +2818,7 @@
                         }
                     });
                     $.ajax({
-                        url: '/administrador/establecimiento_socio/eliminar/' +
+                        url: '/confeCam/administradorestablecimiento_socio/eliminar/' +
                             establecimientoId,
                         method: 'POST',
                         data: {

@@ -1107,7 +1107,7 @@
                             fecha_desafiliacion
                         } = result.value;
                         $.ajax({
-                            url: "/administrador/adherente_socio/eliminar/" + id,
+                            url: "/confeCam/administradoradherente_socio/eliminar/" + id,
                             type: 'POST',
                             data: {
                                 id_socio_adherente: id,

@@ -1303,7 +1303,7 @@
 
 
                 $.ajax({
-                    url: '/administrador/entidad/detalle/' + entidadId,
+                    url: '/confeCam/administradorentidad/detalle/' + entidadId,
                     method: 'GET',
                     success: function(response) {
                         entidad_selected = response;
@@ -1395,7 +1395,7 @@
                         }
                     });
                     $.ajax({
-                        url: '/administrador/entidad/eliminar/' + entidadId,
+                        url: '/confeCam/administradorentidad/eliminar/' + entidadId,
                         method: 'POST',
                         data: {
                             _token: '{{ csrf_token() }}' // Asegúrate de incluir el token CSRF

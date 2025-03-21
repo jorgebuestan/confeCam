@@ -788,7 +788,7 @@
                 }).then((result) => {
                     if (result.isConfirmed) {
                         $.ajax({
-                            url: "/administrador/obligacion_socio/eliminar/" + id,
+                            url: "/confeCam/administradorobligacion_socio/eliminar/" + id,
                             type: 'POST',
                             data: {
                                 id: id

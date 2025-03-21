@@ -1547,7 +1547,7 @@ function toggleNaturalConRuc(active) {
                 });
 
                 $.ajax({
-                    url: '/administrador/solicitud/detalle/' + solicitudID,
+                    url: '/confeCam/administradorsolicitud/detalle/' + solicitudID,
                     method: 'GET',
                     success: function(response) {
                          

@@ -885,7 +885,7 @@ Documentos registrados por Cámara
         
         function showFile(id){
             $.ajax({
-                url: "{{ asset('/administrador/camara/file/ver/') }}/"+id,
+                url: "{{ asset('/confeCam/administradorcamara/file/ver/') }}/"+id,
                 type: "get",
                 dataType: "html",
                 contentType: false,
@@ -914,7 +914,7 @@ Documentos registrados por Cámara
                 // Si el usuario confirma la eliminación
                 if (result.isConfirmed) {
                     $.ajax({
-                        url: "{{ asset('/administrador/camara/file/eliminar/') }}/" + id,
+                        url: "{{ asset('/confeCam/administradorcamara/file/eliminar/') }}/" + id,
                         type: "get",
                         dataType: "html",
                         contentType: false,
