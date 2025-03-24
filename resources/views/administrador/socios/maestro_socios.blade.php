@@ -721,24 +721,35 @@
     <script>
         function showFile(id) {
             $.ajax({
-                url: "{{ route('admin.ver_doc_socio', ':id') }}".replace(':id', id),
-                type: "GET",
-                dataType: "json", // Cambiado a json para mejor manejo
-            }).done(function(response) {
-                console.log("Respuesta AJAX:", response);
+                url: "{{ url('/administrador/socio/file/ver/') }}/" + id,
+                type: "get",
+                dataType: "html",
+                contentType: false,
+                processData: false
+            }).done(function(res) {
+                console.log("Respuesta AJAX:", res);
 
-                if (response.response && response.response.url) {
-                    let fileUrl = "{{ asset('storage') }}/" + response.response.url;
-                    console.log("Abriendo archivo en:", fileUrl);
-                    window.open(fileUrl, '_blank');
-                } else {
-                    alert("No se pudo cargar el archivo.");
+                try {
+                    let response = JSON.parse(res);
+                    console.log("Objeto parseado:", response);
+
+                    if (response.response && response.response.url) {
+                        let rutaRaiz = window.location.origin;
+                        let fileUrl = rutaRaiz + '/storage/' + response.response.url;
+                        console.log("Abriendo archivo en:", fileUrl);
+                        window.open(fileUrl, '_blank');
+                    } else {
+                        alert("No se pudo cargar el archivo.");
+                    }
+                } catch (e) {
+                    console.error("Error al parsear JSON:", e, res);
+                    alert("Error en la respuesta del servidor.");
                 }
             }).fail(function(error) {
                 console.error("Error en la petición AJAX:", error);
                 alert("Error al obtener el archivo.");
             });
-        }
+        } 
     </script>
 
     <script>
