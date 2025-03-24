@@ -885,13 +885,18 @@ Documentos registrados por Socio
 
         function showFile(id) {
             $.ajax({
-                url: "{{ route('admin.ver_doc_socio', ':id') }}".replace(':id', id),
-                type: "GET",
-                dataType: "json",
-            }).done(function(response) {
-                // Usando asset() para la ruta del storage
-                window.open("{{ asset('storage') }}/" + response.url, '_blank');
-            }).fail(handleAjaxError);
+                url: "{{ asset('/administrador/socio/file/ver/') }}/"+id,
+                type: "get",
+                dataType: "html",
+                contentType: false,
+                processData: false
+            }).done(function(res){
+                url = JSON.parse(res).response.url 
+                var rutaRaiz = window.location.origin;
+                window.open(rutaRaiz+'/storage/'+url,'_blank');
+            }).fail(function(res){
+                console.log(res)
+            });
         }
         
         function deleteArchivo(id){ 
@@ -909,9 +914,9 @@ Documentos registrados por Socio
                 // Si el usuario confirma la eliminación
                 if (result.isConfirmed) {
                     $.ajax({
-                        url: "{{ route('admin.eliminar_archivo_socio', ':id') }}".replace(':id', id),
-                        type: "GET",  // Mantenido como solicitaste
-                        dataType: "json",
+                        url: "{{ asset('/administrador/socio/file/eliminar/') }}/" + id,
+                        type: "get",
+                        dataType: "html",
                         contentType: false,
                         processData: false
                     }).done(function(res){
