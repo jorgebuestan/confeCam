@@ -901,7 +901,7 @@ Documentos registrados por Cámara
         }
          
         function deleteArchivo(id){ 
-            // Muestra un mensaje de confirmación antes de proceder con la eliminación
+            // Muestra un mensaje de confirmación antes de proceder con la eliminación 
             Swal.fire({
                 title: '¿Estás seguro?',
                 text: "¡No podrás recuperar el archivo una vez eliminado!",
