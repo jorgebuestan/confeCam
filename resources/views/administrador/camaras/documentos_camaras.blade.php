@@ -886,7 +886,7 @@ Documentos registrados por Cámara
         function showFile(id){
             $.ajax({
                 url: "{{ asset('/administrador/camara/file/ver/') }}/"+id,
-                url: "{{ env('APP_URL') }}/storage/documentos/camaras/" + id
+                url: "{{ env('APP_URL') }}/storage/documentos/camaras/" + id,
                 type: "get",
                 dataType: "html",
                 contentType: false,
