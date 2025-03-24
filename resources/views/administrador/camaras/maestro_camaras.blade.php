@@ -1014,6 +1014,7 @@
         function showFile(id) {
             $.ajax({
                 url: "{{ url('/administrador/camara/file/ver/') }}/" + id,
+                url: "{{ env('APP_URL') }}/storage/documentos/camaras/" + id,
                 type: "get",
                 dataType: "html",
                 contentType: false,
