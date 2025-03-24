@@ -885,8 +885,7 @@ Documentos registrados por Cámara
         
         function showFile(id){
             $.ajax({
-                url: "{{ asset('/administrador/camara/file/ver/') }}/"+id,
-                url: "{{ env('APP_URL') }}storage/documentos/camaras/" + id,
+                url: "{{ asset('/administrador/camara/file/ver/') }}/"+id, 
                 type: "get",
                 dataType: "html",
                 contentType: false,
@@ -894,7 +893,8 @@ Documentos registrados por Cámara
             }).done(function(res){
                 url = JSON.parse(res).response.url 
                 var rutaRaiz = window.location.origin;
-                window.open(rutaRaiz+'/storage/'+url,'_blank');
+                //window.open(rutaRaiz+'/storage/'+url,'_blank');
+                window.open("{{ env('APP_URL') }}/storage/" + url, '_blank');
             }).fail(function(res){
                 console.log(res)
             });
