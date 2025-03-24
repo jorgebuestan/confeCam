@@ -893,7 +893,7 @@ Documentos registrados por Socio
             }).done(function(res){
                 url = JSON.parse(res).response.url 
                 var rutaRaiz = window.location.origin;
-                window.open(rutaRaiz+'/storage/'+url,'_blank');
+                window.open("{{ env('APP_URL') }}/storage/" + url, '_blank');
             }).fail(function(res){
                 console.log(res)
             });

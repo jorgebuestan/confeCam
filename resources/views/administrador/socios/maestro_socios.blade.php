@@ -722,7 +722,7 @@
         function showFile(id) {
             $.ajax({
                 url: "{{ url('/administrador/socio/file/ver/') }}/" + id,
-                type: "get",
+                type: "GET",
                 dataType: "html",
                 contentType: false,
                 processData: false
@@ -734,8 +734,7 @@
                     console.log("Objeto parseado:", response);
 
                     if (response.response && response.response.url) {
-                        let rutaRaiz = window.location.origin;
-                        let fileUrl = rutaRaiz + '/storage/' + response.response.url;
+                        let fileUrl = "{{ env('APP_URL') }}/storage/" + response.response.url;
                         console.log("Abriendo archivo en:", fileUrl);
                         window.open(fileUrl, '_blank');
                     } else {
@@ -749,7 +748,7 @@
                 console.error("Error en la petición AJAX:", error);
                 alert("Error al obtener el archivo.");
             });
-        } 
+        }
     </script>
 
     <script>
