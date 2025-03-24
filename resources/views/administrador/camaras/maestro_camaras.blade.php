@@ -1013,36 +1013,27 @@
     <script>
         function showFile(id) {
             $.ajax({
-                url: "{{ url('/confeCam/administrador/camara/file/ver/') }}/" + id,
-                type: "get",
-                dataType: "html",
-                contentType: false,
-                processData: false
-            }).done(function(res) {
-                console.log("Respuesta AJAX:", res);
+                url: "{{ route('admin.ver_doc_camara', ':id') }}".replace(':id', id),
+                type: "GET",
+                dataType: "json", // Cambiado a json para manejo más directo
+            }).done(function(response) {
+                console.log("Respuesta AJAX:", response);
 
-                try {
-                    let response = JSON.parse(res);
-                    console.log("Objeto parseado:", response);
-
-                    if (response.response && response.response.url) {
-                        let rutaRaiz = window.location.origin;
-                        let fileUrl = rutaRaiz + '/storage/' + response.response.url;
-                        console.log("Abriendo archivo en:", fileUrl);
-                        window.open(fileUrl, '_blank');
-                    } else {
-                        alert("No se pudo cargar el archivo.");
-                    }
-                } catch (e) {
-                    console.error("Error al parsear JSON:", e, res);
-                    alert("Error en la respuesta del servidor.");
+                if (response.response && response.response.url) {
+                    let rutaRaiz = window.location.origin;
+                    let fileUrl = rutaRaiz + '/storage/' + response.response.url;
+                    console.log("Abriendo archivo en:", fileUrl);
+                    window.open(fileUrl, '_blank');
+                } else {
+                    alert("No se pudo cargar el archivo.");
                 }
-            }).fail(function(res) {
-                console.error("Error en la petición AJAX:", res);
+            }).fail(function(error) {
+                console.error("Error en la petición AJAX:", error);
                 alert("Error al obtener el archivo.");
             });
-        } 
+        }
     </script>
+
     <script>
         $(document).ready(function() {
 
@@ -1059,59 +1050,59 @@
             });
 
             var table = $('#dataTable').DataTable({
-    destroy: true,
-    processing: false,
-    serverSide: true,
-    ajax: {
-      url: "{{ route('admin.obtener_listado_camaras') }}",
-      type: "GET",
-      data: function(d) {
-        d.start = d.start || 0;
-        d.length = d.length || 10;
-        d.estado = $('#estado_camara').val(); // Enviar el valor de localidad seleccionada
-      },
-      error: function(error) {
-        Swal.fire({
-          icon: 'error',
-          title: 'Error',
-          showConfirmButton: true,
-          allowOutsideClick: false,
-          confirmButtonText: 'Aceptar',
-          text: error.responseJSON?.error || "Error al cargar los datos.",
-        });
-        console.error("Error al cargar los datos: ", error);
-      },
-      complete: function(response) {
-        camaras = response.responseJSON.data;
-        Swal.close();
-      },
-    },
-    pageLength: 10,
-    columns: [
-      { data: 'fecha_ingreso', width: '3%' },
-      { data: 'ruc', width: '5%' },
-      { data: 'razon_social', width: '30%' },
-      { data: 'representante_legal', width: '25%' },
-      { data: 'cedula_representante_legal', width: '15%' },
-      {
-        data: 'fecha_desafiliacion',
-        width: '3%'
-      },
-      {
-        data: 'motivo_desafiliacion',
-        width: '10%'
-      }, 
-      { data: 'btn', width: '10%' }
-    ],
-    order: [[0, "asc"]],
-    createdRow: function(row, data, dataIndex) {
-      var td = $(row).find(".truncate");
-      td.attr("title", td.text());
+                destroy: true,
+                processing: false,
+                serverSide: true,
+                ajax: {
+                url: "{{ route('admin.obtener_listado_camaras') }}",
+                type: "GET",
+                data: function(d) {
+                    d.start = d.start || 0;
+                    d.length = d.length || 10;
+                    d.estado = $('#estado_camara').val(); // Enviar el valor de localidad seleccionada
+                },
+                error: function(error) {
+                    Swal.fire({
+                    icon: 'error',
+                    title: 'Error',
+                    showConfirmButton: true,
+                    allowOutsideClick: false,
+                    confirmButtonText: 'Aceptar',
+                    text: error.responseJSON?.error || "Error al cargar los datos.",
+                    });
+                    console.error("Error al cargar los datos: ", error);
+                },
+                complete: function(response) {
+                    camaras = response.responseJSON.data;
+                    Swal.close();
+                },
+                },
+                pageLength: 10,
+                columns: [
+                { data: 'fecha_ingreso', width: '3%' },
+                { data: 'ruc', width: '5%' },
+                { data: 'razon_social', width: '30%' },
+                { data: 'representante_legal', width: '25%' },
+                { data: 'cedula_representante_legal', width: '15%' },
+                {
+                    data: 'fecha_desafiliacion',
+                    width: '3%'
+                },
+                {
+                    data: 'motivo_desafiliacion',
+                    width: '10%'
+                }, 
+                { data: 'btn', width: '10%' }
+                ],
+                order: [[0, "asc"]],
+                createdRow: function(row, data, dataIndex) {
+                var td = $(row).find(".truncate");
+                td.attr("title", td.text());
 
-      var td2 = $(row).find(".truncate2");
-      td2.attr("title", td2.text());
-    }
-  });
+                var td2 = $(row).find(".truncate2");
+                td2.attr("title", td2.text());
+                }
+            });
 
             $('#estado_camara').change(function() { 
                 Swal.fire({
@@ -2334,7 +2325,7 @@
 
 
                 $.ajax({
-                    url: '/confeCam/administrador/camara/detalle/' + camaraId,
+                    url: "{{ route('admin.detalle_camara', ':id') }}".replace(':id', camaraId),
                     method: 'GET',
                     success: function(response) { 
                         camara_selected = response;
@@ -2893,7 +2884,7 @@
             // Función para cargar provincias
             function cargarProvincias(paisId) {
                 return $.ajax({
-                    url: '/get-provincias',
+                    url: "{{ route('funciones_generales.get_provincias') }}",
                     method: 'GET',
                     data: {
                         id_pais: paisId
@@ -2918,7 +2909,7 @@
             // Función para cargar cantones
             function cargarCantones(paisId, provinciaId) {
                 return $.ajax({
-                    url: '/get-cantones',
+                    url: "{{ route('funciones_generales.get_cantones') }}",
                     method: 'GET',
                     data: {
                         id_pais: paisId,
@@ -2943,7 +2934,7 @@
             // Función para cargar parroquias
             function cargarParroquias(paisId, provinciaId, cantonId) {
                 return $.ajax({
-                    url: '/get-parroquias',
+                    url: "{{ route('funciones_generales.get_parroquias') }}",
                     method: 'GET',
                     data: {
                         id_pais: paisId,
@@ -3496,7 +3487,7 @@
                         }
                     });
                     $.ajax({
-                        url: '/confeCam/administrador/camara/eliminar/' + camaraId,
+                        url: "{{ route('admin.eliminar_camara', ':id') }}".replace(':id', camaraId),
                         method: 'POST',
                         data: {
                             _token: '{{ csrf_token() }}' // Asegúrate de incluir el token CSRF
@@ -3539,7 +3530,7 @@
 
                 if (paisId != -1) {
                     $.ajax({
-                        url: '/get-provincias', // Ruta para obtener las provincias
+                        url: "{{ route('funciones_generales.get_provincias') }}", // Ruta para obtener las provincias
                         method: 'GET',
                         data: {
                             id_pais: paisId
@@ -3585,7 +3576,7 @@
 
                 if (paisId != -1 && provinciaId != -1) {
                     $.ajax({
-                        url: '/get-cantones', // Ruta para obtener los cantones
+                        url: "{{ route('funciones_generales.get_cantones') }}", // Ruta para obtener los cantones
                         method: 'GET',
                         data: {
                             id_pais: paisId, // Enviamos el ID del país
@@ -3631,7 +3622,7 @@
 
                 if (paisId != -1 && provinciaId != -1 && cantonId != -1) {
                     $.ajax({
-                        url: '/get-parroquias', // Ruta para obtener las parroquias
+                        url: "{{ route('funciones_generales.get_parroquias') }}", // Ruta para obtener las parroquias
                         method: 'GET',
                         data: {
                             id_pais: paisId, // Enviamos el ID del país
@@ -3670,7 +3661,7 @@
 
                 if (paisId != -1) {
                     $.ajax({
-                        url: '/get-provincias', // Ruta para obtener las provincias
+                        url: "{{ route('funciones_generales.get_provincias') }}", // Ruta para obtener las provincias
                         method: 'GET',
                         data: {
                             id_pais: paisId
@@ -3716,7 +3707,7 @@
 
                 if (paisId != -1 && provinciaId != -1) {
                     $.ajax({
-                        url: '/get-cantones', // Ruta para obtener los cantones
+                        url: "{{ route('funciones_generales.get_cantones') }}", // Ruta para obtener los cantones
                         method: 'GET',
                         data: {
                             id_pais: paisId, // Enviamos el ID del país
@@ -3762,7 +3753,7 @@
 
                 if (paisId != -1 && provinciaId != -1 && cantonId != -1) {
                     $.ajax({
-                        url: '/get-parroquias', // Ruta para obtener las parroquias
+                        url: "{{ route('funciones_generales.get_parroquias') }}", // Ruta para obtener las parroquias
                         method: 'GET',
                         data: {
                             id_pais: paisId, // Enviamos el ID del país

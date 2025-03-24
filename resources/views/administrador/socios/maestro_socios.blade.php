@@ -721,35 +721,24 @@
     <script>
         function showFile(id) {
             $.ajax({
-                url: "{{ url('/confeCam/administrador/socio/file/ver/') }}/" + id,
-                type: "get",
-                dataType: "html",
-                contentType: false,
-                processData: false
-            }).done(function(res) {
-                console.log("Respuesta AJAX:", res);
+                url: "{{ route('admin.ver_doc_socio', ':id') }}".replace(':id', id),
+                type: "GET",
+                dataType: "json", // Cambiado a json para mejor manejo
+            }).done(function(response) {
+                console.log("Respuesta AJAX:", response);
 
-                try {
-                    let response = JSON.parse(res);
-                    console.log("Objeto parseado:", response);
-
-                    if (response.response && response.response.url) {
-                        let rutaRaiz = window.location.origin;
-                        let fileUrl = rutaRaiz + '/storage/' + response.response.url;
-                        console.log("Abriendo archivo en:", fileUrl);
-                        window.open(fileUrl, '_blank');
-                    } else {
-                        alert("No se pudo cargar el archivo.");
-                    }
-                } catch (e) {
-                    console.error("Error al parsear JSON:", e, res);
-                    alert("Error en la respuesta del servidor.");
+                if (response.response && response.response.url) {
+                    let fileUrl = "{{ asset('storage') }}/" + response.response.url;
+                    console.log("Abriendo archivo en:", fileUrl);
+                    window.open(fileUrl, '_blank');
+                } else {
+                    alert("No se pudo cargar el archivo.");
                 }
-            }).fail(function(res) {
-                console.error("Error en la petición AJAX:", res);
+            }).fail(function(error) {
+                console.error("Error en la petición AJAX:", error);
                 alert("Error al obtener el archivo.");
             });
-        } 
+        }
     </script>
 
     <script>
@@ -1124,7 +1113,7 @@ function toggleNaturalConRuc(active) {
             // Función para cargar provincias
             function cargarProvincias(paisId) {
                 return $.ajax({
-                    url: '/get-provincias',
+                    url: "{{ route('funciones_generales.get_provincias') }}",
                     method: 'GET',
                     data: {
                         id_pais: paisId
@@ -1149,7 +1138,7 @@ function toggleNaturalConRuc(active) {
             // Función para cargar cantones
             function cargarCantones(paisId, provinciaId) {
                 return $.ajax({
-                    url: '/get-cantones',
+                    url: "{{ route('funciones_generales.get_cantones') }}",
                     method: 'GET',
                     data: {
                         id_pais: paisId,
@@ -1174,7 +1163,7 @@ function toggleNaturalConRuc(active) {
             // Función para cargar parroquias
             function cargarParroquias(paisId, provinciaId, cantonId) {
                 return $.ajax({
-                    url: '/get-parroquias',
+                    url: "{{ route('funciones_generales.get_parroquias') }}",
                     method: 'GET',
                     data: {
                         id_pais: paisId,
@@ -1203,7 +1192,7 @@ function toggleNaturalConRuc(active) {
 
                 if (paisId != -1) {
                     $.ajax({
-                        url: '/get-provincias', // Ruta para obtener las provincias
+                        url: "{{ route('funciones_generales.get_provincias') }}", // Ruta para obtener las provincias
                         method: 'GET',
                         data: {
                             id_pais: paisId
@@ -1249,7 +1238,7 @@ function toggleNaturalConRuc(active) {
 
                 if (paisId != -1 && provinciaId != -1) {
                     $.ajax({
-                        url: '/get-cantones', // Ruta para obtener los cantones
+                        url: "{{ route('funciones_generales.get_cantones') }}", // Ruta para obtener los cantones
                         method: 'GET',
                         data: {
                             id_pais: paisId, // Enviamos el ID del país
@@ -1295,7 +1284,7 @@ function toggleNaturalConRuc(active) {
 
                 if (paisId != -1 && provinciaId != -1 && cantonId != -1) {
                     $.ajax({
-                        url: '/get-parroquias', // Ruta para obtener las parroquias
+                        url: "{{ route('funciones_generales.get_parroquias') }}", // Ruta para obtener las parroquias
                         method: 'GET',
                         data: {
                             id_pais: paisId, // Enviamos el ID del país

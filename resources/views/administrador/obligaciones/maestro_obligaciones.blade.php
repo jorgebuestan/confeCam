@@ -932,7 +932,7 @@
 
 
                 $.ajax({
-                    url: '/confeCam/administrador/obligacion/detalle/' + obligacionId,
+                    url: "{{ route('admin.detalle_obligacion', ':id') }}".replace(':id', obligacionId),
                     method: 'GET',
                     success: function(response) {
                         console.log('Datos recibidos:', response);
@@ -998,7 +998,7 @@
 
                 if (result.isConfirmed) {
                     $.ajax({
-                        url: '/confeCam/administrador/obligacion/eliminar/' + obligacionId,
+                        url: "{{ route('admin.eliminar_obligacion', ':id') }}".replace(':id', obligacionId),
                         method: 'POST',
                         data: {
                             _token: '{{ csrf_token() }}' // Asegúrate de incluir el token CSRF
@@ -1040,7 +1040,7 @@
             // Función para cargar provincias
             function cargarProvincias(paisId) {
                 return $.ajax({
-                    url: '/get-provincias',
+                    url: "{{ route('funciones_generales.get_provincias') }}",
                     method: 'GET',
                     data: {
                         id_pais: paisId
@@ -1065,7 +1065,7 @@
             // Función para cargar cantones
             function cargarCantones(paisId, provinciaId) {
                 return $.ajax({
-                    url: '/get-cantones',
+                    url: "{{ route('funciones_generales.get_cantones') }}",
                     method: 'GET',
                     data: {
                         id_pais: paisId,
@@ -1090,7 +1090,7 @@
             // Función para cargar parroquias
             function cargarParroquias(paisId, provinciaId, cantonId) {
                 return $.ajax({
-                    url: '/get-parroquias',
+                    url: "{{ route('funciones_generales.get_parroquias') }}",
                     method: 'GET',
                     data: {
                         id_pais: paisId,
@@ -1119,7 +1119,7 @@
 
                 if (paisId != -1) {
                     $.ajax({
-                        url: '/get-provincias', // Ruta para obtener las provincias
+                        url: "{{ route('funciones_generales.get_provincias') }}", // Ruta para obtener las provincias
                         method: 'GET',
                         data: {
                             id_pais: paisId
@@ -1165,7 +1165,7 @@
 
                 if (paisId != -1 && provinciaId != -1) {
                     $.ajax({
-                        url: '/get-cantones', // Ruta para obtener los cantones
+                        url: "{{ route('funciones_generales.get_cantones') }}", // Ruta para obtener los cantones
                         method: 'GET',
                         data: {
                             id_pais: paisId, // Enviamos el ID del país
@@ -1211,7 +1211,7 @@
 
                 if (paisId != -1 && provinciaId != -1 && cantonId != -1) {
                     $.ajax({
-                        url: '/get-parroquias', // Ruta para obtener las parroquias
+                        url: "{{ route('funciones_generales.get_parroquias') }}", // Ruta para obtener las parroquias
                         method: 'GET',
                         data: {
                             id_pais: paisId, // Enviamos el ID del país
@@ -1250,7 +1250,7 @@
 
                 if (paisId != -1) {
                     $.ajax({
-                        url: '/get-provincias', // Ruta para obtener las provincias
+                        url: "{{ route('funciones_generales.get_provincias') }}", // Ruta para obtener las provincias
                         method: 'GET',
                         data: {
                             id_pais: paisId
@@ -1296,7 +1296,7 @@
 
                 if (paisId != -1 && provinciaId != -1) {
                     $.ajax({
-                        url: '/get-cantones', // Ruta para obtener los cantones
+                        url: "{{ route('funciones_generales.get_cantones') }}", // Ruta para obtener los cantones
                         method: 'GET',
                         data: {
                             id_pais: paisId, // Enviamos el ID del país
@@ -1342,7 +1342,7 @@
 
                 if (paisId != -1 && provinciaId != -1 && cantonId != -1) {
                     $.ajax({
-                        url: '/get-parroquias', // Ruta para obtener las parroquias
+                        url: "{{ route('funciones_generales.get_parroquias') }}", // Ruta para obtener las parroquias
                         method: 'GET',
                         data: {
                             id_pais: paisId, // Enviamos el ID del país

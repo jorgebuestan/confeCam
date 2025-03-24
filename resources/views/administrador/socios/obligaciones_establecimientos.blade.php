@@ -594,7 +594,7 @@
                     // Abrir el modal
                     //Carga de Select con los Establecimientos de la socio
                     $.ajax({
-                        url: '/get-establecimientos-socio', // Ruta para obtener las parroquias
+                        url: "{{ route('funciones_generales.get_establecimientos_socio') }}",
                         method: 'GET',
                         data: {
                             id_socio: socioSeleccionada, // Enviamos el ID de la cámara
@@ -698,7 +698,7 @@
 
                 if (establecimientoId != -1 ) {
                     $.ajax({
-                        url: '/get-entidades-establecimiento-socio', // Ruta para obtener las parroquias
+                        url: "{{ route('funciones_generales.get_entidades_establecimienots_socio') }}",
                         method: 'GET',
                         data: {
                             id_establecimiento: establecimientoId 
@@ -745,7 +745,7 @@
                 });
 
                 $.ajax({
-                    url: '/confeCam/administrador/obligacion/detalle/' + obligacionId,
+                    url: "{{ route('admin.detalle_obligacion', ':id') }}".replace(':id', obligacionId),
                     method: 'GET',
                     success: function (response) {
                         console.log('Datos recibidos:', response);
@@ -968,8 +968,8 @@
                 }).then((result) => {
                     if (result.isConfirmed) {
                         $.ajax({
-                            url: "/confeCam/administrador/obligacion_establecimiento_socio/eliminar/" + id,
-                            type: 'POST',
+                            url: "{{ route('admin.eliminarObligacionEstablecimientoSocio', ':id') }}".replace(':id', id),
+                            method: 'POST',
                             data: {
                                 id: id
                             },
@@ -1059,7 +1059,7 @@
                 }
 
                 $.ajax({
-                    url: '/confeCam/administrador/obligacion_establecimiento_socio/detalle/' + Id,
+                    url: "{{ route('admin.detalle_obligacion_establecimiento_socio', ':id') }}".replace(':id', id),
                     method: 'GET',
                     success: function(response) { 
                         establecimiento_socio_selected = response;

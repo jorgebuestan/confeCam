@@ -637,7 +637,7 @@
                 });
 
                 $.ajax({
-                    url: '/confeCam/administrador/socio/detalle/' + socioId,
+                    url: "{{ route('admin.detalle_socio', ':id') }}".replace(':id', socioId),
                     method: 'GET',
                     success: function(response) {
                         console.log('Datos recibidos:', response);
@@ -790,7 +790,7 @@
 
 
                 $.ajax({
-                    url: '/confeCam/administrador/socio_camara/detalle/' + socioId,
+                    url: "{{ route('admin.detalle_socio_camara', ':id') }}".replace(':id', socioId),
                     method: 'GET',
                     success: function(response) {
                         console.log('Datos recibidos:', response);

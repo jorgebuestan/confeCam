@@ -161,10 +161,10 @@ class CamaraController extends Controller
                 'btn' => '<div class="d-flex justify-content-center align-items-center gap-2">' .
                          //'<button class="btn btn-outline-primary mb-3 btn-sm rounded-pill open-modal" data-id="' . $camara->id . '"><i class="fa-solid fa-file"></i>&nbsp;Archivos</button>'.
                           
-                         '<button class="btn btn-outline-primary btn-sm rounded-pill" title="Archivos" onclick="window.open(\'/confeCam/administrador/camara/documentos/' . $camara->id . '\', \'_blank\')">&nbsp;<i class="fa-solid fa-file"></i>&nbsp;</button>'.
-                            '<button class="btn btn-outline-warning mb-3 btn-sm rounded-pill open-modal" title="Modificar" data-id="' . $camara->id . '"><i class="fa-solid fa-pencil"></i>&nbsp;</button>' .
-                            $boton .
-                         '</div>'         
+                         '<button class="btn btn-outline-primary btn-sm rounded-pill" title="Archivos" onclick="window.open(\'' . route('admin.documentos_camara', ['id' => $camara->id]) . '\', \'_blank\')">&nbsp;<i class="fa-solid fa-file"></i>&nbsp;</button>'.
+                         '<button class="btn btn-outline-warning mb-3 btn-sm rounded-pill open-modal" title="Modificar" data-id="' . $camara->id . '"><i class="fa-solid fa-pencil"></i>&nbsp;</button>' .
+                         $boton .
+                         '</div>'  
             ];
         });
 

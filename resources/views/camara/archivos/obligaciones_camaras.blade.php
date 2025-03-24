@@ -185,7 +185,7 @@
 
                 if (camaraId != -1) {
                     $.ajax({
-                        url: '/get-obligaciones-camaras', // Ruta para obtener las obligaciones por camara
+                        url: "{{ route('funciones_generales.get_obligaciones_camara') }}",
                         method: 'GET',
                         data: {
                             id_camara: camaraId

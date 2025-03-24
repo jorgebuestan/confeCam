@@ -601,7 +601,7 @@
                     // Abrir el modal
                     //Carga de Select con los Establecimientos de la Camara
                     $.ajax({
-                        url: '/get-establecimientos-camara', // Ruta para obtener las parroquias
+                        url: "{{ route('funciones_generales.get_establecimientos_camara') }}"
                         method: 'GET',
                         data: {
                             id_camara: camaraSeleccionada, // Enviamos el ID de la cámara
@@ -705,7 +705,7 @@
 
                 if (establecimientoId != -1 ) {
                     $.ajax({
-                        url: '/get-entidades-establecimiento', // Ruta para obtener las parroquias
+                        url: "{{ route('funciones_generales.get_entidades_establecimientos') }}",
                         method: 'GET',
                         data: {
                             id_establecimiento: establecimientoId 
@@ -752,7 +752,7 @@
                 });
 
                 $.ajax({
-                    url: '/confeCam/administrador/obligacion/detalle/' + obligacionId,
+                    url: "{{ route('admin.detalle_obligacion', ':id') }}".replace(':id', obligacionId),
                     method: 'GET',
                     success: function (response) {
                         console.log('Datos recibidos:', response);
@@ -973,7 +973,7 @@
                 }).then((result) => {
                     if (result.isConfirmed) {
                         $.ajax({
-                            url: "/confeCam/administrador/obligacion_establecimiento/eliminar/" + id,
+                            url: "{{ route('admin.eliminar_obligacion_establecimiento', ':id') }}".replace(':id', id),
                             type: 'POST',
                             data: {
                                 id: id
@@ -1064,7 +1064,7 @@
                 }
 
                 $.ajax({
-                    url: '/confeCam/administrador/obligacion_establecimiento/detalle/' + Id,
+                    url: "{{ route('admin.detalle_obligacion_establecimiento', ':id') }}".replace(':id', Id),
                     method: 'GET',
                     success: function(response) {
                         establecimiento_camara_selected = response;

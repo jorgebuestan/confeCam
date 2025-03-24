@@ -206,7 +206,7 @@
 
                 if (camaraId != -1) {
                     $.ajax({
-                        url: '/get-camaras-socios', // Ruta para obtener los socios por camara
+                        url: "{{ route('funciones_generales.get_socios_por_camara') }}",
                         method: 'GET',
                         data: {
                             id_camara: camaraId
@@ -275,7 +275,7 @@
 
                 if (socioId != -1) {
                     $.ajax({
-                        url: '/get-obligaciones-socios', // Ruta para obtener las obligaciones por camara
+                        url: "{{ route('funciones_generales.get_obligaciones_socio') }}",
                         method: 'GET',
                         data: {
                             id_socio: socioId

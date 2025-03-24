@@ -744,8 +744,8 @@
                 }).then((result) => {
                     if (result.isConfirmed) {
                         $.ajax({
-                            url: "/confeCam/administrador/obligacion_camara/eliminar/" + id,
-                            type: 'POST',
+                            url: "{{ route('admin.eliminar_obligacion_camara', ':id') }}".replace(':id', id),
+                            method: 'POST',
                             data: {
                                 id: id
                             },
