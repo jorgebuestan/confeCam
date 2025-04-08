@@ -698,7 +698,7 @@
 
                 if (establecimientoId != -1 ) {
                     $.ajax({
-                        url: "{{ route('funciones_generales.get_entidades_establecimienots_socio') }}",
+                        url: "{{ route('funciones_generales.get_entidades_establecimientos_socio') }}",
                         method: 'GET',
                         data: {
                             id_establecimiento: establecimientoId 
