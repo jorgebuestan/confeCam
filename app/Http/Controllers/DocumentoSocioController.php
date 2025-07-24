@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use Illuminate\Http\Request;
 use App\Models\Socio;
 use App\Models\DocumentoSocio;
+use Illuminate\Support\Facades\File;
 
 class DocumentoSocioController extends Controller
 {
@@ -36,7 +37,7 @@ class DocumentoSocioController extends Controller
         $file = $request->file('file');
         if ($file) {
             $filename = $file->getClientOriginalName();
-            $extension = \File::extension($filename);
+            $extension = File::extension($filename);
 
             // Lista de extensiones permitidas
             $allowedExtensions = ['pdf', 'xls', 'xlsx', 'doc', 'docx', 'jpg', 'jpeg', 'png','PDF', 'XLS', 'XLSX', 'DOC', 'DOCX', 'JPG', 'JPEG', 'PNG' ];

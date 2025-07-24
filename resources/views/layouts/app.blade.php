@@ -1,36 +1,98 @@
-<!DOCTYPE html>
-<html lang="{{ str_replace('_', '-', app()->getLocale()) }}">
-    <head>
-        <meta charset="utf-8">
-        <meta name="viewport" content="width=device-width, initial-scale=1">
-        <meta name="csrf-token" content="{{ csrf_token() }}">
+<!doctype html>
+<html class="fixed sidebar-left-collapsed">
 
-        <title>{{ config('app.name', 'Laravel') }}</title>
+<head>
 
-        <!-- Fonts -->
-        <link rel="preconnect" href="https://fonts.bunny.net">
-        <link href="https://fonts.bunny.net/css?family=figtree:400,500,600&display=swap" rel="stylesheet" />
+    <!-- Basic -->
+    <meta charset="UTF-8">
 
-        <!-- Scripts -->
-        @vite(['resources/css/app.css', 'resources/js/app.js'])
-    </head>
-    <body class="font-sans antialiased">
-        <div class="min-h-screen bg-gray-100">
-            @include('layouts.navigation')
+    <title>Cámara de Comercio</title>
+    <meta name="keywords" content="HTML5 Admin Template" />
+    <meta name="description" content="Porto Admin - Responsive HTML5 Template">
+    <meta name="author" content="okler.net">
 
-            <!-- Page Heading -->
-            @if (isset($header))
-                <header class="bg-white shadow">
-                    <div class="max-w-7xl mx-auto py-6 px-4 sm:px-6 lg:px-8">
-                        {{ $header }}
-                    </div>
+    <!-- Mobile Metas -->
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+
+    @include('layouts.partials.styles')
+</head>
+
+<body>
+
+
+    <section class="body">
+
+        <!-- start: header -->
+        @include('layouts.partials.header')
+
+        <!--<div class="inner-wrapper"> -->
+        <div class="inner-wrapper !flex !min-h-[calc(100vh-60px)] !h-full !w-full !pt-[60px]">
+            <!-- start: sidebar -->
+            @include('layouts.partials.sidebar')
+            <!-- end: sidebar -->
+
+            <!-- Main Content -->
+            <section role="main" id="content-body"
+                class="content-body !flex-grow !flex !flex-col !w-screen !px-0 !pt-0 md:!ml-64 ml-0 !overflow-y-auto !h-[calc(100vh-60px)]">
+                <header
+                    class="py-3 px-4 border-b border-gray-300 flex flex-row items-center justify-start gap-4 content-header text-white">
+                    <h4 class="font-bold">@yield('pagename', 'Dashboard')</h4>
                 </header>
-            @endif
-
-            <!-- Page Content -->
-            <main>
-                {{ $slot }}
-            </main>
+                <main class="p-2 w-full !max-w-full">
+                    @hasSection('content')
+                        @yield('content')
+                    @else
+                        <div class="container mt-5">
+                            <div class="row">
+                                <div class="col-md-12">
+                                    <div class="card">
+                                        <div class="card-header">
+                                            <h3>Bienvenido al Dashboard</h3>
+                                        </div>
+                                        <div class="card-body">
+                                            <p>Esta es la página principal del sistema de la Cámara de Comercio. Utilice
+                                                el
+                                                menú de la izquierda para navegar por las diferentes secciones.</p>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    @endif
+                </main>
+                @if (session('success'))
+                    <div class="alert alert-success">
+                        {{ session('success') }}
+                    </div>
+                @endif
+            </section>
         </div>
-    </body>
+        <!-- end: page -->
+    </section>
+    @if (session('error'))
+        <script>
+            document.addEventListener('DOMContentLoaded', function() {
+                let error = Swal.fire({
+                    icon: 'error',
+                    title: 'Error',
+                    text: '{{ session('error') }}',
+                    confirmButtonText: 'Aceptar',
+                    allowOutsideClick: false,
+                }).then((result) => {
+                    if (result.isConfirmed) {
+                        console.error('Error' + ' - {{ session('error') }}');
+                    }
+                });
+                return;
+            });
+        </script>
+    @endif
+    <!--Scripts globales -->
+    @include('layouts.partials.scripts')
+
+    <!-- Scripts específicos por vista -->
+    @yield('scripts')
+
+</body>
+
 </html>

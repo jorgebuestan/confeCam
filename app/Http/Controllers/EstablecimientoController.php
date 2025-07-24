@@ -23,7 +23,9 @@ class EstablecimientoController extends Controller
     //
     public function establecimientos_camara()
     {
-        $isAdmin = Auth::user()->hasRole('admin');
+        /** @var \App\Models\User $user */
+        $user = Auth::user();
+        $isAdmin = $user->can('Ver Establecimientos por Camara');
         $camarasSelect = [];
         if ($isAdmin) {
             $camarasSelect = Camara::whereIn('estado', [1, 2])->pluck('razon_social', 'id');

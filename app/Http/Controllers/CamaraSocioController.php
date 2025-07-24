@@ -19,8 +19,10 @@ class CamaraSocioController extends Controller
     // 
     public function socios_camara()
     {
+        /** @var \App\Models\User $user */
+        $user = Auth::user();
         $camaras = [];
-        $isAdmin = Auth::user()->hasRole('admin');
+        $isAdmin = $user->can('Ver Socios por Camara');
         if ($isAdmin) {
             //$camaras = Camara::pluck('razon_social', 'id');
             $camaras = Camara::whereIn('estado', [1, 2])->pluck('razon_social', 'id');

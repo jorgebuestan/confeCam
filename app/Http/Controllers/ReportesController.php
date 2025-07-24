@@ -17,19 +17,21 @@ use Maatwebsite\Excel\Concerns\WithColumnWidths;
 use Maatwebsite\Excel\Concerns\ShouldAutoSize;
 
 use App\Exports\SociosCamara;
-use PDF; // Asegúrate de usar Laravel-DomPDF
+use Barryvdh\DomPDF\Facade\Pdf as PDF; // Asegúrate de usar Laravel-DomPDF
 
 class ReportesController extends Controller
 {
     // 
     public function reporte_socios_camara()
     {       
-        $isAdmin = Auth::user()->hasRole('admin');
+        /** @var \App\Models\User $user */
+        $user = Auth::user();
+        $isAdmin = $user->can('Ver Reportes de Socios por Camara');
         $camarasSelect = [];
         if ($isAdmin) {
             $camarasSelect = Camara::pluck('razon_social', 'id');
         } else {
-            $camarasSelect = Camara::where('ruc', Auth::user()->username)->pluck('razon_social', 'id');
+            $camarasSelect = Camara::where('ruc', $user->username)->pluck('razon_social', 'id');
             if (!$camarasSelect || $camarasSelect->isEmpty()) {
                 return redirect()->route('dashboard')->with('error', 'No tiene permisos para acceder a esta sección');
             }

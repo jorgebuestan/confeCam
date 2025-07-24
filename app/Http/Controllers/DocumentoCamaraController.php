@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use Illuminate\Http\Request;
 use App\Models\Camara;
 use App\Models\DocumentoCamara;
+use Illuminate\Support\Facades\File;
 
 class DocumentoCamaraController extends Controller
 {
@@ -35,7 +36,7 @@ class DocumentoCamaraController extends Controller
         $file = $request->file('file');
         if ($file) {
             $filename = $file->getClientOriginalName();
-            $extension = \File::extension($filename);
+            $extension = File::extension($filename);
 
             // Lista de extensiones permitidas
             //$allowedExtensions = ['pdf', 'xls', 'xlsx', 'doc', 'docx', 'jpg', 'jpeg', 'png'];

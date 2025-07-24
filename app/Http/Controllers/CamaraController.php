@@ -18,14 +18,16 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Storage;
 use App\Models\LogActivity;
-use Illuminate\Support\Facades\Validator; 
+use Illuminate\Support\Facades\Validator;
 
 class CamaraController extends Controller
 {
     //
     public function maestro_camaras()
     {
-        if (!Auth::user()->hasRole('admin')) {
+        /** @var \App\Models\User $user */
+        $user = Auth::user();
+        if (!$user->can('Ver Mantenimiento de Camaras')) {
             return view('not_authorized');
         }
         $regimen = TipoRegimen::pluck('nombre', 'id');
@@ -72,7 +74,7 @@ class CamaraController extends Controller
                 'camaras.estado_confecam',
                 'camaras.fecha_desafiliacion',
                 'camaras.motivo_desafiliacion'
-            )  
+            )
             ->orderBy('camaras.razon_social', 'asc');
 
         // Filtro de localidad 
@@ -89,13 +91,13 @@ class CamaraController extends Controller
         }
 
         if ($idEstado = $request->input('estado')) {
-            if($idEstado == 1){
-                $query->wherein('camaras.estado_confecam', [0,1]);
+            if ($idEstado == 1) {
+                $query->wherein('camaras.estado_confecam', [0, 1]);
             }
-            if($idEstado == 2){
+            if ($idEstado == 2) {
                 $query->where('camaras.estado_confecam', 1);
             }
-            if($idEstado == 3){
+            if ($idEstado == 3) {
                 $query->where('camaras.estado_confecam', 0);
             }
         }
@@ -123,12 +125,12 @@ class CamaraController extends Controller
             $boton = "";
 
             $representante_legal = $camara->nombres_representante_legal . " " . $camara->apellidos_representante_legal;
-   
+
             $estado = "";
-            if($camara->estado_confecam ==1){
+            if ($camara->estado_confecam == 1) {
                 $estado = '<span class="badge bg-success text-light">ACTIVO</span>';
             }
-            if($camara->estado_confecam ==0){
+            if ($camara->estado_confecam == 0) {
                 $estado = '<span class="badge bg-danger text-light">INACTIVO</span>';
             }
 
@@ -136,13 +138,13 @@ class CamaraController extends Controller
             $fecha_desafiliacion = "";
             $motivo_desafiliacion = "";
 
-            if($camara->estado_confecam == 1){
+            if ($camara->estado_confecam == 1) {
                 $boton = '<button class="btn btn-outline-danger btn-sm rounded-pill mb-3 desafiliar-camara" title="Desafiliar" data-id="' . $camara->id . '">&nbsp;<i class="fa-solid fa-trash"></i>&nbsp;</button>';
-            }else{
+            } else {
                 $boton = '<button class="btn btn-outline-success btn-sm rounded-pill mb-3 reafiliar-camara" title="Afiliar" data-id="' . $camara->id . '">&nbsp<i class="fa-solid fa-plus"></i>&nbsp;</button>';
                 $fecha_desafiliacion = $camara->fecha_desafiliacion;
                 $motivo_desafiliacion = $camara->motivo_desafiliacion;
-            } 
+            }
 
 
             return [
@@ -151,20 +153,20 @@ class CamaraController extends Controller
                 'razon_social' => $camara->razon_social,
                 'cedula_representante_legal' => $camara->cedula_representante_legal,
                 'representante_legal' => $representante_legal,
-                'fecha_desafiliacion' => $fecha_desafiliacion, 
-                'motivo_desafiliacion' => $motivo_desafiliacion, 
+                'fecha_desafiliacion' => $fecha_desafiliacion,
+                'motivo_desafiliacion' => $motivo_desafiliacion,
                 'estado' => $estado,
                 /*'btn' => '<div class="d-flex justify-content-center align-items-center gap-2">' .
                             '<button class="btn btn-outline-warning mb-3 btn-sm rounded-pill open-modal" data-id="' . $camara->id . '"><i class="fa-solid fa-pencil"></i>&nbsp;Modificar</button>' .
                             '<button class="btn btn-outline-danger btn-sm rounded-pill mb-3 delete-camara" data-id="' . $camara->id . '">Eliminar&nbsp;<i class="fa-solid fa-trash"></i></button>' .
-                         '</div>'*/  
+                         '</div>'*/
                 'btn' => '<div class="d-flex justify-content-center align-items-center gap-2">' .
-                         //'<button class="btn btn-outline-primary mb-3 btn-sm rounded-pill open-modal" data-id="' . $camara->id . '"><i class="fa-solid fa-file"></i>&nbsp;Archivos</button>'.
-                          
-                         '<button class="btn btn-outline-primary btn-sm rounded-pill" title="Archivos" onclick="window.open(\'' . route('admin.documentos_camara', ['id' => $camara->id]) . '\', \'_blank\')">&nbsp;<i class="fa-solid fa-file"></i>&nbsp;</button>'.
-                         '<button class="btn btn-outline-warning mb-3 btn-sm rounded-pill open-modal" title="Modificar" data-id="' . $camara->id . '"><i class="fa-solid fa-pencil"></i>&nbsp;</button>' .
-                         $boton .
-                         '</div>'  
+                    //'<button class="btn btn-outline-primary mb-3 btn-sm rounded-pill open-modal" data-id="' . $camara->id . '"><i class="fa-solid fa-file"></i>&nbsp;Archivos</button>'.
+
+                    '<button class="btn btn-outline-primary btn-sm rounded-pill" title="Archivos" onclick="window.open(\'' . route('admin.documentos_camara', ['id' => $camara->id]) . '\', \'_blank\')">&nbsp;<i class="fa-solid fa-file"></i>&nbsp;</button>' .
+                    '<button class="btn btn-outline-warning mb-3 btn-sm rounded-pill open-modal" title="Modificar" data-id="' . $camara->id . '"><i class="fa-solid fa-pencil"></i>&nbsp;</button>' .
+                    $boton .
+                    '</div>'
             ];
         });
 
@@ -430,9 +432,9 @@ class CamaraController extends Controller
             // Convertir fecha_ingreso al formato MySQL (YYYY-MM-DD)
             $fechaIngreso = \Carbon\Carbon::createFromFormat('d/m/Y', $request->input('fecha_ingreso_mod'))->format('Y-m-d');
 
-            
 
-            
+
+
 
             // Buscar el registro existente por ID
             $camara = Camara::find($request->input('camara_id'));
@@ -576,7 +578,7 @@ class CamaraController extends Controller
             DB::rollBack();
             return response()->json([
                 'error' => 'Error al modificar la Cámara: ' . $e->getMessage(),
-                'debug' => app()->isLocal() ? $errorMessage : null // Incluir detalles solo en entornos locales
+                'debug' => app()->isLocal() ? $e->getMessage() : null // Incluir detalles solo en entornos locales
             ], 500);
         }
     }
@@ -605,7 +607,7 @@ class CamaraController extends Controller
             if (!$camara) {
                 return response()->json(['error' => 'Cámara no encontrada'], 404);
             }
- 
+
             $fecha_desafiliacion = \Carbon\Carbon::createFromFormat('d/m/Y', $data['fecha_desafiliacion'])->format('Y-m-d');
 
 
@@ -638,7 +640,7 @@ class CamaraController extends Controller
         try {
 
             $validator = Validator::make($request->all(), [
-                'camara_id' => 'required|integer', 
+                'camara_id' => 'required|integer',
             ]);
             if ($validator->fails()) {
                 return response()->json(['message' => $validator->errors()->first()], 422);
@@ -647,7 +649,7 @@ class CamaraController extends Controller
             DB::beginTransaction();
 
             //$colaborador = Colaborador::find($id);
-            $camaraId = $data['camara_id']; 
+            $camaraId = $data['camara_id'];
             $camara = Camara::where('id', $camaraId)->first();
 
             if (!$camara) {
@@ -655,7 +657,7 @@ class CamaraController extends Controller
             }
 
             // Cambiar el valor del campo 'activo' a 0
-            $camara->estado_confecam = 1; 
+            $camara->estado_confecam = 1;
             $camara->save();
 
             DB::commit();

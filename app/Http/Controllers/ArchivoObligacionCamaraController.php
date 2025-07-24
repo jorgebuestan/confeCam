@@ -24,8 +24,10 @@ class ArchivoObligacionCamaraController extends Controller
 
     public function index()
     {
+        /** @var \App\Models\User $user */
+        $user = Auth::user();
         $id_camara = "";
-        if (Auth::user()->hasRole('admin')) {
+        if ($user->can('Ver Archivos Obligaciones por Camara')) {
             $camaras = Camara::pluck('razon_social', 'id');
             $obligaciones = []; // Vacío inicialmente porque el admin seleccionará la cámara
         } else {

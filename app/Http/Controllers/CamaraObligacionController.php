@@ -18,7 +18,7 @@ class CamaraObligacionController extends Controller
 {
     public function obligaciones_camara(Request $request)
     {
-        $isAdmin = Auth::user()->hasRole('admin');
+        $isAdmin = Auth::user();
         $camarasSelect = [];
         if ($isAdmin) {
             $camarasSelect = Camara::pluck('razon_social', 'id');
