@@ -70,8 +70,43 @@ class UsuarioController extends Controller
     public function destroy($id)
     {
         $usuario = User::findOrFail($id);
+        $usuarioAutenticado = auth()->user();
+
+        // Si el usuario que se quiere eliminar es el mismo que está autenticado
+        if ($usuarioAutenticado->id === $usuario->id) {
+
+            // Restricción para Superadministrador
+            if ($usuario->hasRole('Superadministrador')) {
+                $totalSuperadmins = User::role('Superadministrador')->count();
+
+                if ($totalSuperadmins <= 1) {
+                    return response()->json([
+                        'success' => false,
+                        'message' => 'No puedes eliminarte siendo el único Superadministrador.'
+                    ], 403);
+                }
+            }
+
+            // Restricción para Administrador
+            if ($usuario->hasRole('Administrador')) {
+                $totalAdmins = User::role('Administrador')->count();
+                $totalSuperadmins = User::role('Superadministrador')->count();
+
+                if ($totalAdmins <= 1 && $totalSuperadmins === 0) {
+                    return response()->json([
+                        'success' => false,
+                        'message' => 'No puedes eliminarte siendo el único Administrador y sin Superadministradores.'
+                    ], 403);
+                }
+            }
+        }
+
+        // Si pasa las validaciones, se puede eliminar
         $usuario->delete();
 
-        return response()->json(['success' => true, 'message' => 'Usuario eliminado correctamente.']);
+        return response()->json([
+            'success' => true,
+            'message' => 'Usuario eliminado correctamente.'
+        ]);
     }
 }

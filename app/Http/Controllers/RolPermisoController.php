@@ -5,26 +5,33 @@ namespace App\Http\Controllers;
 use Illuminate\Http\Request;
 use Spatie\Permission\Models\Role;
 use Spatie\Permission\Models\Permission;
+use Illuminate\Support\Str;
 
 class RolPermisoController extends Controller
 {
     public function index()
     {
         $roles = Role::with('permissions')->get();
-        $permisos = Permission::all();
 
-        return view('roles.index', compact('roles', 'permisos'));
+        $permisosAgrupados = Permission::all()->groupBy(function ($permiso) {
+            return Str::before($permiso->name, ' - ');
+        });
+
+        return view('roles.index', [
+            'roles' => $roles,
+            'permisosAgrupados' => $permisosAgrupados, // nombre claro y explícito
+        ]);
     }
 
     public function store(Request $request)
     {
         $request->validate([
-            'nombre'    => 'required|string|unique:roles,name',
-            'permisos'  => 'nullable|array',
+            'name'       => 'required|string|unique:roles,name',
+            'permisos'   => 'nullable|array',
             'permisos.*' => 'exists:permissions,name',
         ]);
 
-        $rol = Role::create(['name' => $request->nombre]);
+        $rol = Role::create(['name' => $request->name]);
 
         if ($request->has('permisos')) {
             $rol->syncPermissions($request->permisos);

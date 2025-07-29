@@ -1,8 +1,9 @@
 <div class="modal fade" id="editRoleModal" tabindex="-1" aria-labelledby="editRoleModalLabel" aria-hidden="true">
     <div class="modal-dialog modal-lg">
         <div class="modal-content">
-            <form id="editRoleForm">
+            <form id="editRoleForm" method="POST">
                 @csrf
+                @method('PUT')
                 <input type="hidden" name="id" id="editRoleId">
 
                 <div class="modal-header">
@@ -13,31 +14,38 @@
                 <div class="modal-body">
                     <div class="form-group mb-3">
                         <label for="editRoleName">Nombre del Rol</label>
-                        <input type="text" class="form-control" id="editRoleName" name="name" required>
+                        <input type="text" class="form-control" id="editRoleName" name="nombre" required>
                     </div>
 
                     <div class="form-group">
-                        <label>Permisos asignados</label>
-                        <div class="row">
-                            @foreach ($permisos as $permiso)
-                                <div class="col-md-4">
-                                    <div class="form-check">
-                                        <input class="form-check-input permiso-checkbox" type="checkbox"
-                                            name="permisos[]" value="{{ $permiso->name }}"
-                                            id="edit_permiso_{{ $permiso->id }}">
-                                        <label class="form-check-label" for="edit_permiso_{{ $permiso->id }}">
-                                            {{ $permiso->name }}
-                                        </label>
-                                    </div>
+                        <label>Permisos disponibles</label>
+
+                        @foreach ($permisos as $modulo => $grupoPermisos)
+                            <div class="mt-3">
+                                <h6 class="text-primary"><strong>{{ $modulo }}</strong></h6>
+                                <div class="row">
+                                    @foreach ($grupoPermisos as $permiso)
+                                        <div class="col-md-4">
+                                            <div class="form-check">
+                                                <input class="form-check-input" type="checkbox" name="permisos[]"
+                                                    value="{{ $permiso->name }}" id="permiso_edit_{{ $permiso->id }}">
+                                                <label class="form-check-label" for="permiso_edit_{{ $permiso->id }}">
+                                                    {{ Str::after($permiso->name, ' - ') }}
+                                                </label>
+                                            </div>
+                                        </div>
+                                    @endforeach
                                 </div>
-                            @endforeach
-                        </div>
+                            </div>
+                        @endforeach
+
                     </div>
                 </div>
 
                 <div class="modal-footer">
+                    <span id="editRoleFeedback" class="text-danger me-auto"></span>
                     <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancelar</button>
-                    <button type="submit" class="btn btn-primary">Guardar Cambios</button>
+                    <button type="submit" class="btn btn-primary">Actualizar Rol</button>
                 </div>
             </form>
         </div>

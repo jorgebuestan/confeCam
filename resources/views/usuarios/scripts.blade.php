@@ -1,8 +1,8 @@
 <script>
-    // Agregar token CSRF a todas las peticiones AJAX
+    // CSRF para todas las peticiones
     $.ajaxSetup({
         headers: {
-            'X-CSRF-TOKEN': '{{ csrf_token() }}'
+            'X-CSRF-TOKEN': $('meta[name="csrf-token"]').attr('content')
         }
     });
 
@@ -24,9 +24,9 @@
                 }).then(() => location.reload());
             },
             error: function(xhr) {
-                let errors = xhr.responseJSON?.errors;
+                const errors = xhr.responseJSON?.errors;
                 if (errors) {
-                    let messages = Object.values(errors).flat().join('<br>');
+                    const messages = Object.values(errors).flat().join('<br>');
                     Swal.fire({
                         icon: 'error',
                         title: 'Errores de validación',
@@ -45,25 +45,21 @@
 
     // CARGAR DATOS EN MODAL DE EDICIÓN
     $('#editModal').on('show.bs.modal', function(event) {
-        let button = $(event.relatedTarget);
-        let modal = $(this);
-
-        modal.find('#editUserId').val(button.data('id'));
-        modal.find('#editName').val(button.data('name'));
-        modal.find('#editEmail').val(button.data('email'));
-        modal.find('#editUsername').val(button.data('username'));
-
-        // ✅ Establecer el valor del select del rol
-        modal.find('#editRole').val(button.data('role'));
+        const button = $(event.relatedTarget);
+        $(this).find('#editUserId').val(button.data('id'));
+        $(this).find('#editName').val(button.data('name'));
+        $(this).find('#editEmail').val(button.data('email'));
+        $(this).find('#editUsername').val(button.data('username'));
+        $(this).find('#editRole').val(button.data('role'));
     });
 
-    // ACTUALIZAR USUARIO
+    // EDITAR USUARIO
     $('#editUserForm').on('submit', function(e) {
         e.preventDefault();
-        let userId = $('#editUserId').val();
+        const userId = $('#editUserId').val();
 
         $.ajax({
-            url: '/usuarios/' + userId,
+            url: `/usuarios/${userId}`,
             method: 'POST',
             data: $(this).serialize() + '&_method=PUT',
             success: function(response) {
@@ -76,9 +72,9 @@
                 }).then(() => location.reload());
             },
             error: function(xhr) {
-                let errors = xhr.responseJSON?.errors;
+                const errors = xhr.responseJSON?.errors;
                 if (errors) {
-                    let messages = Object.values(errors).flat().join('<br>');
+                    const messages = Object.values(errors).flat().join('<br>');
                     Swal.fire({
                         icon: 'error',
                         title: 'Errores de validación',
@@ -96,23 +92,24 @@
     });
 
     // ELIMINAR USUARIO
-    $('.delete-user').on('click', function() {
-        let userId = $(this).data('id');
+    $(document).on('click', '.delete-user', function() {
+        const userId = $(this).data('id');
 
         Swal.fire({
             title: '¿Estás seguro?',
-            text: "Esta acción no se puede deshacer",
+            text: 'Esta acción no se puede deshacer.',
             icon: 'warning',
             showCancelButton: true,
+            confirmButtonColor: '#d33',
+            cancelButtonColor: '#6c757d',
             confirmButtonText: 'Sí, eliminar',
             cancelButtonText: 'Cancelar'
         }).then((result) => {
             if (result.isConfirmed) {
                 $.ajax({
-                    url: '/usuarios/' + userId,
+                    url: `/usuarios/${userId}`,
                     method: 'POST',
                     data: {
-                        _token: '{{ csrf_token() }}',
                         _method: 'DELETE'
                     },
                     success: function(response) {
@@ -123,12 +120,20 @@
                             confirmButtonText: 'Aceptar'
                         }).then(() => location.reload());
                     },
-                    error: function() {
-                        Swal.fire({
-                            icon: 'error',
-                            title: 'Error',
-                            text: 'No se pudo eliminar el usuario.'
-                        });
+                    error: function(xhr) {
+                        if (xhr.status === 403) {
+                            Swal.fire({
+                                icon: 'error',
+                                title: 'Acción no permitida',
+                                text: xhr.responseJSON.message
+                            });
+                        } else {
+                            Swal.fire({
+                                icon: 'error',
+                                title: 'Error',
+                                text: 'No se pudo eliminar el usuario.'
+                            });
+                        }
                     }
                 });
             }

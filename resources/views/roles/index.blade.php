@@ -6,7 +6,10 @@
     <div class="container">
         <h1 class="mb-3">Gestión de Roles y Permisos</h1>
 
-        @can('Crear Roles')
+        {{-- ✅ Modal de creación con permisos agrupados globales --}}
+        @include('roles.create', ['permisos' => $permisosAgrupados])
+
+        @can('Roles y Permisos - Crear')
             <button class="btn btn-primary mb-3" id="btn-create-role" data-bs-toggle="modal" data-bs-target="#createRoleModal">
                 Crear Rol
             </button>
@@ -25,22 +28,38 @@
                     <tr>
                         <td>{{ $rol->name }}</td>
                         <td>
-                            @foreach ($rol->permissions as $permiso)
-                                <span class="badge bg-info text-dark">{{ $permiso->name }}</span>
+                            @php
+                                // ✅ Agrupar los permisos del rol actual (no todos)
+                                $permisosDelRolAgrupados = $rol->permissions->groupBy(function ($permiso) {
+                                    return Str::before($permiso->name, ' - ');
+                                });
+                            @endphp
+
+                            @foreach ($permisosDelRolAgrupados as $modulo => $permisos)
+                                <div class="mb-2">
+                                    <strong>{{ $modulo }}</strong><br>
+                                    @foreach ($permisos as $permiso)
+                                        <span class="badge bg-info text-dark">
+                                            {{ Str::after($permiso->name, ' - ') }}
+                                        </span>
+                                    @endforeach
+                                </div>
                             @endforeach
                         </td>
                         <td>
-                            @can('Editar Roles')
+                            @can('Roles y Permisos - Editar')
                                 <button class="btn btn-sm btn-warning edit-role-btn" data-id="{{ $rol->id }}"
                                     data-name="{{ $rol->name }}"
                                     data-permisos="{{ $rol->permissions->pluck('name')->toJson() }}" data-bs-toggle="modal"
-                                    data-bs-target="#editRoleModal">
-                                    Editar
+                                    data-bs-target="#editRoleModal" title="Editar Rol">
+                                    <i class="fas fa-edit"></i>
                                 </button>
                             @endcan
-                            @can('Eliminar Roles')
-                                <button class="btn btn-sm btn-danger delete-role-btn" data-id="{{ $rol->id }}">
-                                    Eliminar
+
+                            @can('Roles y Permisos - Eliminar')
+                                <button class="btn btn-sm btn-danger delete-role-btn" data-id="{{ $rol->id }}"
+                                    title="Eliminar Rol">
+                                    <i class="fas fa-trash-alt"></i>
                                 </button>
                             @endcan
                         </td>
@@ -50,8 +69,7 @@
         </table>
     </div>
 
-    @include('roles.create')
-    @include('roles.edit')
+    @include('roles.edit', ['permisos' => $permisosAgrupados])
 @endsection
 
 @section('scripts')

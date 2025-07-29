@@ -17,7 +17,7 @@
                 </a>
             </li>
 
-            @can('Administrar Usuarios')
+            @can('Usuarios - Ver Modulo')
                     <li>
                         <details class="group">
                             <summary
@@ -29,14 +29,14 @@
                                 <i class="fas fa-chevron-down group-open:rotate-180 transition-transform"></i>
                             </summary>
                             <ul class="ml-4 mt-2 space-y-2">
-                                @can('Ver Usuarios')
+                                @can('Usuarios - Ver')
                                     <li>
                                         <a href="{{ route('usuarios.index') }}" class="block text-gray-300 hover:text-white">
                                             Usuarios
                                         </a>
                                     </li>
                                 @endcan
-                                @can('Ver Roles y Permisos')
+                                @can('Roles y Permisos - Ver')
                                     <li>
                                         <a href="{{ route('roles.index') }}" class="block text-gray-300 hover:text-white">
                                             Roles y Permisos
@@ -48,7 +48,7 @@
                     </li>
             @endcan
 
-            @can('Ver Camaras')
+            @can('Camaras - Ver Modulo')
                 <li>
                     <details class="group">
                         <summary
@@ -60,23 +60,23 @@
                             <i class="fas fa-chevron-down group-open:rotate-180 transition-transform"></i>
                         </summary>
                         <ul class="ml-1 mt-2 space-y-2">
-                            @can('Ver Mantenimiento de Camaras')
+                            @can('Camaras - Ver Mantenimiento')
                                 <li><a href="{{ route('admin.maestro_camaras') }}"
                                         class="block text-gray-300 hover:text-white">Mantenimiento de Cámaras</a></li>
                             @endcan
-                            @can('Ver Establecimientos por Camara')
+                            @can('Camaras - Ver Establecimientos')
                                 <li><a href="{{ route('admin.establecimientos_camara') }}"
                                         class="block text-gray-300 hover:text-white">Establecimientos por Cámara</a></li>
                             @endcan
-                            @can('Ver Socios por Camara')
+                            @can('Camaras - Ver Socios')
                                 <li><a href="{{ route('admin.socios_camara') }}"
                                         class="block text-gray-300 hover:text-white">Socios por Cámara</a></li>
                             @endcan
-                            @can('Ver Obligaciones por Camara')
+                            @can('Camaras - Ver Obligaciones')
                                 <li><a href="{{ route('admin.obligaciones_establecimientos') }}"
                                         class="block text-gray-300 hover:text-white">Obligaciones por Cámara</a></li>
                             @endcan
-                            @can('Ver Archivos Obligaciones por Camara')
+                            @can('Camaras - Ver Archivos Obligaciones')
                                 <li><a href="{{ route('camara.archivos_obligaciones_camara') }}"
                                         class="block text-gray-300 hover:text-white">Archivos de Obligaciones por Cámara</a>
                                 </li>
@@ -86,7 +86,7 @@
                 </li>
             @endcan
 
-            @can('Ver Socios')
+            @can('Socios - Ver Modulo')
                 <li>
                     <details class="group">
                         <summary
@@ -98,27 +98,27 @@
                             <i class="fas fa-chevron-down group-open:rotate-180 transition-transform"></i>
                         </summary>
                         <ul class="ml-4 mt-2 space-y-2">
-                            @can('Ver Mantenimiento de Socios')
+                            @can('Socios - Ver Mantenimiento')
                                 <li><a href="{{ route('admin.maestro_socios') }}"
                                         class="block text-gray-300 hover:text-white">Mantenimiento de Socios</a></li>
                             @endcan
-                            @can('Ver Solicitudes de Socios')
+                            @can('Socios - Ver Solicitudes')
                                 <li><a href="{{ route('admin.maestro_solicitudes') }}"
                                         class="block text-gray-300 hover:text-white">Ver Solicitudes</a></li>
                             @endcan
-                            @can('Ver Establecimientos por Socios')
+                            @can('Socios - Ver Establecimientos')
                                 <li><a href="{{ route('admin.establecimientos_socio') }}"
                                         class="block text-gray-300 hover:text-white">Establecimientos por Socios</a></li>
                             @endcan
-                            @can('Ver Adherentes por Socios')
+                            @can('Socios - Ver Adherentes')
                                 <li><a href="{{ route('admin.adherentes_socio') }}"
                                         class="block text-gray-300 hover:text-white">Adherentes por Socios</a></li>
                             @endcan
-                            @can('Ver Obligaciones por Socios')
+                            @can('Socios - Ver Obligaciones')
                                 <li><a href="{{ route('admin.obligaciones_establecimientos_socio') }}"
                                         class="block text-gray-300 hover:text-white">Obligaciones por Socios</a></li>
                             @endcan
-                            @can('Ver Archivos Obligaciones por Socios')
+                            @can('Socios - Ver Archivos Obligaciones')
                                 <li><a href="{{ route('camara.archivos_obligaciones_socio') }}"
                                         class="block text-gray-300 hover:text-white">Archivos de Obligaciones por Socios</a>
                                 </li>
@@ -128,7 +128,7 @@
                 </li>
             @endcan
 
-            @can('Ver Obligaciones Legales')
+            @can('Obligaciones Legales - Ver Modulo')
                 <li>
                     <details class="group">
                         <summary
@@ -140,15 +140,15 @@
                             <i class="fas fa-chevron-down group-open:rotate-180 transition-transform"></i>
                         </summary>
                         <ul class="ml-4 mt-2 space-y-2">
-                            @can('Ver Mantenimiento de Entidades')
+                            @can('Obligaciones Legales - Ver Mantenimiento de Entidades')
                                 <li><a href="{{ route('admin.maestro_entidades') }}"
                                         class="block text-gray-300 hover:text-white">Mantenimiento de Entidades</a></li>
                             @endcan
-                            @can('Ver Mantenimiento de Obligaciones')
+                            @can('Obligaciones Legales - Ver Mantenimiento de Obligaciones')
                                 <li><a href="{{ route('admin.maestro_obligaciones') }}"
                                         class="block text-gray-300 hover:text-white">Mantenimiento de Obligaciones</a></li>
                             @endcan
-                            @can('Ver Obligaciones por Entidad')
+                            @can('Obligaciones Legales - Ver Obligaciones por Entidad')
                                 <li><a href="{{ route('admin.entidades_obligaciones') }}"
                                         class="block text-gray-300 hover:text-white">Obligaciones por Entidad</a></li>
                             @endcan
@@ -157,7 +157,7 @@
                 </li>
             @endcan
 
-            @can('Ver Reportes')
+            @can('Reportes - Ver Modulo')
                 <li>
                     <details class="group">
                         <summary
@@ -169,7 +169,7 @@
                             <i class="fas fa-chevron-down group-open:rotate-180 transition-transform"></i>
                         </summary>
                         <ul class="ml-4 mt-2 space-y-2">
-                            @can('Ver Socios por Camara')
+                            @can('Reportes - Ver Socios por Camara')
                                 <li><a href="{{ route('admin.reporte_socios_camara') }}"
                                         class="block text-gray-300 hover:text-white">Reportes de Socios por Cámara</a></li>
                             @endcan

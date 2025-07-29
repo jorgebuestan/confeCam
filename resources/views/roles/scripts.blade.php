@@ -1,115 +1,185 @@
 <script>
-    // Configurar CSRF token para todas las peticiones AJAX
-    $.ajaxSetup({
-        headers: {
-            'X-CSRF-TOKEN': $('meta[name="csrf-token"]').attr('content')
-        }
-    });
+    $(document).ready(function() {
 
-    // Crear rol
-    $('#formCrearRol').submit(function(e) {
-        e.preventDefault();
+        // ABRIR MODAL DE CREACIÓN
+        $('#createRoleForm').on('submit', function(e) {
+            e.preventDefault();
 
-        let data = {
-            nombre: $('#nombreCrear').val()
-        };
+            const form = $(this);
+            const url = form.attr('action');
+            const data = form.serialize();
 
-        $.post("{{ route('roles.store') }}", data)
-            .done(function(response) {
-                Swal.fire('Éxito', 'Rol creado correctamente', 'success')
-                    .then(() => location.reload());
-            })
-            .fail(function(xhr) {
-                Swal.fire('Error', xhr.responseJSON?.message || 'Error al crear rol', 'error');
-            });
-    });
+            $.ajax({
+                type: 'POST',
+                url: url,
+                data: data,
+                success: function(response) {
+                    Swal.fire({
+                        icon: 'success',
+                        title: 'Rol creado',
+                        text: 'El nuevo rol ha sido creado correctamente.',
+                        timer: 2000,
+                        showConfirmButton: false
+                    });
 
-    // Abrir modal editar con datos
-    $('.btn-editar').click(function() {
-        const id = $(this).data('id');
-        const nombre = $(this).data('nombre');
-        $('#editId').val(id);
-        $('#nombreEditar').val(nombre);
-        $('#editModal').modal('show');
-    });
+                    $('#createRoleModal').modal('hide');
+                    form.trigger('reset');
 
-    // Editar rol
-    $('#formEditarRol').submit(function(e) {
-        e.preventDefault();
+                    setTimeout(() => location.reload(), 1000);
+                },
+                error: function(xhr) {
+                    const errores = xhr.responseJSON?.errors;
 
-        const id = $('#editId').val();
-        const data = {
-            nombre: $('#nombreEditar').val(),
-            _method: 'PUT'
-        };
-
-        $.ajax({
-            url: `/roles/${id}`,
-            type: 'POST',
-            data: data,
-            success: function() {
-                Swal.fire('Éxito', 'Rol actualizado correctamente', 'success')
-                    .then(() => location.reload());
-            },
-            error: function(xhr) {
-                Swal.fire('Error', xhr.responseJSON?.message || 'Error al actualizar rol', 'error');
-            }
-        });
-    });
-
-    // Eliminar rol
-    $('.btn-eliminar').click(function() {
-        const id = $(this).data('id');
-
-        Swal.fire({
-            title: '¿Estás seguro?',
-            text: "Esta acción no se puede deshacer.",
-            icon: 'warning',
-            showCancelButton: true,
-            confirmButtonText: 'Sí, eliminar',
-            cancelButtonText: 'Cancelar'
-        }).then((result) => {
-            if (result.isConfirmed) {
-                $.ajax({
-                    url: `/roles/${id}`,
-                    type: 'POST',
-                    data: {
-                        _method: 'DELETE'
-                    },
-                    success: function() {
-                        Swal.fire('Eliminado', 'Rol eliminado correctamente', 'success')
-                            .then(() => location.reload());
-                    },
-                    error: function(xhr) {
-                        Swal.fire('Error', xhr.responseJSON?.message ||
-                            'No se pudo eliminar el rol', 'error');
+                    if (errores) {
+                        const mensaje = Object.values(errores).map(e => `<li>${e}</li>`)
+                            .join('');
+                        Swal.fire({
+                            icon: 'error',
+                            title: 'Error de validación',
+                            html: `<ul>${mensaje}</ul>`
+                        });
+                    } else {
+                        Swal.fire({
+                            icon: 'error',
+                            title: 'Error al crear el rol',
+                            text: xhr.responseJSON?.message ||
+                                'Ha ocurrido un error inesperado.'
+                        });
                     }
-                });
-            }
-        });
-    });
-
-    // Asignar permisos
-    $('.permiso-checkbox').change(function() {
-        const rolId = $(this).data('rol-id');
-        const permiso = $(this).data('permiso');
-
-        $.post(`/roles/${rolId}/asignar-permisos`, {
-                permiso: permiso,
-                asignado: $(this).is(':checked')
-            })
-            .done(function() {
-                Swal.fire({
-                    toast: true,
-                    position: 'top-end',
-                    icon: 'success',
-                    title: 'Permiso actualizado',
-                    showConfirmButton: false,
-                    timer: 1500
-                });
-            })
-            .fail(function() {
-                Swal.fire('Error', 'No se pudo actualizar el permiso', 'error');
+                }
             });
+        });
+
+        // ABRIR MODAL DE EDICIÓN
+        $(document).on('click', '.edit-role-btn', function() {
+            const roleId = $(this).data('id');
+            const roleName = $(this).data('name');
+            const permisos = $(this).data('permisos'); // array de nombres
+
+            const form = $('#editRoleForm');
+            form.find('input[name="id"]').val(roleId);
+            form.find('input[name="nombre"]').val(roleName);
+            form.find('input[type="checkbox"]').prop('checked', false);
+
+            permisos.forEach(function(permiso) {
+                form.find('input[type="checkbox"][value="' + permiso + '"]').prop('checked',
+                    true);
+            });
+
+            form.attr('action', '{{ route('roles.update', ':id') }}'.replace(':id', roleId));
+        });
+
+        // GUARDAR CAMBIOS EN ROL
+        $('#editRoleForm').on('submit', function(e) {
+            e.preventDefault();
+
+            const form = $(this);
+            const roleId = form.find('input[name="id"]').val();
+            const nombre = form.find('input[name="nombre"]').val();
+            const permisosSeleccionados = [];
+
+            form.find('input[name="permisos[]"]:checked').each(function() {
+                permisosSeleccionados.push($(this).val());
+            });
+
+            // 1. ACTUALIZAR NOMBRE
+            $.ajax({
+                type: 'PUT',
+                url: '{{ route('roles.update', ':id') }}'.replace(':id', roleId),
+                data: {
+                    _token: '{{ csrf_token() }}',
+                    nombre: nombre
+                },
+                success: function() {
+                    // 2. ACTUALIZAR PERMISOS
+                    $.ajax({
+                        type: 'POST',
+                        url: '{{ route('roles.asignar_permisos', ':id') }}'.replace(
+                            ':id', roleId),
+                        data: {
+                            _token: '{{ csrf_token() }}',
+                            permisos: permisosSeleccionados
+                        },
+                        success: function() {
+                            Swal.fire({
+                                icon: 'success',
+                                title: 'Rol actualizado',
+                                text: 'Los cambios se guardaron correctamente.',
+                                timer: 2000,
+                                showConfirmButton: false
+                            });
+                            $('#editRoleModal').modal('hide');
+                            setTimeout(() => location.reload(), 1000);
+                        },
+                        error: function() {
+                            Swal.fire({
+                                icon: 'error',
+                                title: 'Error al asignar permisos',
+                                text: 'Verifica los permisos enviados.'
+                            });
+                        }
+                    });
+                },
+                error: function(xhr) {
+                    let errores = xhr.responseJSON?.errors;
+                    let mensaje = errores ?
+                        Object.values(errores).map(e => `<li>${e}</li>`).join('') :
+                        'Error inesperado al actualizar el nombre del rol.';
+
+                    Swal.fire({
+                        icon: 'error',
+                        title: 'Error de validación',
+                        html: `<ul>${mensaje}</ul>`
+                    });
+                }
+            });
+        });
+
+        // ELIMINAR ROL
+        $(document).on('click', '.delete-role-btn', function() {
+            let roleId = $(this).data('id');
+
+            Swal.fire({
+                title: '¿Estás seguro?',
+                text: 'Esta acción eliminará el rol de forma permanente.',
+                icon: 'warning',
+                showCancelButton: true,
+                confirmButtonColor: '#d33',
+                cancelButtonColor: '#6c757d',
+                confirmButtonText: 'Sí, eliminar',
+                cancelButtonText: 'Cancelar'
+            }).then((result) => {
+                if (result.isConfirmed) {
+                    $.ajax({
+                        type: 'DELETE',
+                        url: `/roles/${roleId}`,
+                        data: {
+                            _token: $('meta[name="csrf-token"]').attr('content')
+                        },
+                        success: function(response) {
+                            Swal.fire({
+                                icon: 'success',
+                                title: 'Rol eliminado',
+                                text: response.message,
+                                timer: 2000,
+                                showConfirmButton: false
+                            });
+
+                            setTimeout(() => location.reload(), 1000);
+                        },
+                        error: function(xhr) {
+                            Swal.fire({
+                                icon: 'error',
+                                title: 'Error al eliminar',
+                                text: xhr.responseJSON?.message ||
+                                    'Ha ocurrido un error inesperado.'
+                            });
+                        }
+                    });
+                }
+            });
+        });
+
+
     });
 </script>
