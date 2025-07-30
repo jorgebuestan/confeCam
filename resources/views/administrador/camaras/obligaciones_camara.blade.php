@@ -132,13 +132,12 @@
                             <div class="col-md-6">
                                 <div class="row">
                                     <div class="col-md-12">
-                                        <select id="camara" name="camara" data-plugin-selectTwo class="form-control populate"
-                                            @if (!$isAdmin) disabled @endif>
-                                            @if ($isAdmin)
-                                                <option value=-1>Seleccionar Cámara</option>
-                                            @endif
+                                        <select id="camara" name="camara" data-plugin-selectTwo
+                                            class="form-control populate"
+                                            data-plugin-options='{"placeholder": "Seleccionar Cámara", "allowClear": true}'>
+                                            <option value=""></option>
                                             @foreach ($camarasSelect as $id => $descripcion)
-                                                <option value={{ $id }}>{{ $descripcion }}</option>
+                                                <option value="{{ $id }}">{{ $descripcion }}</option>
                                             @endforeach
                                         </select>
                                     </div>
@@ -191,7 +190,7 @@
                                 <select id="entidad" name="entidad" class="form-control populate">
                                     <option value=-1>Seleccionar</option>
                                     @foreach ($entidadesSelect as $id => $entidad)
-                                        <option value={{ $id }}>{{ $entidad }}</option>
+                                        <option value="{{ $id }}">{{ $entidad }}</option>
                                     @endforeach
                                 </select>
                             </div>
@@ -452,8 +451,7 @@
                     }
                 },
                 pageLength: 10, // Establece el número de registros por página
-                columns: [
-                    {
+                columns: [{
                         data: 'establecimiento',
                         title: 'Establecimiento',
                         width: '30%'
@@ -744,7 +742,8 @@
                 }).then((result) => {
                     if (result.isConfirmed) {
                         $.ajax({
-                            url: "{{ route('admin.eliminar_obligacion_camara', ':id') }}".replace(':id', id),
+                            url: "{{ route('admin.eliminar_obligacion_camara', ':id') }}"
+                                .replace(':id', id),
                             method: 'POST',
                             data: {
                                 id: id

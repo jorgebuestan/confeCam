@@ -12,28 +12,38 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Auth;
 use App\Models\LogActivity;
-use Illuminate\Support\Facades\Validator; 
+use Illuminate\Support\Facades\Validator;
 
 class CamaraSocioController extends Controller
 {
     // 
-    public function socios_camara()
-    {
-        /** @var \App\Models\User $user */
-        $user = Auth::user();
-        $camaras = [];
-        $isAdmin = $user->can('Ver Socios por Camara');
-        if ($isAdmin) {
-            //$camaras = Camara::pluck('razon_social', 'id');
-            $camaras = Camara::whereIn('estado', [1, 2])->pluck('razon_social', 'id');
-        } else {
-            $camaras = Camara::where('ruc', Auth::user()->username)->pluck('razon_social', 'id');
-            if (!$camaras || $camaras->isEmpty()) {
-                return redirect()->route('dashboard')->with('error', 'No tiene permisos para acceder a esta sección');
-            }
-        }
-        return view('administrador.camaras.socios_camaras', compact('camaras', 'isAdmin'));
-    }
+     public function socios_camara()
+     {
+         $user = Auth::user();
+         $camaras = [];
+         $camaras = Camara::whereIn('estado', [1, 2])->pluck('razon_social', 'id');
+         //$camaras = Camara::where('ruc', Auth::user()->username)->pluck('razon_social', 'id');
+         return view('administrador.camaras.socios_camaras', compact('camaras'));
+     }
+
+    // public function socios_camara()
+    // {
+    //     /** @var \App\Models\User $user */
+    //     $user = Auth::user();
+    //     $camaras = [];
+    //     $isAdmin = $user->can('Camaras - Ver Socios');
+    //     if ($isAdmin) {
+    //         //$camaras = Camara::pluck('razon_social', 'id');
+    //         $camaras = Camara::whereIn('estado', [1, 2])->pluck('razon_social', 'id');
+    //     } else {
+    //         $camaras = Camara::where('ruc', Auth::user()->username)->pluck('razon_social', 'id');
+    //         if (!$camaras || $camaras->isEmpty()) {
+    //             return redirect()->route('dashboard')->with('error', 'No tiene permisos para acceder a esta sección');
+    //         }
+    //     }
+    //     return view('administrador.camaras.socios_camaras', compact('camaras', 'isAdmin'));
+    // }
+
 
     public function obtener_listado_socios_por_camara(Request $request)
     {
@@ -49,7 +59,7 @@ class CamaraSocioController extends Controller
             ->join('tipo_personeria', 'tipo_personeria.id', '=', 'socios.id_tipo_personeria')
             ->select(
                 'camaras_socios.id',
-                DB::raw("DATE_FORMAT(camaras_socios.fecha_afiliacion, '%d/%m/%Y') as fecha_afiliacion"), 
+                DB::raw("DATE_FORMAT(camaras_socios.fecha_afiliacion, '%d/%m/%Y') as fecha_afiliacion"),
                 'socios.numero_consecutivo',
                 'socios.identificacion',
                 'socios.razon_social',
@@ -57,7 +67,7 @@ class CamaraSocioController extends Controller
                 'camaras_socios.estado',
                 DB::raw("DATE_FORMAT(camaras_socios.fecha_desafiliacion, '%d/%m/%Y') as fecha_desafiliacion"),
                 'camaras_socios.motivo_desafiliacion'
-            ) 
+            )
             ->orderByRaw("LPAD(socios.numero_consecutivo, 10, '0') ASC");
 
         // Filtro de localidad 
@@ -76,13 +86,13 @@ class CamaraSocioController extends Controller
         }
 
         if ($idEstado = $request->input('estado')) {
-            if($idEstado == 1){
-                $query->wherein('camaras_socios.estado', [0,1]);
+            if ($idEstado == 1) {
+                $query->wherein('camaras_socios.estado', [0, 1]);
             }
-            if($idEstado == 2){
+            if ($idEstado == 2) {
                 $query->where('camaras_socios.estado', 1);
             }
-            if($idEstado == 3){
+            if ($idEstado == 3) {
                 $query->where('camaras_socios.estado', 0);
             }
         }
@@ -110,26 +120,26 @@ class CamaraSocioController extends Controller
             $fecha_desafiliacion = "";
             $motivo_desafiliacion = "";
 
-            if($socio->estado == 1){
+            if ($socio->estado == 1) {
                 $boton = '<button class="btn btn-outline-danger btn-sm rounded-pill mb-3 delete-socio"  title="Desafiliar" data-id="' . $socio->id . '">&nbsp;<i class="fa-solid fa-trash"></i>&nbsp;</button>';
-            }else{
+            } else {
                 $boton = '<button class="btn btn-outline-success btn-sm rounded-pill mb-3 reafiliar-socio"  title="Afiliar" data-id="' . $socio->id . '">&nbsp;<i class="fa-solid fa-plus"></i>&nbsp;</button>';
                 $fecha_desafiliacion = $socio->fecha_desafiliacion;
                 $motivo_desafiliacion = $socio->motivo_desafiliacion;
-            } 
+            }
 
             return [
                 'consecutivo' => $socio->numero_consecutivo,
                 'fecha_afiliacion' => $socio->fecha_afiliacion,
                 'identificacion' => $socio->identificacion,
                 'razon_social' => $socio->razon_social,
-                'tipo_personeria' => $socio->tipo_personeria, 
-                'fecha_desafiliacion' => $fecha_desafiliacion, 
-                'motivo_desafiliacion' => $motivo_desafiliacion, 
+                'tipo_personeria' => $socio->tipo_personeria,
+                'fecha_desafiliacion' => $fecha_desafiliacion,
+                'motivo_desafiliacion' => $motivo_desafiliacion,
                 'btn' => '<div class="d-flex justify-content-center align-items-center gap-2">' .
-                            '<button class="btn btn-outline-warning mb-3 btn-sm rounded-pill open-modal"  title="Modificar" data-id="' . $socio->id . '">&nbsp;<i class="fa-solid fa-pencil"></i>&nbsp;</button>' .
-                            $boton .
-                         '</div>'
+                    '<button class="btn btn-outline-warning mb-3 btn-sm rounded-pill open-modal"  title="Modificar" data-id="' . $socio->id . '">&nbsp;<i class="fa-solid fa-pencil"></i>&nbsp;</button>' .
+                    $boton .
+                    '</div>'
             ];
         });
 
@@ -159,8 +169,8 @@ class CamaraSocioController extends Controller
                 'socios.identificacion',
                 'socios.razon_social',
                 'tipo_personeria.descripcion as tipo_personeria'
-            ) 
-            ->wherein('socios.estado', [1,2])
+            )
+            ->wherein('socios.estado', [1, 2])
             ->orderBy('socios.razon_social', 'asc');
 
         // Filtro de localidad 
@@ -336,7 +346,7 @@ class CamaraSocioController extends Controller
             if (!$camara_socio) {
                 return response()->json(['error' => 'Socio no encontrado'], 404);
             }
- 
+
             $fecha_desafiliacion = \Carbon\Carbon::createFromFormat('d/m/Y', $data['fecha_desafiliacion'])->format('Y-m-d');
 
 
@@ -369,7 +379,7 @@ class CamaraSocioController extends Controller
         try {
 
             $validator = Validator::make($request->all(), [
-                'socio_id' => 'required|integer', 
+                'socio_id' => 'required|integer',
             ]);
             if ($validator->fails()) {
                 return response()->json(['message' => $validator->errors()->first()], 422);
@@ -378,7 +388,7 @@ class CamaraSocioController extends Controller
             DB::beginTransaction();
 
             //$colaborador = Colaborador::find($id);
-            $socioId = $data['socio_id']; 
+            $socioId = $data['socio_id'];
             $camara_socio = CamaraSocio::where('id', $socioId)->first();
 
             if (!$camara_socio) {
@@ -386,7 +396,7 @@ class CamaraSocioController extends Controller
             }
 
             // Cambiar el valor del campo 'activo' a 0
-            $camara_socio->estado = 1; 
+            $camara_socio->estado = 1;
             $camara_socio->save();
 
             DB::commit();

@@ -19,7 +19,7 @@ use App\Models\Camara;
 use App\Models\Entidad;
 use App\Models\DatoTributario;
 use App\Models\LogActivity;
-use App\Models\CamaraObligacion;  
+use App\Models\CamaraObligacion;
 use Carbon\Carbon;
 use App\Models\ArchivoObligacionCamara;
 
@@ -28,21 +28,21 @@ class EstablecimientoCamaraObligacionController extends Controller
     //
     public function obligaciones_establecimientos()
     {
-        /** @var \App\Models\User $user */
         $user = Auth::user();
-        $isAdmin = $user->can('Ver Obligaciones por Camara');
         $camarasSelect = [];
-        if ($isAdmin) {
-            $camarasSelect = Camara::pluck('razon_social', 'id');
-        } else {
-            $camarasSelect = Camara::where('ruc', $user->username)->pluck('razon_social', 'id');
-            if (!$camarasSelect || $camarasSelect->isEmpty()) {
-                return redirect()->route('dashboard')->with('error', 'No tiene permisos para acceder a esta sección');
-            }
-        } 
-        $entidades = Entidad::with('obligaciones.obligacion.tiempo_presentacion', 'obligaciones.obligacion.tipo_presentacion')->where('estado', 1)->get();
+        $camarasSelect = Camara::pluck('razon_social', 'id');
+        //$camarasSelect = Camara::where('ruc', $user->username)->pluck('razon_social', 'id');
+
+        $entidades = Entidad::with(
+            'obligaciones.obligacion.tiempo_presentacion',
+            'obligaciones.obligacion.tipo_presentacion'
+        )
+            ->where('estado', 1)
+            ->get();
+
         $entidadesSelect = $entidades->pluck('entidad', 'id');
-        return view('administrador.camaras.obligaciones_establecimientos', compact('camarasSelect', 'entidadesSelect', 'isAdmin'));
+
+        return view('administrador.camaras.obligaciones_establecimientos', compact('camarasSelect', 'entidadesSelect'));
     }
 
     public function obtener_listado_obligaciones_establecimientos(Request $request)
@@ -60,7 +60,7 @@ class EstablecimientoCamaraObligacionController extends Controller
             ->join('entidades', 'entidades.id', '=', 'camaras_obligaciones.id_entidad')
             ->join('obligaciones', 'obligaciones.id', '=', 'camaras_obligaciones.id_obligacion')
             ->select(
-                'camaras_obligaciones.id', 
+                'camaras_obligaciones.id',
                 'establecimientos.secuencial',
                 'entidades.entidad',
                 'obligaciones.obligacion'
@@ -72,9 +72,9 @@ class EstablecimientoCamaraObligacionController extends Controller
         // Búsqueda
         if ($search = $request->input('search.value')) {
             $query->where(function ($query) use ($search) {
-                $query->where('entidades.entidad', 'LIKE', "%{$search}%") 
-                ->orWhere('establecimientos.secuencial', 'LIKE', "%{$search}%")
-                ->orWhere('obligaciones.obligacion', 'LIKE', "%{$search}%");
+                $query->where('entidades.entidad', 'LIKE', "%{$search}%")
+                    ->orWhere('establecimientos.secuencial', 'LIKE', "%{$search}%")
+                    ->orWhere('obligaciones.obligacion', 'LIKE', "%{$search}%");
             });
         }
 
@@ -107,11 +107,11 @@ class EstablecimientoCamaraObligacionController extends Controller
             return [
                 'establecimiento' => $obligacion->secuencial,
                 'entidad' => $obligacion->entidad,
-                'obligacion' => $obligacion->obligacion, 
+                'obligacion' => $obligacion->obligacion,
                 'btn' => '<div class="d-flex justify-content-center align-items-center gap-2">' .
-                            '<button class="btn btn-outline-warning mb-3 btn-sm rounded-pill edit-modal" title="Modificar" data-id="' . $obligacion->id . '">&nbsp;<i class="fa-solid fa-pencil"></i>&nbsp;</button>' .
-                            '<button class="btn btn-outline-danger btn-sm rounded-pill mb-3 delete-obligacion" title="Eliminar" data-id="' . $obligacion->id . '">&nbsp;<i class="fa-solid fa-trash"></i>&nbsp;</button>' .
-                         '</div>'
+                    '<button class="btn btn-outline-warning mb-3 btn-sm rounded-pill edit-modal" title="Modificar" data-id="' . $obligacion->id . '">&nbsp;<i class="fa-solid fa-pencil"></i>&nbsp;</button>' .
+                    '<button class="btn btn-outline-danger btn-sm rounded-pill mb-3 delete-obligacion" title="Eliminar" data-id="' . $obligacion->id . '">&nbsp;<i class="fa-solid fa-trash"></i>&nbsp;</button>' .
+                    '</div>'
             ];
         });
 
@@ -174,25 +174,25 @@ class EstablecimientoCamaraObligacionController extends Controller
                 $existeObligacion->fecha_presentacion = $data['fecha_presentacion'];
                 $existeObligacion->estado = 1;
                 $existeObligacion->save();
-        
+
                 // Ahora se debe actualizar el estado en la tabla ArchivoObligacionCamara
                 $archivoObligacion = ArchivoObligacionCamara::where('id_camara', $data['id_camara'])
                     ->where('id_establecimiento', $data['id_establecimiento'])
                     ->where('id_entidad', $data['id_entidad'])
                     ->where('id_obligacion', $data['id_obligacion'])
                     ->first();
-        
+
                 if ($archivoObligacion) {
                     $archivoObligacion->estado = 1;  // Cambiar estado a 1 
                     $archivoObligacion->save();
                 }
-        
+
                 // Devolver respuesta si todo se actualizó correctamente
                 DB::commit();
                 return response()->json(['message' => 'Obligación registrada con éxito'], 200);
             }
 
-            
+
 
             // Crear la obligación
             $camaraObligacion = CamaraObligacion::create($data);
@@ -263,7 +263,7 @@ class EstablecimientoCamaraObligacionController extends Controller
         // Convertir el modelo Camara a un array
         $camaraArray = $camara->toArray();
 
-        
+
 
         $logCamaraIns = LogActivity::with('user')->where('record_id', $id)->where('table_name', 'camaras_obligaciones')->where('action', 'insert')->get();
         $logCamaraMod = LogActivity::with('user')->where('record_id', $id)->where('table_name', 'camaras_obligaciones')->where('action', 'update')->get();
@@ -295,11 +295,11 @@ class EstablecimientoCamaraObligacionController extends Controller
         $logCamara = [
             'insert' => $logCamaraIns[0] ?? null,
             'update' => $logCamaraMod ?? null
-        ]; 
+        ];
 
         // Combinar todo en el array de respuesta
         $camaraArray = array_merge($camaraArray, $logCamara);
-   
+
         // Devolver la respuesta JSON
         return response()->json($camaraArray);
     }
@@ -308,7 +308,7 @@ class EstablecimientoCamaraObligacionController extends Controller
     {
         try {
             $validator = Validator::make($request->all(), [
-                'id' => 'required|integer', 
+                'id' => 'required|integer',
                 'fecha_inicio' => 'sometimes|nullable|date_format:d/m/Y',
                 'fecha_presentacion' => 'sometimes|nullable|date_format:d/m/Y',
             ]);
@@ -337,16 +337,16 @@ class EstablecimientoCamaraObligacionController extends Controller
             return response()->json(['message' => 'Obligación actualizada correctamente'], 200);
         } catch (\Throwable $th) {
             Log::error($th); // Registra el error para depuración
-        
+
             DB::rollBack(); // Revierte cualquier cambio en caso de error
-        
+
             // Proveer detalles adicionales solo en entornos de desarrollo
             $debugInfo = config('app.debug') ? [
                 'error_detail' => $th->getMessage(),
                 'error_line' => $th->getLine(),
                 'error_file' => $th->getFile(),
             ] : [];
-        
+
             return response()->json(array_merge([
                 'message' => 'Error al actualizar la obligación'
             ], $debugInfo), 500);

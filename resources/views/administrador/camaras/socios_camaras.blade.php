@@ -86,12 +86,10 @@
                                 <div class="row">
                                     <div class="col-md-12">
                                         <select id="camara" name="camara" data-plugin-selectTwo class="form-control populate"
-                                            @if (!$isAdmin) disabled @endif>
-                                            @if ($isAdmin)
-                                                <option value=-1>Seleccionar Cámara</option>
-                                            @endif
+                                            data-plugin-options='{"placeholder": "Seleccione una Cámara", "allowClear": true}'>
+                                            <option value=""></option>
                                             @foreach ($camaras as $id => $descripcion)
-                                                <option value={{ $id }}>{{ $descripcion }}</option>
+                                                <option value="{{ $id }}">{{ $descripcion }}</option>
                                             @endforeach
                                         </select>
                                     </div>

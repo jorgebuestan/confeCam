@@ -128,12 +128,10 @@
                                 <div class="row">
                                     <div class="col-md-12">
                                         <select id="camara" name="camara" data-plugin-selectTwo class="form-control populate"
-                                            @if (!$isAdmin) disabled @endif>
-                                            @if ($isAdmin)
-                                                <option value=-1>Seleccionar Cámara</option>
-                                            @endif
+                                            data-plugin-options='{"placeholder": "Seleccione una Cámara", "allowClear": true}'>
+                                            <option value=""></option>
                                             @foreach ($camarasSelect as $id => $descripcion)
-                                                <option value={{ $id }}>{{ $descripcion }}</option>
+                                                <option value="{{ $id }}">{{ $descripcion }}</option>
                                             @endforeach
                                         </select>
                                     </div>
@@ -894,39 +892,6 @@
             let actividadesEconomicas = @json($actividadesEconomicas);
             let camaras = @json($camaras);
             let actividadesDisponibles = null;
-
-            if (!@json($isAdmin)) {
-                let selectedCamera = $('#camara').val();
-                let filtered = camaras.find(function(camara) {
-                    return camara.id == selectedCamera;
-                });
-                let filteredActividades = filtered.datos_tributarios.actividades_economicas;
-                filteredActividades = JSON.parse(filteredActividades);
-                let actividades = Object.keys(actividadesEconomicas)
-                    .filter(function(key) {
-                        return filteredActividades.some(function(activity) {
-                            return activity == parseInt(key);
-                        });
-                    })
-                    .map(function(key) {
-                        return {
-                            id: key,
-                            descripcion: actividadesEconomicas[key]
-                        };
-                    });
-                actividadesDisponibles = actividades;
-
-                $('#actividad_economica').empty();
-                $('#actividad_economica_mod').empty();
-                actividadesDisponibles.forEach(function(actividad) {
-                    $('#actividad_economica').append(
-                        `<option value=${actividad.id}>${actividad.descripcion}</option>`
-                    );
-                    $('#actividad_economica_mod').append(
-                        `<option value=${actividad.id}>${actividad.descripcion}</option>`
-                    );
-                });
-            }
 
             Swal.fire({
                 title: 'Cargando',

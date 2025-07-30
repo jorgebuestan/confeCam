@@ -25,11 +25,6 @@ class CamaraController extends Controller
     //
     public function maestro_camaras()
     {
-        /** @var \App\Models\User $user */
-        $user = Auth::user();
-        if (!$user->can('Ver Mantenimiento de Camaras')) {
-            return view('not_authorized');
-        }
         $regimen = TipoRegimen::pluck('nombre', 'id');
         $paises = Pais::orderBy('nombre', 'asc')->pluck('nombre', 'id');
         $provincias = Provincia::where('id_pais', 57)->orderBy('nombre', 'asc')->pluck('nombre', 'id'); // Provincias de Ecuador

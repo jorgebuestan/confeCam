@@ -5,7 +5,7 @@ namespace App\Http\Controllers;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Storage;
-use App\Models\User; 
+use App\Models\User;
 use App\Models\ArchivoObligacionCamara;
 use App\Models\Camara;
 use App\Models\CamaraObligacion;
@@ -14,55 +14,30 @@ use Illuminate\Support\Facades\Log;
 
 class ArchivoObligacionCamaraController extends Controller
 {
-    //
-    /*public function index()
-    {   
-        //$usuarios = Auth::user()->hasRole('admin') ? User::all() : null;
-        $camaras = Camara::pluck('razon_social', 'id');
-        return view('camara.archivos.obligaciones_camaras', compact('camaras') );
-    }*/
-
     public function index()
     {
-        /** @var \App\Models\User $user */
         $user = Auth::user();
         $id_camara = "";
-        if ($user->can('Ver Archivos Obligaciones por Camara')) {
-            $camaras = Camara::pluck('razon_social', 'id');
-            $obligaciones = []; // Vacío inicialmente porque el admin seleccionará la cámara
-        } else {
-            $usuario = Auth::user(); // Obtiene el objeto completo del usuario autenticado
-            $camara = Camara::where('ruc', $usuario->username)->first(); 
-            $id_camara = $camara->id;
-
-            $camaras = []; // El select de cámaras no se mostrará
-            $obligaciones = CamaraObligacion::select(
-                                'camaras_obligaciones.id',
-                                DB::raw("CONCAT(entidades.entidad, ' - ', obligaciones.obligacion) AS nombre")
-                            )
-                            ->join('obligaciones', 'obligaciones.id', '=', 'camaras_obligaciones.id_obligacion')
-                            ->join('entidades', 'entidades.id', '=', 'camaras_obligaciones.id_entidad')
-                            ->where('camaras_obligaciones.id_camara', $camara->id)
-                            ->pluck('nombre', 'id');
-        } 
+        $camaras = Camara::pluck('razon_social', 'id');
+        $obligaciones = []; // Vacío inicialmente porque el admin seleccionará la cámara
         return view('camara.archivos.obligaciones_camaras', compact('camaras', 'obligaciones', 'id_camara'));
-    } 
-    
+    }
+
 
     public function guardar_archivo_camara(Request $request)
     {
         try {
             // Obtener el usuario autenticado
             $user = Auth::user();
-    
+
             // Validaciones
             $request->validate([
                 'archivo' => 'required|file|mimes:jpg,jpeg,png,pdf,xls,xlsx,doc,docx|max:2048'
             ]);
-    
+
             $camaraObligacion = CamaraObligacion::where('id', $request->input('obligacion'))->first();
             $camaraDestino = Camara::where('id', $camaraObligacion->id_camara)->first();
-    
+
             // Obtener el archivo subido
             $archivo = $request->file('archivo');
             $nombreArchivo = time() . '_' . $archivo->getClientOriginalName();
@@ -71,19 +46,19 @@ class ArchivoObligacionCamaraController extends Controller
                 $nombreArchivo,
                 'public'
             );
-    
+
             $archivoObligacionCamara = ArchivoObligacionCamara::where('id_camara', $camaraObligacion->id_camara)
                 ->where('id_entidad', $camaraObligacion->id_entidad)
                 ->where('id_obligacion', $camaraObligacion->id_obligacion)
                 ->first();
-    
+
             // Actualizar los campos del registro existente
             $archivoObligacionCamara->update([
                 'subido_por' => $user->id,
                 'ruta_archivo' => $rutaArchivo,
                 'validado' => 1
             ]);
-    
+
             // Respuesta JSON
             return response()->json([
                 'success' => true,
@@ -107,9 +82,9 @@ class ArchivoObligacionCamaraController extends Controller
         ];
 
         $query = DB::table('archivos_obligaciones_camaras')
-            ->join('establecimientos', 'establecimientos.id', '=', 'archivos_obligaciones_camaras.id_establecimiento') 
-            ->join('entidades', 'entidades.id', '=', 'archivos_obligaciones_camaras.id_entidad') 
-            ->join('obligaciones', 'obligaciones.id', '=', 'archivos_obligaciones_camaras.id_obligacion') 
+            ->join('establecimientos', 'establecimientos.id', '=', 'archivos_obligaciones_camaras.id_establecimiento')
+            ->join('entidades', 'entidades.id', '=', 'archivos_obligaciones_camaras.id_entidad')
+            ->join('obligaciones', 'obligaciones.id', '=', 'archivos_obligaciones_camaras.id_obligacion')
             ->select(
                 'archivos_obligaciones_camaras.id',
                 'establecimientos.secuencial',
@@ -172,7 +147,7 @@ class ArchivoObligacionCamaraController extends Controller
                 // Si no está validado, mostrar un texto o mantener vacío
                 $boton = "<span class='text-muted'>Sin archivo</span>";
             }
-        
+
             return [
                 'secuencial' => $archivo->secuencial,
                 'entidad' => $archivo->entidad,

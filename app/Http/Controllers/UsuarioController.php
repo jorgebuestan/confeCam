@@ -49,6 +49,44 @@ class UsuarioController extends Controller
         ]);
 
         $user = User::findOrFail($id);
+        $usuarioAutenticado = auth()->user();
+
+        // Verificar si el usuario autenticado se está editando a sí mismo
+        if ($usuarioAutenticado->id === $user->id) {
+            // 1. Si es Superadministrador y quiere cambiar su rol
+            if ($user->hasRole('Superadministrador') && $request->rol !== 'Superadministrador') {
+                $superadmins = \Spatie\Permission\Models\Role::findByName('Superadministrador')
+                    ->users()->count();
+
+                if ($superadmins <= 1) {
+                    return response()->json([
+                        'success' => false,
+                        'message' => 'No puedes cambiar tu rol porque eres el único Superadministrador.'
+                    ], 403);
+                }
+            }
+
+            // 2. Si es Administrador y quiere cambiar a un rol que no sea Admin o Superadmin
+            if (
+                $user->hasRole('Administrador') &&
+                !in_array($request->rol, ['Administrador', 'Superadministrador'])
+            ) {
+                $admins = \Spatie\Permission\Models\Role::findByName('Administrador')
+                    ->users()->count();
+
+                $superadmins = \Spatie\Permission\Models\Role::findByName('Superadministrador')
+                    ->users()->count();
+
+                if ($admins <= 1 && $superadmins === 0) {
+                    return response()->json([
+                        'success' => false,
+                        'message' => 'No puedes cambiar tu rol porque eres el único Administrador y no existen Superadministradores.'
+                    ], 403);
+                }
+            }
+        }
+
+        // Actualización de datos
         $user->name     = $request->name;
         $user->email    = $request->email;
         $user->username = $request->username;
@@ -62,10 +100,15 @@ class UsuarioController extends Controller
 
         $user->save();
 
+        // Asignación de nuevo rol
         $user->syncRoles([$request->rol]);
 
-        return response()->json(['success' => true, 'message' => 'Usuario actualizado correctamente.']);
+        return response()->json([
+            'success' => true,
+            'message' => 'Usuario actualizado correctamente.'
+        ]);
     }
+
 
     public function destroy($id)
     {

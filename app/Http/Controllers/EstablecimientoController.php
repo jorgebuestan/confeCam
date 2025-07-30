@@ -23,9 +23,51 @@ class EstablecimientoController extends Controller
     //
     public function establecimientos_camara()
     {
-        /** @var \App\Models\User $user */
         $user = Auth::user();
-        $isAdmin = $user->can('Ver Establecimientos por Camara');
+        $camarasSelect = [];
+        $camarasSelect = Camara::whereIn('estado', [1, 2])->pluck('razon_social', 'id');
+        //$camarasSelect = Camara::where('ruc', $user->username)->pluck('razon_social', 'id');
+
+        $regimen = TipoRegimen::pluck('nombre', 'id');
+        $paises = Pais::orderBy('nombre', 'asc')->pluck('nombre', 'id');
+        $provincias = Provincia::where('id_pais', 57)->orderBy('nombre', 'asc')->pluck('nombre', 'id');
+        $cantones = Canton::where('id_pais', 57)->where('id_provincia', 2)->orderBy('nombre', 'asc')->pluck('nombre', 'id');
+        $parroquias = Parroquia::where('id_pais', 57)->where('id_provincia', 2)->where('id_canton', 2)->orderBy('nombre', 'asc')->pluck('nombre', 'id');
+        $actividadesEconomicas = ActividadEconomica::pluck('descripcion', 'id');
+        $camaras = Camara::with('datos_tributarios')->whereIn('estado', [1, 2])->get();
+
+        // Añadir provincia, cantón y parroquia por defecto
+        if ($provinciaDefault = Provincia::find(1)) {
+            $provincias->put($provinciaDefault->id, $provinciaDefault->nombre);
+        }
+        if ($cantonDefault = Canton::find(1)) {
+            $cantones->put($cantonDefault->id, $cantonDefault->nombre);
+        }
+        if ($parroquiaDefault = Parroquia::find(1)) {
+            $parroquias->put($parroquiaDefault->id, $parroquiaDefault->nombre);
+        }
+
+        $num_establecimiento = collect(range(1, 99))
+            ->mapWithKeys(fn($num) => [str_pad($num, 2, '0', STR_PAD_LEFT) => str_pad($num, 2, '0', STR_PAD_LEFT)]);
+
+        return view('administrador.camaras.establecimientos_camara', compact(
+            'regimen',
+            'paises',
+            'provincias',
+            'cantones',
+            'parroquias',
+            'actividadesEconomicas',
+            'camarasSelect',
+            'camaras',
+            'num_establecimiento'
+        ));
+    }
+
+
+    /*public function establecimientos_camara()
+    {
+        $user = Auth::user();
+        $isAdmin = $user->can('Camaras - Ver Establecimientos');
         $camarasSelect = [];
         if ($isAdmin) {
             $camarasSelect = Camara::whereIn('estado', [1, 2])->pluck('razon_social', 'id');
@@ -65,7 +107,8 @@ class EstablecimientoController extends Controller
         });
 
         return view('administrador.camaras.establecimientos_camara', compact('regimen', 'paises', 'provincias', 'cantones', 'parroquias', 'actividadesEconomicas', 'camarasSelect', 'camaras', 'isAdmin', 'num_establecimiento'));
-    }
+    }*/
+
 
     public function obtener_listado_establecimientos_camara(Request $request)
     {
@@ -83,7 +126,7 @@ class EstablecimientoController extends Controller
                 'establecimientos.estado',
                 DB::raw('CONCAT(establecimientos.calle, " ", establecimientos.manzana, " ", establecimientos.numero, " ", establecimientos.interseccion) AS direccion'),
                 'establecimientos.correo'
-            ) 
+            )
             ->whereIn('establecimientos.estado', [1, 2])
             ->orderBy('establecimientos.nombre_comercial', 'asc');
 
@@ -128,10 +171,10 @@ class EstablecimientoController extends Controller
             $boton = "";
 
             $estado = "";
-            if($establecimiento->estado ==1){
+            if ($establecimiento->estado == 1) {
                 $estado = '<span class="badge bg-success text-light">ABIERTO</span>';
             }
-            if($establecimiento->estado ==2){
+            if ($establecimiento->estado == 2) {
                 $estado = '<span class="badge bg-danger text-light">CERRADO</span>';
             }
 
@@ -140,12 +183,12 @@ class EstablecimientoController extends Controller
                 'secuencial' => $establecimiento->secuencial,
                 'nombre_comercial' => $establecimiento->nombre_comercial,
                 'direccion' => $establecimiento->direccion,
-                'correo' => $establecimiento->correo, 
-                'estado' => $estado, 
+                'correo' => $establecimiento->correo,
+                'estado' => $estado,
                 'btn' => '<div class="d-flex justify-content-center align-items-center gap-2">' .
-                        '<button class="btn btn-outline-warning mb-3 btn-sm rounded-pill open-modal" title="Modificar" data-id="' . $establecimiento->id . '">&nbsp;<i class="fa-solid fa-pencil"></i>&nbsp;</button>' .
-                        '<button class="btn btn-outline-danger btn-sm rounded-pill mb-3 delete-establecimiento" title="Eliminar" data-id="' . $establecimiento->id . '">&nbsp;<i class="fa-solid fa-trash"></i>&nbsp;</button>' .
-                        '</div>'
+                    '<button class="btn btn-outline-warning mb-3 btn-sm rounded-pill open-modal" title="Modificar" data-id="' . $establecimiento->id . '">&nbsp;<i class="fa-solid fa-pencil"></i>&nbsp;</button>' .
+                    '<button class="btn btn-outline-danger btn-sm rounded-pill mb-3 delete-establecimiento" title="Eliminar" data-id="' . $establecimiento->id . '">&nbsp;<i class="fa-solid fa-trash"></i>&nbsp;</button>' .
+                    '</div>'
             ];
         });
 
@@ -164,7 +207,7 @@ class EstablecimientoController extends Controller
 
         try {
             $validator = Validator::make($request->all(), [
-                'nombre_comercial' => 'required|string', 
+                'nombre_comercial' => 'required|string',
                 'camaraHidden' => 'required|integer',
                 'pais' => 'required|string',
                 'provincia' => 'required|string',
@@ -216,8 +259,8 @@ class EstablecimientoController extends Controller
 
             // Obtener el último secuencial para la cámara
             $ultimoSecuencial = Establecimiento::where('id_camara', $request->input('camaraHidden'))
-            ->orderBy('secuencial', 'desc')
-            ->value('secuencial');
+                ->orderBy('secuencial', 'desc')
+                ->value('secuencial');
 
             //return("Ultimo Secuencial: ".$ultimoSecuencial);
 
@@ -235,7 +278,7 @@ class EstablecimientoController extends Controller
 
             // Crear registro en la base de datos
             $establecimiento = Establecimiento::create([
-                'secuencial' => $secuencialFormateado, 
+                'secuencial' => $secuencialFormateado,
                 'nombre_comercial' => strtoupper($request->input('nombre_comercial')),
                 'id_camara' => strtoupper($request->input('camaraHidden')),
                 'id_pais' => $request->input('pais'),
@@ -262,7 +305,7 @@ class EstablecimientoController extends Controller
 
             $camara = Camara::find($request->input('camaraHidden'));
             $camara->update([
-                'estado' => 1 
+                'estado' => 1
             ]);
 
             DB::commit();
@@ -405,13 +448,13 @@ class EstablecimientoController extends Controller
             // Convertir fecha_ingreso al formato MySQL (YYYY-MM-DD)
             $fecha_inicio_actividades = \Carbon\Carbon::createFromFormat('d/m/Y', $request->input('fecha_inicio_actividades_mod'))->format('Y-m-d');
 
-            $fecha_cese_actividades = $request->input('fecha_cese_actividades_mod') 
-            ? \Carbon\Carbon::createFromFormat('d/m/Y', $request->input('fecha_cese_actividades_mod'))->format('Y-m-d') 
-            : null;
+            $fecha_cese_actividades = $request->input('fecha_cese_actividades_mod')
+                ? \Carbon\Carbon::createFromFormat('d/m/Y', $request->input('fecha_cese_actividades_mod'))->format('Y-m-d')
+                : null;
 
-            $fecha_reinicio_actividades = $request->input('fecha_reinicio_actividades_mod') 
-            ? \Carbon\Carbon::createFromFormat('d/m/Y', $request->input('fecha_reinicio_actividades_mod'))->format('Y-m-d') 
-            : null;
+            $fecha_reinicio_actividades = $request->input('fecha_reinicio_actividades_mod')
+                ? \Carbon\Carbon::createFromFormat('d/m/Y', $request->input('fecha_reinicio_actividades_mod'))->format('Y-m-d')
+                : null;
 
             // Buscar el registro existente por ID
             $camara = Camara::find($request->input('camaraHiddenMod'));
@@ -467,8 +510,8 @@ class EstablecimientoController extends Controller
                 'fecha_inicio_actividades' => $fecha_inicio_actividades,
                 'fecha_cese_actividades' => $fecha_cese_actividades,
                 'fecha_reinicio_actividades' => $fecha_reinicio_actividades,
-                'actividades_economicas' =>  json_encode($actividadesEconomicasSeleccionadasArray), 
-                'estado' => $request->input('estado_mod') 
+                'actividades_economicas' =>  json_encode($actividadesEconomicasSeleccionadasArray),
+                'estado' => $request->input('estado_mod')
             ]);
 
             DB::commit();

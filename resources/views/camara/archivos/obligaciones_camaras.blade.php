@@ -23,15 +23,14 @@
 
                                         <div class="row">
                                             <div class="col-6">
-                                                @if (Auth::user()->hasRole('admin'))
                                                     <div class="row">
                                                         <div class="col-12">
                                                             <label for="camara">Selecciona la Cámara:</label>
                                                             <select id="camara" name="camara"
-                                                            data-plugin-selectTwo class="form-control populate">
-                                                                <option value=-1>Seleccionar</option>
+                                                            data-plugin-options='{"placeholder": "Seleccione una Cámara", "allowClear": true}'>
+                                                                <option value=""></option>
                                                                 @foreach ($camaras as $id => $descripcion)
-                                                                    <option value={{ $id }}>{{ $descripcion }}
+                                                                    <option value="{{ $id }}">{{ $descripcion }}
                                                                     </option>
                                                                 @endforeach
                                                             </select>
@@ -42,7 +41,6 @@
                                                             &nbsp;
                                                         </div>
                                                     </div>
-                                                @endif
                                                 <div class="row">
                                                     <div class="col-12">
                                                         <label for="obligacion">Selecciona la Obligación:</label>
@@ -52,7 +50,7 @@
                                                             class="form-control populate">
                                                             <option value=-1>Seleccionar</option>
                                                             @foreach ($obligaciones as $id => $nombre)
-                                                                <option value={{ $id }}>{{ $nombre }}
+                                                                <option value="{{ $id }}">{{ $nombre }}
                                                                 </option>
                                                             @endforeach
                                                         </select>

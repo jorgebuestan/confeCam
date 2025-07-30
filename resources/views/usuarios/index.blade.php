@@ -61,6 +61,12 @@
     @include('usuarios.edit')
 @endsection
 
+
+<!-- Scripts de cada página -->
 @section('scripts')
+    <script>
+        const AUTENTICATED_USER_ID = {{ auth()->id() }};
+        const currentUserId = {{ Auth::id() }};
+    </script>
     @include('usuarios.scripts')
 @endsection

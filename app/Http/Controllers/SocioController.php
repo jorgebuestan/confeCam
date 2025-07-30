@@ -26,12 +26,6 @@ use Illuminate\Support\Str;
 
 class SocioController extends Controller
 {
-    public function __construct()
-    {
-        // Elimina o ajusta cualquier middleware aquí si es necesario 
-        $this->middleware('auth')->except(['get_socios', 'formulario_ingreso', 'estado_solicitud']); 
-    }
-    //
     public function maestro_socios()
     {
         $regimenes = TipoRegimen::pluck('nombre', 'id');
