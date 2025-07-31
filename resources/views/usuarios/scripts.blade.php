@@ -56,32 +56,36 @@
     // EDITAR USUARIO
     $('#editUserForm').on('submit', function(e) {
         e.preventDefault();
+
         const form = $(this);
         const userId = $('#editUserId').val();
-        const selectedRole = $('#editRol').val(); // Asegúrate que tu select de rol tenga id="editRol"
-        const originalRole = $('#editRol option:selected').data('original'); // opcional si usas esta lógica
-
         const formData = form.serialize() + '&_method=PUT';
 
-        // Si el usuario está editando su propio rol, confirmamos primero
-        if (parseInt(userId) === AUTENTICATED_USER_ID) {
-            $('#editModal').modal('hide');
+        // Oculta el modal antes de mostrar la confirmación
+        $('#editModal').modal('hide');
+
+        // Espera a que se oculte completamente el modal (animación)
+        setTimeout(() => {
             Swal.fire({
-                title: '¿Estás seguro?',
-                text: 'Estás a punto de cambiar tu propio rol. Esto puede afectar tus permisos de inmediato.',
-                icon: 'warning',
+                title: '¿Deseas guardar los cambios?',
+                text: 'Se actualizará la información del usuario.',
+                icon: 'question',
                 showCancelButton: true,
-                confirmButtonText: 'Sí, cambiar rol',
+                confirmButtonText: 'Sí, guardar',
                 cancelButtonText: 'Cancelar'
             }).then((result) => {
                 if (result.isConfirmed) {
                     enviarFormulario();
+                } else {
+                    Swal.fire({
+                        title: 'Cambios descartados',
+                        text: 'No se guardaron los cambios realizados.',
+                        icon: 'info',
+                        confirmButtonText: 'Aceptar'
+                    })
                 }
             });
-        } else {
-            // No es el mismo usuario, continúa sin confirmar
-            enviarFormulario();
-        }
+        }, 300); // espera que termine animación del modal
 
         function enviarFormulario() {
             $.ajax({
@@ -89,7 +93,6 @@
                 method: 'POST',
                 data: formData,
                 success: function(response) {
-                    $('#editModal').modal('hide');
                     Swal.fire({
                         icon: 'success',
                         title: 'Usuario actualizado',
@@ -101,7 +104,6 @@
                     const errors = xhr.responseJSON?.errors;
 
                     if (xhr.status === 403 && xhr.responseJSON?.message) {
-                        $('#editModal').modal('hide');
                         Swal.fire({
                             icon: 'warning',
                             title: 'Acción no permitida',
@@ -126,59 +128,76 @@
         }
     });
 
-
-    // ELIMINAR USUARIO
     // ELIMINAR USUARIO
     $(document).on('click', '.delete-user', function() {
         const userId = $(this).data('id');
 
-        // Mensaje adicional si el usuario intenta eliminarse a sí mismo
-        const mensajeExtra = (userId == currentUserId) ?
-            '\n\nEstás intentando eliminar tu propio usuario. Serás desconectado si lo haces.' :
-            '';
+        // Oculta cualquier modal abierto (por si el botón está en uno)
+        $('.modal').modal('hide');
 
-        Swal.fire({
-            title: '¿Estás seguro?',
-            text: 'Esta acción no se puede deshacer.' + mensajeExtra,
-            icon: 'warning',
-            showCancelButton: true,
-            confirmButtonColor: '#d33',
-            cancelButtonColor: '#6c757d',
-            confirmButtonText: 'Sí, eliminar',
-            cancelButtonText: 'Cancelar'
-        }).then((result) => {
-            if (result.isConfirmed) {
-                $.ajax({
-                    url: `/usuarios/${userId}`,
-                    method: 'POST',
-                    data: {
-                        _method: 'DELETE'
-                    },
-                    success: function(response) {
-                        Swal.fire({
-                            icon: 'success',
-                            title: 'Usuario eliminado',
-                            text: response.message,
-                            confirmButtonText: 'Aceptar'
-                        }).then(() => location.reload());
-                    },
-                    error: function(xhr) {
-                        if (xhr.status === 403) {
+        setTimeout(() => {
+            Swal.fire({
+                title: '¿Estás seguro?',
+                text: 'Esta acción no se puede deshacer.',
+                icon: 'warning',
+                showCancelButton: true,
+                confirmButtonColor: '#d33',
+                cancelButtonColor: '#6c757d',
+                confirmButtonText: 'Sí, eliminar',
+                cancelButtonText: 'Cancelar'
+            }).then((result) => {
+                if (result.isConfirmed) {
+                    $.ajax({
+                        url: `/usuarios/${userId}`,
+                        method: 'POST',
+                        data: {
+                            _method: 'DELETE'
+                        },
+                        success: function(response) {
                             Swal.fire({
-                                icon: 'error',
-                                title: 'Acción no permitida',
-                                text: xhr.responseJSON.message
-                            });
-                        } else {
-                            Swal.fire({
-                                icon: 'error',
-                                title: 'Error',
-                                text: 'No se pudo eliminar el usuario.'
-                            });
+                                icon: 'success',
+                                title: 'Usuario eliminado',
+                                text: response.message,
+                                confirmButtonText: 'Aceptar'
+                            }).then(() => location.reload());
+                        },
+                        error: function(xhr) {
+                            if (xhr.status === 403) {
+                                Swal.fire({
+                                    icon: 'error',
+                                    title: 'Acción no permitida',
+                                    text: xhr.responseJSON.message
+                                });
+                            } else {
+                                Swal.fire({
+                                    icon: 'error',
+                                    title: 'Error',
+                                    text: 'No se pudo eliminar el usuario.'
+                                });
+                            }
                         }
-                    }
-                });
-            }
+                    });
+                }
+            });
+        }, 300); // Espera a que se oculte el modal (si hay alguno)
+    });
+
+    $(document).ready(function() {
+        $('#usuarios-table').DataTable({
+            language: {
+                url: '//cdn.datatables.net/plug-ins/1.13.6/i18n/es-ES.json'
+            },
+            pageLength: 10,
+            lengthMenu: [5, 10, 25, 50],
+            responsive: true,
+            order: [
+                [0, 'asc']
+            ], // Ordenar por la primera columna
+            columnDefs: [{
+                    orderable: false,
+                    targets: -1
+                } // Desactiva orden en la última columna (Acciones)
+            ]
         });
     });
 </script>

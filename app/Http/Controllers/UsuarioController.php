@@ -10,11 +10,17 @@ class UsuarioController extends Controller
 {
     public function index()
     {
-        $usuarios = User::with('roles')->get();
-        $roles = Role::all();
+        $usuarios = User::whereDoesntHave('roles', function ($query) {
+            $query->whereIn('name', ['Superadministrador', 'Administrador']);
+        })->with('roles')->get();
+        // Obtener roles excluyendo Superadministrador y Administrador
+        $roles = Role::whereNotIn('name', ['Superadministrador', 'Administrador'])->pluck('name', 'name');
+
+        //$roles = Role::all();
 
         return view('usuarios.index', compact('usuarios', 'roles'));
     }
+
 
     public function store(Request $request)
     {
@@ -49,44 +55,8 @@ class UsuarioController extends Controller
         ]);
 
         $user = User::findOrFail($id);
-        $usuarioAutenticado = auth()->user();
 
-        // Verificar si el usuario autenticado se está editando a sí mismo
-        if ($usuarioAutenticado->id === $user->id) {
-            // 1. Si es Superadministrador y quiere cambiar su rol
-            if ($user->hasRole('Superadministrador') && $request->rol !== 'Superadministrador') {
-                $superadmins = \Spatie\Permission\Models\Role::findByName('Superadministrador')
-                    ->users()->count();
-
-                if ($superadmins <= 1) {
-                    return response()->json([
-                        'success' => false,
-                        'message' => 'No puedes cambiar tu rol porque eres el único Superadministrador.'
-                    ], 403);
-                }
-            }
-
-            // 2. Si es Administrador y quiere cambiar a un rol que no sea Admin o Superadmin
-            if (
-                $user->hasRole('Administrador') &&
-                !in_array($request->rol, ['Administrador', 'Superadministrador'])
-            ) {
-                $admins = \Spatie\Permission\Models\Role::findByName('Administrador')
-                    ->users()->count();
-
-                $superadmins = \Spatie\Permission\Models\Role::findByName('Superadministrador')
-                    ->users()->count();
-
-                if ($admins <= 1 && $superadmins === 0) {
-                    return response()->json([
-                        'success' => false,
-                        'message' => 'No puedes cambiar tu rol porque eres el único Administrador y no existen Superadministradores.'
-                    ], 403);
-                }
-            }
-        }
-
-        // Actualización de datos
+        // Actualizar datos básicos
         $user->name     = $request->name;
         $user->email    = $request->email;
         $user->username = $request->username;
@@ -100,7 +70,7 @@ class UsuarioController extends Controller
 
         $user->save();
 
-        // Asignación de nuevo rol
+        // Asignar nuevo rol
         $user->syncRoles([$request->rol]);
 
         return response()->json([
@@ -113,38 +83,15 @@ class UsuarioController extends Controller
     public function destroy($id)
     {
         $usuario = User::findOrFail($id);
-        $usuarioAutenticado = auth()->user();
 
-        // Si el usuario que se quiere eliminar es el mismo que está autenticado
-        if ($usuarioAutenticado->id === $usuario->id) {
-
-            // Restricción para Superadministrador
-            if ($usuario->hasRole('Superadministrador')) {
-                $totalSuperadmins = User::role('Superadministrador')->count();
-
-                if ($totalSuperadmins <= 1) {
-                    return response()->json([
-                        'success' => false,
-                        'message' => 'No puedes eliminarte siendo el único Superadministrador.'
-                    ], 403);
-                }
-            }
-
-            // Restricción para Administrador
-            if ($usuario->hasRole('Administrador')) {
-                $totalAdmins = User::role('Administrador')->count();
-                $totalSuperadmins = User::role('Superadministrador')->count();
-
-                if ($totalAdmins <= 1 && $totalSuperadmins === 0) {
-                    return response()->json([
-                        'success' => false,
-                        'message' => 'No puedes eliminarte siendo el único Administrador y sin Superadministradores.'
-                    ], 403);
-                }
-            }
+        // Opción: impedir autoeliminación (si aún deseas mantener eso)
+        if (auth()->id() === $usuario->id) {
+            return response()->json([
+                'success' => false,
+                'message' => 'No puedes eliminar tu propio usuario mientras estás autenticado.'
+            ], 403);
         }
 
-        // Si pasa las validaciones, se puede eliminar
         $usuario->delete();
 
         return response()->json([

@@ -166,7 +166,7 @@
                                         <table class="table table-bordered table-striped mb-0" id="dataTable">
                                             <thead>
                                                 <tr>
-                                                    <th>FECHA DE INGRESO</th>
+                                                    <th>FECHA DE INSCRIPCIÓN/AFILIACIÓN</th>
                                                     <th>RUC</th>
                                                     <th>RAZÓN SOCIAL</th>
                                                     <th>REPRESENTANTE LEGAL</th>
@@ -229,10 +229,10 @@
                                             <div id="datos_generales" class="tab-pane active">
                                                 <div class="row mb-2">
                                                     <div class="col-md-6 gap-1">
-                                                        <label>Fecha de Ingreso</label>
+                                                        <label>Fecha de Inscripción/Afiliación</label>
                                                         <input type="text" data-plugin-datepicker class="form-control"
                                                             name="fecha_ingreso" id="fecha_ingreso"
-                                                            placeholder="Fecha de Ingreso">
+                                                            placeholder="Fecha de Inscripción/Afiliación">
                                                     </div>
                                                     <div class="col-md-6 gap-1">
                                                         <label>RUC</label>
@@ -326,16 +326,16 @@
                                                             class="form-control populate">
                                                             <option value=-1>Seleccionar</option>
                                                             @foreach ($regimen as $id => $descripcion)
-                                                                <option value={{ $id }}>{{ $descripcion }}
+                                                                <option value="{{ $id }}">{{ $descripcion }}
                                                                 </option>
                                                             @endforeach
                                                         </select>
                                                     </div>
                                                     <div class="col-md-6 gap-1">
-                                                        <label>Fecha de Registro Sri</label>
+                                                        <label>Fecha de Inicio de Actividades</label>
                                                         <input type="text" data-plugin-datepicker class="form-control"
                                                             name="fecha_registro" id="fecha_registro"
-                                                            placeholder="Fecha de Registro Sri">
+                                                            placeholder="Fecha de Inicio de Actividades">
                                                     </div>
                                                 </div>
                                                 <div class="row mb-2">
@@ -569,10 +569,10 @@
                                             <div id="datos_generales_mod" class="tab-pane active">
                                                 <div class="row mb-2">
                                                     <div class="col-md-6 gap-1">
-                                                        <label>Fecha de Ingreso</label>
+                                                        <label>Fecha de Inscripción/Afiliación</label>
                                                         <input type="text" data-plugin-datepicker class="form-control"
                                                             name="fecha_ingreso_mod" id="fecha_ingreso_mod"
-                                                            placeholder="Fecha de Ingreso">
+                                                            placeholder="Fecha de Inscripción/Afiliación">
                                                         <input type="hidden" id="camara_id" name="camara_id">
                                                     </div>
                                                     <div class="col-md-6 gap-1">
@@ -687,10 +687,10 @@
                                                         </select>
                                                     </div>
                                                     <div class="col-md-6 gap-1">
-                                                        <label>Fecha de Registro Sri</label>
+                                                        <label>Fecha de Inicio de Actividades</label>
                                                         <input type="text" data-plugin-datepicker class="form-control"
                                                             name="fecha_registro_mod" id="fecha_registro_mod"
-                                                            placeholder="Fecha de Registro Sri">
+                                                            placeholder="Fecha de Inicio de Actividades">
                                                     </div>
                                                 </div>
                                                 <div class="row mb-2">
@@ -1721,12 +1721,12 @@
                 //return;
 
                 if ($('#fecha_ingreso').val() == "") {
-                    //alert('Debe ingresar la Fecha de Ingreso de la Cámara');
+                    //alert('Debe ingresar la Fecha de Inscripción/Afiliación de la Cámara');
                     await Swal.fire({
                         target: document.getElementById('ModalCamara'),
                         icon: 'error',
                         title: 'Error',
-                        text: 'Debe ingresar la Fecha de Ingreso de la Cámara',
+                        text: 'Debe ingresar la Fecha de Inscripción/Afiliación de la Cámara',
                         confirmButtonText: 'Aceptar',
                         allowOutsideClick: false
                     });
@@ -2974,12 +2974,12 @@
                 //return;
 
                 if ($('#fecha_ingreso_mod').val() == "") {
-                    //alert('Debe ingresar la Fecha de Ingreso de la Cámara');
+                    //alert('Debe ingresar la Fecha de Inscripción/Afiliación de la Cámara');
                     await Swal.fire({
                         target: document.getElementById('ModalModificarCamara'),
                         icon: 'error',
                         title: 'Error',
-                        text: 'Debe ingresar la Fecha de Ingreso de la Cámara',
+                        text: 'Debe ingresar la Fecha de Inscripción/Afiliación de la Cámara',
                         confirmButtonText: 'Aceptar',
                         allowOutsideClick: false
                     });

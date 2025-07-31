@@ -21,23 +21,26 @@ use Barryvdh\DomPDF\Facade\Pdf as PDF; // Asegúrate de usar Laravel-DomPDF
 
 class ReportesController extends Controller
 {
-    // 
+    //
     public function reporte_socios_camara()
-    {
+    {       
+        /** @var \App\Models\User $user */
         $user = Auth::user();
-
-        $camarasSelect = Camara::where('ruc', $user->username)->pluck('razon_social', 'id');
-
-        if ($camarasSelect->isEmpty()) {
-            return redirect()->route('dashboard')->with('error', 'No tiene permisos para acceder a esta sección');
+        $isAdmin = $user->can('Reportes - Ver Socios por Camara');
+        $camarasSelect = [];
+        if ($isAdmin) {
+            $camarasSelect = Camara::pluck('razon_social', 'id');
+        } else {
+            $camarasSelect = Camara::where('ruc', $user->username)->pluck('razon_social', 'id');
+            if (!$camarasSelect || $camarasSelect->isEmpty()) {
+                return redirect()->route('dashboard')->with('error', 'No tiene permisos para acceder a esta sección');
+            }
         }
+        $camaras = Camara::pluck('razon_social', 'id');   
 
-        $camaras = Camara::pluck('razon_social', 'id');
-
-        return view('administrador.reportes.socios_camaras', compact('camaras', 'camarasSelect'));
+        return view('administrador.reportes.socios_camaras', compact('camaras', 'camarasSelect', 'camaras', 'isAdmin') );
     }
-
-
+    
     public function obtener_listado_socios_camaras(Request $request)
     {
         $columns = [

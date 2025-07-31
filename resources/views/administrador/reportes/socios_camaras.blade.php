@@ -88,7 +88,7 @@
                                             class="form-control populate">
                                             <option value=-1>Seleccionar Cámara</option>
                                             @foreach ($camaras as $id => $descripcion)
-                                                <option value={{ $id }}>{{ $descripcion }}</option>
+                                                <option value="{{ $id }}">{{ $descripcion }}</option>
                                             @endforeach
                                         </select>
                                     </div>

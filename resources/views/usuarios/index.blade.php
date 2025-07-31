@@ -6,11 +6,13 @@
     <div class="container">
         <h1 class="mb-3">Usuarios del Sistema</h1>
 
-        @can('Usuarios - Crear')
-            <button class="btn btn-primary mb-3" id="btn-create-user" data-bs-toggle="modal" data-bs-target="#createModal">
-                Crear Usuario
-            </button>
-        @endcan
+        <div class="d-flex justify-content-between align-items-center mb-4">
+            @can('Usuarios - Crear')
+                <button class="btn btn-primary" id="btn-create-user" data-bs-toggle="modal" data-bs-target="#createModal">
+                    Crear Usuario
+                </button>
+            @endcan
+        </div>
 
         <table id="usuarios-table" class="table table-striped table-bordered">
             <thead>
@@ -34,21 +36,24 @@
                             @endforeach
                         </td>
                         <td>
-                            @can('Usuarios - Editar')
-                                <button class="btn btn-warning btn-sm" title="Editar Usuario" data-bs-toggle="modal"
-                                    data-bs-target="#editModal" data-id="{{ $usuario->id }}" data-name="{{ $usuario->name }}"
-                                    data-email="{{ $usuario->email }}" data-username="{{ $usuario->username }}"
-                                    data-role="{{ $usuario->roles->first()->name ?? '' }}">
-                                    <i class="fas fa-edit"></i>
-                                </button>
-                            @endcan
+                            <div class="d-flex justify-content-center gap-2">
+                                @can('Usuarios - Editar')
+                                    <button class="btn btn-warning btn-sm" title="Editar Usuario" data-bs-toggle="modal"
+                                        data-bs-target="#editModal" data-id="{{ $usuario->id }}"
+                                        data-name="{{ $usuario->name }}" data-email="{{ $usuario->email }}"
+                                        data-username="{{ $usuario->username }}"
+                                        data-role="{{ $usuario->roles->first()->name ?? '' }}">
+                                        <i class="fas fa-edit"></i>
+                                    </button>
+                                @endcan
 
-                            @can('Usuarios - Eliminar')
-                                <button class="btn btn-danger btn-sm delete-user" data-id="{{ $usuario->id }}"
-                                    title="Eliminar Usuario">
-                                    <i class="fas fa-trash-alt"></i>
-                                </button>
-                            @endcan
+                                @can('Usuarios - Eliminar')
+                                    <button class="btn btn-danger btn-sm delete-user" data-id="{{ $usuario->id }}"
+                                        title="Eliminar Usuario">
+                                        <i class="fas fa-trash-alt"></i>
+                                    </button>
+                                @endcan
+                            </div>
                         </td>
                     </tr>
                 @endforeach
@@ -64,9 +69,6 @@
 
 <!-- Scripts de cada página -->
 @section('scripts')
-    <script>
-        const AUTENTICATED_USER_ID = {{ auth()->id() }};
-        const currentUserId = {{ Auth::id() }};
-    </script>
+    <script></script>
     @include('usuarios.scripts')
 @endsection

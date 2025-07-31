@@ -27,15 +27,17 @@
                     <div class="form-group">
                         <label for="editRole">Rol</label>
                         <select id="editRole" class="form-control" name="rol" required>
-                            @foreach ($roles as $role)
-                                <option value="{{ $role->name }}">{{ $role->name }}</option>
+                            @foreach ($roles as $nombreRol)
+                                <option value="{{ $nombreRol }}">{{ $nombreRol }}</option>
                             @endforeach
                         </select>
                     </div>
                 </div>
                 <div class="modal-footer">
-                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cerrar</button>
-                    <button type="submit" class="btn btn-primary">Guardar Cambios</button>
+                    <div class="d-flex justify-content-end gap-2">
+                        <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cerrar</button>
+                        <button type="submit" class="btn btn-primary">Guardar Cambios</button>
+                    </div>
                 </div>
             </form>
         </div>

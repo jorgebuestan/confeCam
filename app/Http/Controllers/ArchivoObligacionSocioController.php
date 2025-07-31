@@ -19,25 +19,13 @@ class ArchivoObligacionSocioController extends Controller
     public function index()
     {
         $user = Auth::user();
-        $camara = Camara::where('ruc', $user->username)->first();
+        $camaras = Camara::pluck('razon_social', 'id');
+        $socios = [];
+        $obligaciones = []; // Vacío inicialmente porque el admin seleccionará la cámara
 
-        if (!$camara) {
-            return redirect()->route('dashboard')->with('error', 'No tiene una cámara asociada.');
-        }
-
-        $id_camara = $camara->id;
-
-        $socios = Socio::select('socios.id', 'socios.razon_social as nombre')
-            ->join('camaras_socios', 'camaras_socios.id_socio', '=', 'socios.id')
-            ->where('camaras_socios.id_camara', $id_camara)
-            ->pluck('nombre', 'id');
-
-        $obligaciones = [];
-        $camaras = [];
-
-        return view('camara.archivos.obligaciones_socios', compact('camaras', 'socios', 'obligaciones', 'id_camara'));
+        return view('camara.archivos.obligaciones_socios', compact('camaras', 'socios', 'obligaciones'));
     }
-
+    
 
     public function obtener_listado_archivos_obligaciones_socio(Request $request)
     {

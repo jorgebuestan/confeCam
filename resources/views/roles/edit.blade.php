@@ -43,9 +43,11 @@
                 </div>
 
                 <div class="modal-footer">
-                    <span id="editRoleFeedback" class="text-danger me-auto"></span>
-                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancelar</button>
-                    <button type="submit" class="btn btn-primary">Actualizar Rol</button>
+                    <div class="d-flex justify-content-end gap-2">
+                        <span id="editRoleFeedback" class="text-danger me-auto"></span>
+                        <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancelar</button>
+                        <button type="submit" class="btn btn-primary">Actualizar Rol</button>
+                    </div>
                 </div>
             </form>
         </div>

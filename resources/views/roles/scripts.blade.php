@@ -182,4 +182,70 @@
 
 
     });
+
+    const tarjetas = Array.from(document.querySelectorAll('.rol-card'));
+    const contenedor = document.getElementById('contenedorRoles');
+    const paginacion = document.getElementById('paginacionRoles');
+    const buscador = document.getElementById('buscadorRoles');
+    const selector = document.getElementById('selectPorPagina');
+
+    let tarjetasPorPagina = parseInt(selector.value);
+    let paginaActual = 1;
+
+    function filtrarTarjetas() {
+        const filtro = buscador.value.toLowerCase();
+        return tarjetas.filter(card => {
+            const contenido = card.innerText.toLowerCase();
+            return contenido.includes(filtro);
+        });
+    }
+
+    function mostrarPagina(pagina, tarjetasFiltradas) {
+        const inicio = (pagina - 1) * tarjetasPorPagina;
+        const fin = inicio + tarjetasPorPagina;
+
+        tarjetas.forEach(t => t.style.display = 'none');
+        tarjetasFiltradas.forEach((card, index) => {
+            card.style.display = (index >= inicio && index < fin) ? 'block' : 'none';
+        });
+
+        generarControlesPaginacion(pagina, tarjetasFiltradas.length);
+    }
+
+    function generarControlesPaginacion(pagina, totalItems) {
+        const totalPaginas = Math.ceil(totalItems / tarjetasPorPagina);
+        paginacion.innerHTML = '';
+
+        for (let i = 1; i <= totalPaginas; i++) {
+            const li = document.createElement('li');
+            li.classList.add('page-item');
+            if (i === pagina) li.classList.add('active');
+
+            const btn = document.createElement('button');
+            btn.classList.add('page-link');
+            btn.textContent = i;
+            btn.onclick = () => {
+                paginaActual = i;
+                mostrarPagina(paginaActual, filtrarTarjetas());
+            };
+
+            li.appendChild(btn);
+            paginacion.appendChild(li);
+        }
+    }
+
+    // Eventos
+    buscador.addEventListener('input', () => {
+        paginaActual = 1;
+        mostrarPagina(paginaActual, filtrarTarjetas());
+    });
+
+    selector.addEventListener('change', () => {
+        tarjetasPorPagina = parseInt(selector.value);
+        paginaActual = 1;
+        mostrarPagina(paginaActual, filtrarTarjetas());
+    });
+
+    // Inicializar
+    mostrarPagina(paginaActual, filtrarTarjetas());
 </script>
