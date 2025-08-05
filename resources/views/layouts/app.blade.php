@@ -16,6 +16,10 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
 
     @include('layouts.partials.styles')
+
+    <!-- Especific Styles -->
+    @stack('styles')
+
 </head>
 
 <body>
@@ -91,8 +95,8 @@
     <!--Scripts globales -->
     @include('layouts.partials.scripts')
 
-    <!-- Scripts específicos por vista -->
-    @yield('scripts')
+    <!-- Scripts específicos de la página -->
+    @stack('scripts')
 
 </body>
 

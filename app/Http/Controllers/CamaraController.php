@@ -47,7 +47,7 @@ class CamaraController extends Controller
             $parroquias->put($parroquiaDefault->id, $parroquiaDefault->nombre); // Añadimos al listado
         }
 
-        return view('administrador.camaras.maestro_camaras', compact('regimen', 'paises', 'provincias', 'cantones', 'parroquias', 'actividadesEconomicas'));
+        return view('administrador.camaras.maestro_camaras.index', compact('regimen', 'paises', 'provincias', 'cantones', 'parroquias', 'actividadesEconomicas'));
     }
 
     public function obtener_listado_camaras(Request $request)
@@ -151,10 +151,6 @@ class CamaraController extends Controller
                 'fecha_desafiliacion' => $fecha_desafiliacion,
                 'motivo_desafiliacion' => $motivo_desafiliacion,
                 'estado' => $estado,
-                /*'btn' => '<div class="d-flex justify-content-center align-items-center gap-2">' .
-                            '<button class="btn btn-outline-warning mb-3 btn-sm rounded-pill open-modal" data-id="' . $camara->id . '"><i class="fa-solid fa-pencil"></i>&nbsp;Modificar</button>' .
-                            '<button class="btn btn-outline-danger btn-sm rounded-pill mb-3 delete-camara" data-id="' . $camara->id . '">Eliminar&nbsp;<i class="fa-solid fa-trash"></i></button>' .
-                         '</div>'*/
                 'btn' => '<div class="d-flex justify-content-center align-items-center gap-2">' .
                     //'<button class="btn btn-outline-primary mb-3 btn-sm rounded-pill open-modal" data-id="' . $camara->id . '"><i class="fa-solid fa-file"></i>&nbsp;Archivos</button>'.
 
@@ -176,20 +172,6 @@ class CamaraController extends Controller
     }
 
 
-    // Validación de datos
-    /*$validated = $request->validate([ 
-            'fecha_ingreso' => 'required|string', // Validar como string inicialmente
-            'ruc' => 'required|string|unique:camaras,ruc|max:20',
-            'razon_social' => 'required|string|max:255',
-            'cedula_representante_legal' => 'required|string|max:20',
-            'nombres_representante_legal' => 'required|string|max:255',
-            'apellidos_representante_legal' => 'required|string|max:255',
-            'telefono_representante_legal' => 'nullable|string|max:20',
-            'correo_representante_legal' => 'nullable|email|max:255',
-            'cargo_representante_legal' => 'nullable|string|max:255',
-            'direccion_representante_legal' => 'nullable|string|max:255',
-            'file' => 'nullable|file|mimes:jpg,jpeg,png|max:2048', // Acepta imágenes de hasta 2MB
-        ]);*/
     public function registrar_camara(Request $request)
     {
 
@@ -262,18 +244,14 @@ class CamaraController extends Controller
                 'username' => strtoupper($request->input('ruc')),
                 'password' => bcrypt('1234'),
                 'estado' => 1
-            ])->assignRole('camara');
+            ]);
 
             DB::commit();
             return response()->json(['success' => 'Cámara registrada correctamente'], 200);
         } catch (\Illuminate\Database\QueryException $e) {
             Log::error($e);
             DB::rollBack();
-            /*if ($e->getCode() == 23000) { // Código SQL para violación de restricción única
-                return response()->json(['error' => 'El RUC ingresado ya existe en el sistema.'], 422);
-            }*/
-            // Verificar si es un error de restricción única
-            // Verificar si es un error de restricción única
+
             if ($e->getCode() == 23000) {
                 $errorMessage = $e->getMessage();
                 Log::error("Mensaje de error SQL: " . $errorMessage); // Depurar mensaje completo
@@ -426,10 +404,6 @@ class CamaraController extends Controller
 
             // Convertir fecha_ingreso al formato MySQL (YYYY-MM-DD)
             $fechaIngreso = \Carbon\Carbon::createFromFormat('d/m/Y', $request->input('fecha_ingreso_mod'))->format('Y-m-d');
-
-
-
-
 
             // Buscar el registro existente por ID
             $camara = Camara::find($request->input('camara_id'));

@@ -87,6 +87,10 @@
             /* box-shadow: var(--tw-ring-offset-shadow), var(--tw-ring-shadow), var(--tw-shadow); */
             border-color: transparent !important;
         }
+
+        .swal2-container {
+            z-index: 2000 !important;
+        }
     </style>
 
     <script src="https://code.jquery.com/jquery-3.6.0.min.js"></script>
@@ -122,8 +126,8 @@
                                     <div class="col-md-12">
                                         <button class="btn btn-primary mb-3" data-toggle="modal"
                                             data-target="#ModalCamara">Agregar Nuevo Registro</button>
-                                            <!--<span class="badge bg-success text-light">ACTIVO</span>
-                                            <span class="badge bg-danger text-light">INACTIVO</span>-->
+                                        <!--<span class="badge bg-success text-light">ACTIVO</span>
+                                                                                                <span class="badge bg-danger text-light">INACTIVO</span>-->
                                     </div>
                                 </div>
                             </div>
@@ -140,10 +144,10 @@
                             </div>
                             <div class="col-md-2">
                                 <div class="row">
-                                    <select id="estado_camara" name="estado_camara" class="form-control populate">  
-                                        <option value=1>Todos</option> 
-                                        <option value=2>Afiliados</option> 
-                                        <option value=3>Desafiliados</option> 
+                                    <select id="estado_camara" name="estado_camara" class="form-control populate">
+                                        <option value=1>Todos</option>
+                                        <option value=2>Afiliados</option>
+                                        <option value=3>Desafiliados</option>
                                     </select>
                                 </div>
                             </div>
@@ -171,7 +175,7 @@
                                                     <th>RAZÓN SOCIAL</th>
                                                     <th>REPRESENTANTE LEGAL</th>
                                                     <th>CÉDULA REP. LEGAL</th>
-                                                    <!-- <th>Estado</th> --> 
+                                                    <!-- <th>Estado</th> -->
                                                     <th>FECHA DESAFILIACIÓN</th>
                                                     <th>MOTIVO DESAFILIACIÓN</th>
                                                     <th>ACCIONES</th>
@@ -183,21 +187,23 @@
                             </div>
                         </div>
                         <!-- <div class="row">
-                            <div class="col"> 
-                                <div id="image-container">
-                                    <a href="{{ asset('storage/logos/0922489968001/0922489968001.png') }}" data-lightbox="example" target="_blank">
-                                        <img src="{{ asset('storage/logos/0922489968001/0922489968001.png') }}" alt="Imagen reducida" style="max-width: 100%; height: auto;">
-                                         
-                                    </a>
-                                </div>
-                            </div>
-                        </div> -->
+                                                                                <div class="col">
+                                                                                    <div id="image-container">
+                                                                                        <a href="{{ asset('storage/logos/0922489968001/0922489968001.png') }}" data-lightbox="example" target="_blank">
+                                                                                            <img src="{{ asset('storage/logos/0922489968001/0922489968001.png') }}" alt="Imagen reducida" style="max-width: 100%; height: auto;">
+                                                                                             
+                                                                                        </a>
+                                                                                    </div>
+                                                                                </div>
+                                                                            </div> -->
                     </div>
             </div>
             </section>
         </div>
     </div>
-    </div>
+
+
+
     <div class="container">
         <!-- Modal -->
 
@@ -496,13 +502,15 @@
                                                 <div class="row mb-2">
                                                     <div class="col-md-12 gap-1">
                                                         <select name="actividad_economica[]" id="actividad_economica"
-                                                            multiple data-plugin-selectTwo>
+                                                            multiple data-plugin-selectTwo
+                                                            data-plugin-options='{ "placeholder": "Selecciona hasta 5 actividades económicas", "allowClear": false }'>
+                                                            <option></option>
                                                             @foreach ($actividadesEconomicas as $id => $descripcion)
-                                                                <option value={{ $id }}>
-                                                                    {{ $descripcion }}
+                                                                <option value="{{ $id }}">{{ $descripcion }}
                                                                 </option>
                                                             @endforeach
                                                         </select>
+
                                                         <input type="hidden" id="hiddenSelectedItems"
                                                             name="actividad_economica_seleccionados">
                                                     </div>
@@ -561,8 +569,8 @@
                                                     Tributarios</a>
                                             </li>
                                             <li id="tab_archivos" class="nav-item">
-                                                <a class="nav-link" data-bs-target="#archivos"
-                                                    href="#archivos" data-bs-toggle="tab">Archivos</a>
+                                                <a class="nav-link" data-bs-target="#archivos" href="#archivos"
+                                                    data-bs-toggle="tab">Archivos</a>
                                             </li>
                                         </ul>
                                         <div class="tab-content">
@@ -659,15 +667,18 @@
                                                     </div>
                                                     <div class="col-md-6">
                                                         <!-- <div id="image-container">
-                                                            <a href="{{ asset('storage/logos/0922489968001/0922489968001.png') }}" data-lightbox="example" target="_blank">
-                                                                <img src="{{ asset('storage/logos/0922489968001/0922489968001.png') }}" alt="Imagen reducida" style="max-width: 100%; height: auto;">
-                                                                
-                                                            </a>
-                                                        </div> -->
+                                                                                                                <a href="{{ asset('storage/logos/0922489968001/0922489968001.png') }}" data-lightbox="example" target="_blank">
+                                                                                                                    <img src="{{ asset('storage/logos/0922489968001/0922489968001.png') }}" alt="Imagen reducida" style="max-width: 100%; height: auto;">
+                                                                                                                    
+                                                                                                                </a>
+                                                                                                            </div> -->
 
                                                         <div id="image-container">
-                                                            <a id="image-link" href="#" data-lightbox="example" target="_blank">
-                                                                <img id="image-preview" src="#" alt="Imagen reducida" style="max-width: 200px; height: auto;">
+                                                            <a id="image-link" href="#" data-lightbox="example"
+                                                                target="_blank">
+                                                                <img id="image-preview" src="#"
+                                                                    alt="Imagen reducida"
+                                                                    style="max-width: 200px; height: auto;">
                                                             </a>
                                                         </div>
                                                     </div>
@@ -681,7 +692,7 @@
                                                             class="form-control populate">
                                                             <option value=-1>Seleccionar</option>
                                                             @foreach ($regimen as $id => $descripcion)
-                                                                <option value={{ $id }}>{{ $descripcion }}
+                                                                <option value="{{ $id }}">{{ $descripcion }}
                                                                 </option>
                                                             @endforeach
                                                         </select>
@@ -901,79 +912,79 @@
                                                 <div class="row">
                                                     <div class="col-lg-12">
                                                         <div class="row">
-                                                            <div class="col-md-6"> 
+                                                            <div class="col-md-6">
                                                                 <div class="row">
-                                                                    <div class="col-md-3">  
+                                                                    <div class="col-md-3">
                                                                         <b>Escrituras</b>
                                                                     </div>
-                                                                    <div class="col-md-9">    
+                                                                    <div class="col-md-9">
                                                                         <div id="escritura-container">
                                                                             <!-- Aquí se insertarán los documentos dinámicamente -->
-                                                                        </div> 
+                                                                        </div>
                                                                     </div>
-                                                                </div> 
-                                                            </div> 
-                                                            <div class="col-md-6"> 
+                                                                </div>
+                                                            </div>
+                                                            <div class="col-md-6">
                                                                 <div class="row">
-                                                                    <div class="col-md-3">  
+                                                                    <div class="col-md-3">
                                                                         <b>Estatutos</b>
                                                                     </div>
-                                                                    <div class="col-md-9">    
+                                                                    <div class="col-md-9">
                                                                         <div id="estatuto-container">
                                                                             <!-- Aquí se insertarán los documentos dinámicamente -->
-                                                                        </div>  
+                                                                        </div>
                                                                     </div>
-                                                                </div> 
+                                                                </div>
                                                             </div>
-                                                        </div> 
+                                                        </div>
                                                         <div class="row">
-                                                            <div class="col-md-6"> 
+                                                            <div class="col-md-6">
                                                                 <div class="row">
-                                                                    <div class="col-md-3">  
+                                                                    <div class="col-md-3">
                                                                         <b>Nombramiento</b>
                                                                     </div>
-                                                                    <div class="col-md-9">    
+                                                                    <div class="col-md-9">
                                                                         <div id="nombramiento-container">
                                                                             <!-- Aquí se insertarán los documentos dinámicamente -->
-                                                                        </div> 
+                                                                        </div>
                                                                     </div>
-                                                                </div> 
-                                                            </div> 
-                                                            <div class="col-md-6"> 
+                                                                </div>
+                                                            </div>
+                                                            <div class="col-md-6">
                                                                 <div class="row">
-                                                                    <div class="col-md-3">  
+                                                                    <div class="col-md-3">
                                                                         <b>RUC</b>
                                                                     </div>
-                                                                    <div class="col-md-9">    
+                                                                    <div class="col-md-9">
                                                                         <div id="ruc-container">
                                                                             <!-- Aquí se insertarán los documentos dinámicamente -->
-                                                                        </div>  
+                                                                        </div>
                                                                     </div>
-                                                                </div> 
-                                                            </div> 
-                                                        </div> 
+                                                                </div>
+                                                            </div>
+                                                        </div>
                                                         <div class="row">
-                                                            <div class="col-md-6"> 
+                                                            <div class="col-md-6">
                                                                 <div class="row">
-                                                                    <div class="col-md-3">  
+                                                                    <div class="col-md-3">
                                                                         <b>Varios</b>
                                                                     </div>
-                                                                    <div class="col-md-9">    
+                                                                    <div class="col-md-9">
                                                                         <div id="varios-container">
                                                                             <!-- Aquí se insertarán los documentos dinámicamente -->
-                                                                        </div> 
+                                                                        </div>
                                                                     </div>
-                                                                </div> 
-                                                            </div> 
-                                                            <div class="col-md-6"> 
+                                                                </div>
+                                                            </div>
+                                                            <div class="col-md-6">
                                                                 <div class="row">
-                                                                    <div class="col-md-12">  
+                                                                    <div class="col-md-12">
                                                                         &nbsp;
-                                                                    </div> 
-                                                                </div> 
-                                                            </div> 
+                                                                    </div>
+                                                                </div>
+                                                            </div>
                                                         </div>
-                                                    </div> 
+                                                    </div>
                                                 </div>
                                             </div>
                                         </div>
@@ -1002,7 +1013,7 @@
         </div>
     </div>
 
-  
+
 
     <script src="https://code.jquery.com/jquery-3.5.1.slim.min.js"></script>
     <script src="https://cdn.jsdelivr.net/npm/bootstrap@4.5.3/dist/js/bootstrap.bundle.min.js"></script>
@@ -1013,7 +1024,7 @@
     <script>
         function showFile(id) {
             $.ajax({
-                url: "{{ url('/administrador/camara/file/ver/') }}/" + id, 
+                url: "{{ url('/administrador/camara/file/ver/') }}/" + id,
                 type: "GET",
                 dataType: "html",
                 contentType: false,
@@ -1041,9 +1052,7 @@
                 alert("Error al obtener el archivo.");
             });
         }
-    </script>
 
-    <script>
         $(document).ready(function() {
 
             let camara_selected = null;
@@ -1063,57 +1072,77 @@
                 processing: false,
                 serverSide: true,
                 ajax: {
-                url: "{{ route('admin.obtener_listado_camaras') }}",
-                type: "GET",
-                data: function(d) {
-                    d.start = d.start || 0;
-                    d.length = d.length || 10;
-                    d.estado = $('#estado_camara').val(); // Enviar el valor de localidad seleccionada
-                },
-                error: function(error) {
-                    Swal.fire({
-                    icon: 'error',
-                    title: 'Error',
-                    showConfirmButton: true,
-                    allowOutsideClick: false,
-                    confirmButtonText: 'Aceptar',
-                    text: error.responseJSON?.error || "Error al cargar los datos.",
-                    });
-                    console.error("Error al cargar los datos: ", error);
-                },
-                complete: function(response) {
-                    camaras = response.responseJSON.data;
-                    Swal.close();
-                },
+                    url: "{{ route('admin.obtener_listado_camaras') }}",
+                    type: "GET",
+                    data: function(d) {
+                        d.start = d.start || 0;
+                        d.length = d.length || 10;
+                        d.estado = $('#estado_camara')
+                            .val(); // Enviar el valor de localidad seleccionada
+                    },
+                    error: function(error) {
+                        Swal.fire({
+                            icon: 'error',
+                            title: 'Error',
+                            showConfirmButton: true,
+                            allowOutsideClick: false,
+                            confirmButtonText: 'Aceptar',
+                            text: error.responseJSON?.error || "Error al cargar los datos.",
+                        });
+                        console.error("Error al cargar los datos: ", error);
+                    },
+                    complete: function(response) {
+                        camaras = response.responseJSON.data;
+                        Swal.close();
+                    },
                 },
                 pageLength: 10,
-                columns: [
-                { data: 'fecha_ingreso', width: '3%' },
-                { data: 'ruc', width: '5%' },
-                { data: 'razon_social', width: '30%' },
-                { data: 'representante_legal', width: '25%' },
-                { data: 'cedula_representante_legal', width: '15%' },
-                {
-                    data: 'fecha_desafiliacion',
-                    width: '3%'
-                },
-                {
-                    data: 'motivo_desafiliacion',
-                    width: '10%'
-                }, 
-                { data: 'btn', width: '10%' }
+                columns: [{
+                        data: 'fecha_ingreso',
+                        width: '3%'
+                    },
+                    {
+                        data: 'ruc',
+                        width: '5%'
+                    },
+                    {
+                        data: 'razon_social',
+                        width: '30%'
+                    },
+                    {
+                        data: 'representante_legal',
+                        width: '25%'
+                    },
+                    {
+                        data: 'cedula_representante_legal',
+                        width: '15%'
+                    },
+                    {
+                        data: 'fecha_desafiliacion',
+                        width: '3%'
+                    },
+                    {
+                        data: 'motivo_desafiliacion',
+                        width: '10%'
+                    },
+                    {
+                        data: 'btn',
+                        width: '10%'
+                    }
                 ],
-                order: [[0, "asc"]],
+                order: [
+                    [0, "asc"]
+                ],
                 createdRow: function(row, data, dataIndex) {
-                var td = $(row).find(".truncate");
-                td.attr("title", td.text());
+                    var td = $(row).find(".truncate");
+                    td.attr("title", td.text());
 
-                var td2 = $(row).find(".truncate2");
-                td2.attr("title", td2.text());
+                    var td2 = $(row).find(".truncate2");
+                    td2.attr("title", td2.text());
                 }
             });
 
-            $('#estado_camara').change(function() { 
+            $('#estado_camara').change(function() {
                 Swal.fire({
                     title: 'Cargando',
                     text: 'Por favor espere',
@@ -1125,79 +1154,102 @@
                 });
                 table.ajax.reload(); // Recargar la tabla con la cámara seleccionada 
             });
-            // Inicializar Select2 con búsqueda habilitada
-            // Inicializar Select2
-            // Inicializar Select2
-            $('#actividad_economica').select2({
-                placeholder: "Selecciona una o más opciones",
-                width: '100%',
-                allowClear: true
+
+            // Manejo de actividades económicas para el Modal de creación
+            let selectedItems = [];
+
+            $('#ModalCamara').on('shown.bs.modal', function() {
+                // Eliminar cualquier inicialización anterior (por seguridad)
+                if ($('#actividad_economica').hasClass('select2-hidden-accessible')) {
+                    $('#actividad_economica').select2('destroy');
+                }
+
+                // Volver a aplicar el plugin del tema Porto
+                $('#actividad_economica').themePluginSelect2({
+                    placeholder: "Selecciona hasta 5 actividades económicas",
+                    allowClear: false,
+                    width: '100%',
+                    dropdownParent: $('#ModalCamara')
+                });
+
+                // Limpieza visual si es necesario
+                $('#actividad_economica').val([]).trigger('change');
             });
 
+
+
+
+            // Sincroniza el campo oculto con los IDs seleccionados
             function syncHiddenInput() {
-                $('#hiddenSelectedItems').val(selectedItems.join(',')); // Actualizar el campo oculto
+                $('#hiddenSelectedItems').val(selectedItems.join(','));
                 console.log('Contenido actualizado de selectedItems:', selectedItems);
             }
 
-            let selectedItems = [];
-
-            // Manejar selección de elementos
+            // Manejo al seleccionar una opción
             $('#actividad_economica').on('select2:select', function(e) {
-                const selectedId = parseInt(e.params.data.id); // Convertir a cadena
+                const selectedId = parseInt(e.params.data.id);
                 const selectedText = e.params.data.text;
 
-                if (!selectedItems.includes(selectedId)) {
-                    selectedItems.push(selectedId); // Agregar al array como cadena
-                    $('#selectedList').append(`
-                <span class="badge bg-primary me-2 selected-item" data-id=${selectedId}>
-                    ${selectedText} <span class="remove-item" style="cursor: pointer;">&times;</span>
-                </span>
-            `);
-                    syncHiddenInput(); // Sincronizar el campo oculto
+                if (selectedItems.length >= 5) {
+                    Swal.fire({
+                        icon: 'warning',
+                        title: 'Límite alcanzado',
+                        text: 'Solo puedes seleccionar hasta 5 actividades económicas.',
+                        backdrop: true, // Asegura que se cree un fondo encima del modal
+                        allowOutsideClick: false,
+                        allowEscapeKey: true
+
+                    });
+
+                    // Eliminar la opción recién seleccionada del dropdown
+                    let currentValues = $(this).val();
+                    currentValues = currentValues.filter(val => parseInt(val) !== selectedId);
+                    $(this).val(currentValues).trigger('change');
+                    return;
                 }
 
-                $(this).val(null).trigger('change'); // Resetear el dropdown
+                if (!selectedItems.includes(selectedId)) {
+                    selectedItems.push(selectedId);
+
+                    $('#selectedList').append(`
+            <span class="badge bg-primary me-2 selected-item" data-id="${selectedId}">
+                ${selectedText} <span class="remove-item" style="cursor: pointer;">&times;</span>
+            </span>
+        `);
+
+                    syncHiddenInput();
+                }
+
+                $(this).val([]).trigger('change'); // Limpia pero no borra placeholder
             });
 
-            // Manejar eliminación de elementos seleccionados (badge)
+            // Manejo al eliminar desde badge
             $('#selectedList').on('click', '.remove-item', function() {
                 const badge = $(this).closest('.selected-item');
-                const id = badge.data('id'); // Convertir a cadena
+                const id = parseInt(badge.data('id'));
 
-                // Eliminar el ID del array
                 selectedItems = selectedItems.filter(item => item !== id);
-                console.log(`Eliminado del array: ${id}, Nuevo contenido: ${selectedItems}`); // Depuración
+                console.log(`Eliminado del array: ${id}, Nuevo contenido: ${selectedItems}`);
 
-                // Eliminar visualmente el badge
                 badge.remove();
 
-                // Restaurar la opción en el dropdown
-                const optionElement = $(`#actividad_economica option[value=${id}]`);
+                // Restaurar la opción
+                const optionElement = $(`#actividad_economica option[value="${id}"]`);
                 optionElement.prop('disabled', false).prop('selected', false);
 
-                syncHiddenInput(); // Sincronizar el campo oculto
+                syncHiddenInput();
             });
 
-            // Sincronizar al quitar desde el dropdown
+            // Manejo al quitar desde dropdown
             $('#actividad_economica').on('select2:unselect', function(e) {
-                const unselectedId = (e.params.data.id); // Convertir a cadena
+                const unselectedId = parseInt(e.params.data.id);
 
-                // Eliminar visualmente el badge
-                $(`#selectedList .selected-item[data-id=${unselectedId}]`).remove();
-
-                // Eliminar el ID del array
+                $(`#selectedList .selected-item[data-id="${unselectedId}"]`).remove();
                 selectedItems = selectedItems.filter(item => item !== unselectedId);
-                console.log(
-                    `Eliminado desde dropdown: ${unselectedId}, Nuevo contenido: ${selectedItems}`
-                ); // Depuración
+                console.log(`Eliminado desde dropdown: ${unselectedId}, Nuevo contenido: ${selectedItems}`);
 
-                syncHiddenInput(); // Sincronizar el campo oculto
+                syncHiddenInput();
             });
-
-            // Actualizar el array 'selectedItems' cuando cambie la selección en Select2
-            /*$('#actividad_economica').on('change', function () {
-                selectedItems = $(this).val() || []; // Sincronizar con los valores seleccionados reales
-            });*/
 
             //Para el Mod
             $('#actividad_economica_mod').select2({
@@ -1229,7 +1281,7 @@
                     syncHiddenInputMod(); // Sincronizar el campo oculto
                 }
 
-                $(this).val(null).trigger('change'); // Resetear el dropdown
+                $(this).val([]).trigger('change'); // Resetear el dropdown
             });
 
             // Manejar eliminación de elementos seleccionados (badge)
@@ -1438,7 +1490,7 @@
                 let value = $(this).val();
                 // Eliminar todos los caracteres no numéricos excepto el guion
                 value = value.replace(/[^0-9]/g, '');
-                
+
                 // Limitar el campo a un máximo de 11 caracteres (10 dígitos + 1 guion)
                 if (value.length > 11) {
                     value = value.slice(0, 11);
@@ -1505,7 +1557,7 @@
                 let value = $(this).val();
                 // Eliminar todos los caracteres no numéricos excepto el guion
                 value = value.replace(/[^0-9]/g, '');
-                
+
                 // Limitar el campo a un máximo de 11 caracteres (10 dígitos + 1 guion)
                 if (value.length > 11) {
                     value = value.slice(0, 11);
@@ -1962,18 +2014,6 @@
                             return;
                         }
                     }
-                    /*else {
-                                           //alert('Una o ambas fechas no son válidas. Por favor, verifica los campos.');
-                                           await Swal.fire({ 
-                                                   target: document.getElementById('ModalCamara'),
-                                                   icon: 'error',
-                                                   title: 'Error',
-                                                   text: 'Una o ambas fechas no son válidas. Por favor, verifica los campos.',
-                                                   confirmButtonText: 'Aceptar',
-                                                   allowOutsideClick: false
-                                               });
-                                           return;
-                                       }*/
                 }
 
                 if ($('#agente_retencion').val() == "-1") {
@@ -2190,7 +2230,8 @@
                         allowOutsideClick: false
                     });
                     //location.reload(); // Recargar la página
-                    window.location.href = window.location.href.split('?')[0] + '?noCache=' + new Date().getTime();
+                    window.location.href = window.location.href.split('?')[0] + '?noCache=' +
+                        new Date().getTime();
                 }).fail(function(res) {
                     $('#carga').hide();
 
@@ -2227,11 +2268,6 @@
                 });
             });
 
-
-            /*function convertirFecha(fecha) {
-                const partes = fecha.split('-'); // Divide la fecha en partes [YYYY, MM, DD]
-                return `${partes[1]}/${partes[2]}/${partes[0]}`; // Reordena en formato MM/DD/YYYY
-            }*/
 
             function convertirFecha(fechaISO) {
                 if (!fechaISO) return ''; // Maneja casos nulos o indefinidos
@@ -2328,7 +2364,7 @@
                 // **LIMPIAR EL SELECT Y EL INPUT HIDDEN ANTES DE CARGAR DATOS**
                 selectedItemsMod = []; // Vaciar el array de actividades económicas seleccionadas
                 $('#selectedList_mod').empty(); // Vaciar la lista de badges visuales
-                $('#actividad_economica_mod').val(null).trigger(
+                $('#actividad_economica_mod').val([]).trigger(
                     'change'); // Limpiar y deseleccionar el select2
                 $('#hiddenSelectedItemsMod').val(''); // Limpiar el input hidden
 
@@ -2336,7 +2372,7 @@
                 $.ajax({
                     url: "{{ route('admin.detalle_camara', ':id') }}".replace(':id', camaraId),
                     method: 'GET',
-                    success: function(response) { 
+                    success: function(response) {
                         camara_selected = response;
                         console.log('Datos recibidos:', response);
 
@@ -2412,8 +2448,10 @@
 
                         var logoFullPath = "{{ asset('storage') }}/" + response.logo;
 
-                        $('#image-link').attr('href', logoFullPath); // Cambia el href del enlace
-                        $('#image-preview').attr('src', logoFullPath); // Cambia el src de la imagen
+                        $('#image-link').attr('href',
+                            logoFullPath); // Cambia el href del enlace
+                        $('#image-preview').attr('src',
+                            logoFullPath); // Cambia el src de la imagen
 
                         // Manejo de la fecha de constitución
                         const fechaISO2 = response.dato_tributario
@@ -2578,10 +2616,13 @@
                         $.ajax({
                             url: "{{ route('admin.get_escrituras_camara') }}",
                             type: "GET",
-                            data: { camara_id: camaraId },
+                            data: {
+                                camara_id: camaraId
+                            },
                             success: function(response) {
-                                let container = $("#escritura-container"); 
-                                container.empty(); // Limpiar la sección de documentos
+                                let container = $("#escritura-container");
+                                container
+                                    .empty(); // Limpiar la sección de documentos
 
                                 if (response.length === 0) {
                                     container.append(`<div class="row">
@@ -2597,12 +2638,12 @@
                                                     `);
                                 } else {
                                     /*container.append(`
-                                        <div class="row"> 
-                                            <div class="col-md-12">
-                                                ${response.length} Documento(s) cargado(s)
-                                            </div>
+                                    <div class="row"> 
+                                        <div class="col-md-12">
+                                            ${response.length} Documento(s) cargado(s)
                                         </div>
-                                    `);*/
+                                    </div>
+                                `);*/
 
                                     response.forEach(item => {
                                         container.append(`
@@ -2636,10 +2677,13 @@
                         $.ajax({
                             url: "{{ route('admin.get_estatutos_camara') }}",
                             type: "GET",
-                            data: { camara_id: camaraId },
+                            data: {
+                                camara_id: camaraId
+                            },
                             success: function(response) {
-                                let container = $("#estatuto-container"); 
-                                container.empty(); // Limpiar la sección de documentos
+                                let container = $("#estatuto-container");
+                                container
+                                    .empty(); // Limpiar la sección de documentos
 
                                 if (response.length === 0) {
                                     container.append(`<div class="row">
@@ -2655,12 +2699,12 @@
                                                     `);
                                 } else {
                                     /*container.append(`
-                                        <div class="row"> 
-                                            <div class="col-md-12">
-                                                ${response.length} Documento(s) cargado(s)
-                                            </div>
+                                    <div class="row"> 
+                                        <div class="col-md-12">
+                                            ${response.length} Documento(s) cargado(s)
                                         </div>
-                                    `);*/
+                                    </div>
+                                `);*/
 
                                     response.forEach(item => {
                                         container.append(`
@@ -2694,10 +2738,13 @@
                         $.ajax({
                             url: "{{ route('admin.get_nombramientos_camara') }}",
                             type: "GET",
-                            data: { camara_id: camaraId },
+                            data: {
+                                camara_id: camaraId
+                            },
                             success: function(response) {
-                                let container = $("#nombramiento-container"); 
-                                container.empty(); // Limpiar la sección de documentos
+                                let container = $("#nombramiento-container");
+                                container
+                                    .empty(); // Limpiar la sección de documentos
 
                                 if (response.length === 0) {
                                     container.append(`<div class="row">
@@ -2713,12 +2760,12 @@
                                                     `);
                                 } else {
                                     /*container.append(`
-                                        <div class="row"> 
-                                            <div class="col-md-12">
-                                                ${response.length} Documento(s) cargado(s)
-                                            </div>
+                                    <div class="row"> 
+                                        <div class="col-md-12">
+                                            ${response.length} Documento(s) cargado(s)
                                         </div>
-                                    `);*/
+                                    </div>
+                                `);*/
 
                                     response.forEach(item => {
                                         container.append(`
@@ -2752,10 +2799,13 @@
                         $.ajax({
                             url: "{{ route('admin.get_ruc_camara') }}",
                             type: "GET",
-                            data: { camara_id: camaraId },
+                            data: {
+                                camara_id: camaraId
+                            },
                             success: function(response) {
-                                let container = $("#ruc-container"); 
-                                container.empty(); // Limpiar la sección de documentos
+                                let container = $("#ruc-container");
+                                container
+                                    .empty(); // Limpiar la sección de documentos
 
                                 if (response.length === 0) {
                                     container.append(`<div class="row">
@@ -2771,12 +2821,12 @@
                                                     `);
                                 } else {
                                     /*container.append(`
-                                        <div class="row"> 
-                                            <div class="col-md-12">
-                                                ${response.length} Documento(s) cargado(s)
-                                            </div>
+                                    <div class="row"> 
+                                        <div class="col-md-12">
+                                            ${response.length} Documento(s) cargado(s)
                                         </div>
-                                    `);*/
+                                    </div>
+                                `);*/
 
                                     response.forEach(item => {
                                         container.append(`
@@ -2810,10 +2860,13 @@
                         $.ajax({
                             url: "{{ route('admin.get_varios_camara') }}",
                             type: "GET",
-                            data: { camara_id: camaraId },
+                            data: {
+                                camara_id: camaraId
+                            },
                             success: function(response) {
-                                let container = $("#varios-container"); 
-                                container.empty(); // Limpiar la sección de documentos
+                                let container = $("#varios-container");
+                                container
+                                    .empty(); // Limpiar la sección de documentos
 
                                 if (response.length === 0) {
                                     container.append(`<div class="row">
@@ -2828,13 +2881,7 @@
                                                        </div>  
                                                     `);
                                 } else {
-                                    /*container.append(`
-                                        <div class="row"> 
-                                            <div class="col-md-12">
-                                                ${response.length} Documento(s) cargado(s)
-                                            </div>
-                                        </div>
-                                    `);*/
+
 
                                     response.forEach(item => {
                                         container.append(`
@@ -2863,7 +2910,7 @@
                                     });
                                 }
                             }
-                        }); 
+                        });
 
                         //console.log('Valor cargo_id:', camaraIdInput.val()); // Verificar que el valor se asigna
                         //console.log('Valor cargoname:', CargoInput.val()); // Verificar que el valor se asigna 
@@ -3215,10 +3262,6 @@
                             return;
                         }
                     }
-                    /*else {
-                                           alert('Una o ambas fechas no son válidas. Por favor, verifica los campos.');
-                                           return;
-                                       }*/
                 }
 
                 if ($('#agente_retencion_mod').val() == "-1") {
@@ -3435,7 +3478,8 @@
                     });
                     //alert(msg);
                     //location.reload();
-                    window.location.href = window.location.href.split('?')[0] + '?noCache=' + new Date().getTime();
+                    window.location.href = window.location.href.split('?')[0] + '?noCache=' +
+                        new Date().getTime();
                     $('#carga').hide();
                 }).fail(function(res) {
                     let errorMessage = 'Ocurrió un error inesperado.';
@@ -3496,7 +3540,8 @@
                         }
                     });
                     $.ajax({
-                        url: "{{ route('admin.eliminar_camara', ':id') }}".replace(':id', camaraId),
+                        url: "{{ route('admin.eliminar_camara', ':id') }}".replace(':id',
+                            camaraId),
                         method: 'POST',
                         data: {
                             _token: '{{ csrf_token() }}' // Asegúrate de incluir el token CSRF
@@ -3865,10 +3910,13 @@
 
             $(document).on('click', '.desafiliar-camara', async function() {
                 var button = $(this);
-                var camaraId = button.data('id'); 
+                var camaraId = button.data('id');
 
                 const {
-                    value: { motivo, fechaDesafiliacion }
+                    value: {
+                        motivo,
+                        fechaDesafiliacion
+                    }
                 } = await Swal.fire({
                     title: '¿Está seguro de desafiliar la Cámara?',
                     text: "Indíquenos el motivo de la desafiliación y la fecha",
@@ -3902,18 +3950,22 @@
                     didOpen: () => {
                         // Inicializar el datepicker después de que se ha abierto el modal de SweetAlert
                         $('#swal-fecha').datepicker({
-                            format: 'yyyy-mm-dd',  // Formato de fecha
-                            autoclose: true,        // Cerrar el picker después de seleccionar una fecha
-                            todayHighlight: true    // Resaltar el día de hoy
+                            format: 'yyyy-mm-dd', // Formato de fecha
+                            autoclose: true, // Cerrar el picker después de seleccionar una fecha
+                            todayHighlight: true // Resaltar el día de hoy
                         });
                     },
                     preConfirm: () => {
                         const motivo = document.getElementById('swal-motivo').value;
-                        const fechaDesafiliacion = document.getElementById('swal-fecha').value;
-                        return { motivo, fechaDesafiliacion };
+                        const fechaDesafiliacion = document.getElementById('swal-fecha')
+                            .value;
+                        return {
+                            motivo,
+                            fechaDesafiliacion
+                        };
                     }
                 });
-                
+
                 if (motivo && fechaDesafiliacion) {
                     Swal.fire({
                         title: 'Cargando',
@@ -3988,7 +4040,7 @@
                 var camaraId = button.data('id');
 
                 var result = await Swal.fire({
-                    title: '¿Está seguro de reafiliar al Socio?', 
+                    title: '¿Está seguro de reafiliar al Socio?',
                     icon: 'warning',
                     showCancelButton: true,
                     confirmButtonColor: '#d33',
@@ -4012,7 +4064,7 @@
                         url: "{{ route('admin.reafiliar_camara') }}",
                         type: "POST",
                         data: {
-                            camara_id: camaraId, 
+                            camara_id: camaraId,
                             _token: '{{ csrf_token() }}'
                         },
                     }).done(async function(response) {
@@ -4049,6 +4101,6 @@
                 }
             });
 
-    });
-</script>
+        });
+    </script>
 @endsection
