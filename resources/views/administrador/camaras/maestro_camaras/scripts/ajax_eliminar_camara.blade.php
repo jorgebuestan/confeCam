@@ -1,62 +1,105 @@
 <script>
-    $(document).on('click', '.delete-camara', async function() {
-        var button = $(this);
-        var camaraId = button.data('id');
+    $(function() {
+        // Instancia del DataTable (ajusta el selector si es distinto)
+        const dt = $('#dataTable').DataTable();
 
-        const result = await Swal.fire({
-            title: '¿Está seguro de que desea eliminar este registro?',
-            text: "Esta acción no se puede deshacer.",
-            icon: 'warning',
-            showCancelButton: true,
-            confirmButtonColor: '#d33',
-            cancelButtonColor: '#3085d6',
-            confirmButtonText: 'Aceptar',
-            cancelButtonText: 'Cancelar',
-            allowOutsideClick: false,
-        });
+        // Delegación: el contenido se dibuja dinámicamente
+        $(document).on('click', '.btn-eliminar', async function() {
+            const $btn = $(this);
+            const id = $btn.data('id');
 
-        if (result.isConfirmed) {
+            // Confirmación
+            const {
+                isConfirmed
+            } = await Swal.fire({
+                icon: 'warning',
+                title: 'Eliminar registro',
+                html: 'Esta acción no se puede deshacer. ¿Deseas continuar?',
+                showCancelButton: true,
+                confirmButtonText: 'Sí, eliminar',
+                cancelButtonText: 'Cancelar',
+                focusCancel: true,
+                allowOutsideClick: false
+            });
+            if (!isConfirmed) return;
+
+            // Bloquear botón para evitar doble click
+            $btn.prop('disabled', true);
+
+            // Loader (sin await)
             Swal.fire({
-                title: 'Cargando',
+                title: 'Eliminando...',
                 text: 'Por favor espere',
-                icon: 'info',
                 allowOutsideClick: false,
-                didOpen: () => {
-                    Swal.showLoading()
-                }
+                didOpen: () => Swal.showLoading()
             });
 
             $.ajax({
-                url: "{{ route('admin.eliminar_camara', ':id') }}".replace(':id', camaraId),
-                method: 'POST',
-                data: {
-                    _token: '{{ csrf_token() }}'
-                },
-                success: function(response) {
+                    url: "{{ route('admin.eliminar_camara', ':id') }}".replace(':id', id),
+                    type: "POST",
+                    dataType: "json",
+                    data: {
+                        _token: $('meta[name="csrf-token"]').attr('content')
+                    },
+                    timeout: 20000
+                })
+                .done(async function(res) {
                     Swal.close();
-                    Swal.fire({
-                        icon: 'success',
-                        title: 'Éxito',
-                        text: 'Registro eliminado correctamente.',
+
+                    // Normaliza respuesta
+                    if (typeof res === 'string') {
+                        try {
+                            res = JSON.parse(res);
+                        } catch {
+                            res = {
+                                success: false,
+                                message: res
+                            };
+                        }
+                    }
+
+                    const ok = !!res.success;
+                    await Swal.fire({
+                        icon: ok ? 'success' : 'warning',
+                        title: ok ? 'Eliminado' : 'Atención',
+                        text: res.message || (ok ? 'Registro eliminado.' :
+                            'No se pudo eliminar.'),
                         confirmButtonText: 'Aceptar',
                         allowOutsideClick: false
-                    }).then(() => {
-                        location.reload();
                     });
-                },
-                error: function(xhr, status, error) {
-                    console.error(xhr.responseText);
-                    Swal.fire({
+
+                    if (ok) {
+                        // Recarga DataTable sin resetear paginación
+                        dt.ajax.reload(null, false);
+                    }
+                })
+                .fail(async function(xhr) {
+                    Swal.close();
+                    let msg = 'Error eliminando el registro.';
+                    if (xhr.status === 404) msg = xhr.responseJSON?.error ||
+                        'Cámara no encontrada.';
+                    else if (xhr.status === 409) msg = xhr.responseJSON?.error ||
+                        'No se puede eliminar por dependencias.';
+                    else if (xhr.responseJSON?.error) msg = xhr.responseJSON.error;
+                    else if (xhr.responseText) {
+                        try {
+                            msg = JSON.parse(xhr.responseText).error || xhr.responseText;
+                        } catch {
+                            msg = xhr.responseText;
+                        }
+                    }
+
+                    await Swal.fire({
                         icon: 'error',
                         title: 'Error',
-                        text: 'Hubo un problema al eliminar el Registro.',
+                        text: msg,
                         confirmButtonText: 'Aceptar',
                         allowOutsideClick: false
                     });
-                }
-            });
-        } else {
-            console.log('Eliminación cancelada por el usuario.');
-        }
+                })
+                .always(function() {
+                    $btn.prop('disabled', false);
+                });
+        });
     });
 </script>

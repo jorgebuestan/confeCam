@@ -1,8 +1,15 @@
 <script>
     $(document).ready(function() {
+
+        /***********************************************************************************
+         *                                                                                 *
+         *                   CARGA DE DATOS EN EL MODAL DE EDICION                         *
+         *                                                                                 *
+         * *********************************************************************************/
+
+
         $(document).on('click', '.open-modal', function() {
-            console.log('Click en botón editar capturado'); // <- debe aparecer en consola
-            console.log('Botón clicado...');
+            console.log('Click en botón editar capturado');
             var button = $(this);
             var camaraId = button.data('id');
 
@@ -16,11 +23,12 @@
                 didOpen: () => Swal.showLoading()
             });
 
-            // Limpiar select y datos anteriores
-            selectedItemsMod = [];
+            // Limpiar visuales y datos anteriores
             $('#selectedList_mod').empty();
-            $('#actividad_economica_mod').val([]).trigger('change');
+            $('#actividad_economica_mod').val(null).trigger('change');
             $('#hiddenSelectedItemsMod').val('');
+            window.selectedItemsMod = [];
+            window.totalSeleccionadosMod = 0;
 
             $.ajax({
                 url: "{{ route('admin.detalle_camara', ':id') }}".replace(':id', camaraId),
@@ -57,12 +65,11 @@
                         .contribuyente_especial);
                     $('#pais_mod').val(response.dato_tributario.id_pais).trigger('change');
 
-                    // Establecer fechas vía datepicker
+                    // Establecer fechas
                     $('#fecha_registro_mod').datepicker('setDate', convertirAFecha(response
                         .dato_tributario.fecha_registro_sri));
                     $('#fecha_constitucion_mod').datepicker('setDate', convertirAFecha(
                         response.dato_tributario.fecha_constitucion));
-
 
                     // Calcular antigüedad
                     var hoy = new Date();
@@ -78,27 +85,108 @@
                         $('#anios_creacion_mod').val(`${years} años, ${months} meses`);
                     }
 
-                    // Cargar dirección
-                    $('#provincia_mod').val(response.dato_tributario.id_provincia).trigger(
-                        'change');
-                    $('#canton_mod').val(response.dato_tributario.id_canton).trigger(
-                        'change');
-                    $('#parroquia_mod').val(response.dato_tributario.id_parroquia).trigger(
-                        'change');
+                    // Cargar ubicación
+                    const paisId = response.dato_tributario.id_pais;
+                    const provinciaId = response.dato_tributario.id_provincia;
+                    const cantonId = response.dato_tributario.id_canton;
+                    const parroquiaId = response.dato_tributario.id_parroquia;
+
+                    $.ajax({
+                        url: "{{ route('funciones_generales.get_provincias') }}",
+                        method: 'GET',
+                        data: {
+                            id_pais: paisId
+                        },
+                        success: function(respProv) {
+                            const $provincia = $('#provincia_mod');
+                            $provincia.empty().append(
+                                '<option value="-1">Seleccionar</option>');
+                            respProv.provincias.forEach(p => {
+                                $provincia.append(
+                                    `<option value="${p.id}">${p.nombre}</option>`
+                                );
+                            });
+                            $provincia.val(provinciaId).trigger('change');
+
+                            $.ajax({
+                                url: "{{ route('funciones_generales.get_cantones') }}",
+                                method: 'GET',
+                                data: {
+                                    id_pais: paisId,
+                                    id_provincia: provinciaId
+                                },
+                                success: function(respCanton) {
+                                    const $canton = $(
+                                        '#canton_mod');
+                                    $canton.empty().append(
+                                        '<option value="-1">Seleccionar</option>'
+                                    );
+                                    respCanton.cantones.forEach(
+                                        c => {
+                                            $canton.append(
+                                                `<option value="${c.id}">${c.nombre}</option>`
+                                            );
+                                        });
+                                    $canton.val(cantonId).trigger(
+                                        'change');
+
+                                    $.ajax({
+                                        url: "{{ route('funciones_generales.get_parroquias') }}",
+                                        method: 'GET',
+                                        data: {
+                                            id_pais: paisId,
+                                            id_provincia: provinciaId,
+                                            id_canton: cantonId
+                                        },
+                                        success: function(
+                                            respParroquia
+                                        ) {
+                                            const
+                                                $parroquia =
+                                                $(
+                                                    '#parroquia_mod'
+                                                );
+                                            $parroquia
+                                                .empty()
+                                                .append(
+                                                    '<option value="-1">Seleccionar</option>'
+                                                );
+                                            respParroquia
+                                                .parroquias
+                                                .forEach(
+                                                    parroquia => {
+                                                        $parroquia
+                                                            .append(
+                                                                `<option value="${parroquia.id}">${parroquia.nombre}</option>`
+                                                            );
+                                                    });
+                                            $parroquia
+                                                .val(
+                                                    parroquiaId
+                                                );
+                                        }
+                                    });
+                                }
+                            });
+                        }
+                    });
+
+                    // Dirección
                     $('#calle_mod').val(response.dato_tributario.calle);
                     $('#manzana_mod').val(response.dato_tributario.manzana);
                     $('#numero_mod').val(response.dato_tributario.numero);
                     $('#interseccion_mod').val(response.dato_tributario.interseccion);
                     $('#referencia_mod').val(response.dato_tributario.referencia);
 
-                    // Cargar logo
+                    // Logo
                     const logoFullPath = "{{ asset('storage') }}/" + response.logo;
                     $('#image-link').attr('href', logoFullPath);
                     $('#image-preview').attr('src', logoFullPath);
 
-                    // Cargar actividades económicas
+                    // ACTIVIDADES ECONÓMICAS
                     let actividadesEconomicas = response.dato_tributario
                         .actividades_economicas;
+
                     if (typeof actividadesEconomicas === 'string') {
                         try {
                             actividadesEconomicas = JSON.parse(actividadesEconomicas);
@@ -111,21 +199,29 @@
                         actividadesEconomicas.forEach(function(id) {
                             id = parseInt(id);
                             const optionText = $(
-                                    `#actividad_economica_mod option[value=${id}]`)
-                                .text();
-                            selectedItemsMod.push(id);
+                                `#actividad_economica_mod option[value="${id}"]`
+                            ).text();
+
+                            if (!selectedItemsMod.includes(id)) {
+                                selectedItemsMod.push(id);
+                                window.totalSeleccionadosMod++;
+                            }
+
                             $('#selectedList_mod').append(`
-                            <span class="badge bg-primary me-2 selected-item" data-id=${id}>
-                                ${optionText} <span class="remove-item" style="cursor: pointer;">&times;</span>
-                            </span>`);
-                            $(`#actividad_economica_mod option[value=${id}]`).prop(
-                                'selected', true);
+                        <span class="badge bg-primary me-2 selected-item" data-id="${id}">
+                            ${optionText} <span class="remove-item" style="cursor: pointer;">&times;</span>
+                        </span>
+                    `);
+
+                            $(`#actividad_economica_mod option[value="${id}"]`)
+                                .prop('selected', true);
                         });
+
                         syncHiddenInput('mod');
                         $('#actividad_economica_mod').val(null).trigger('change');
                     }
 
-                    // Cargar contenedores de documentos
+                    // Documentos
                     const endpoints = {
                         'escritura-container': "{{ route('admin.get_escrituras_camara') }}",
                         'estatuto-container': "{{ route('admin.get_estatutos_camara') }}",
@@ -151,13 +247,14 @@
                                 } else {
                                     response.forEach(item => {
                                         container.append(`
-                                        <div class="row"><div class="col-md-12">${item.titulo}</div></div>
-                                        <div class="row">
-                                            <div class="col-md-3">&nbsp;</div>
-                                            <div class="col-md-6 boton-container"><button type="button" class="btn btn-info" onclick="showFile('${item.id}')">Ver</button></div>
-                                            <div class="col-md-4">&nbsp;</div>
-                                        </div>
-                                        <div class="row"><div class="col-md-12">&nbsp;</div></div>`);
+                                    <div class="row"><div class="col-md-12">${item.titulo}</div></div>
+                                    <div class="row">
+                                        <div class="col-md-3">&nbsp;</div>
+                                        <div class="col-md-6 boton-container"><button type="button" class="btn btn-info" onclick="showFile('${item.id}')">Ver</button></div>
+                                        <div class="col-md-4">&nbsp;</div>
+                                    </div>
+                                    <div class="row"><div class="col-md-12">&nbsp;</div></div>
+                                `);
                                     });
                                 }
                             }
@@ -179,5 +276,516 @@
                 }
             });
         });
+
+
+
+        /***********************************************************************************
+         *                                                                                 *
+         *                         VALIDACION Y ENVIO DE DATOS                             *
+         *                                                                                 *
+         * *********************************************************************************/
+
+
+        $('#btn-modificar-camara').on('click', async function(e) {
+            e.preventDefault();
+
+            if ($('#fecha_ingreso_mod').val() == "") {
+                await Swal.fire({
+                    target: document.getElementById('ModalModificarCamara'),
+                    icon: 'error',
+                    title: 'Error',
+                    text: 'Debe ingresar la Fecha de Inscripción/Afiliación de la Cámara',
+                    confirmButtonText: 'Aceptar',
+                    allowOutsideClick: false
+                });
+                $('.nav-tabs a[href="#datos_generales_mod"]').tab('show');
+                $('#fecha_ingreso_mod').focus();
+                return;
+            }
+
+            if (!/^\d{13}$/.test($('#ruc_mod').val())) {
+                $("#error-ruc-mod").show();
+                //alert('El RUC debe tener 13 dígitos');
+                await Swal.fire({
+                    target: document.getElementById('ModalModificarCamara'),
+                    icon: 'error',
+                    title: 'Error',
+                    text: 'El RUC debe tener 13 dígitos',
+                    confirmButtonText: 'Aceptar',
+                    allowOutsideClick: false
+                });
+                $('.nav-tabs a[href="#datos_generales_mod"]').tab('show');
+                $('#ruc_mod').focus();
+                return;
+            }
+
+            if ($('#razon_social_mod').val() == "") {
+                //alert('Debe ingresar la Razón Social');
+                await Swal.fire({
+                    target: document.getElementById('ModalModificarCamara'),
+                    icon: 'error',
+                    title: 'Error',
+                    text: 'Debe ingresar la Razón Social',
+                    confirmButtonText: 'Aceptar',
+                    allowOutsideClick: false
+                });
+                $('.nav-tabs a[href="#datos_generales_mod"]').tab('show');
+                $('#razon_social_mod').focus();
+                return;
+            }
+
+            if (!/^\d{10}$/.test($('#cedula_representante_legal_mod').val())) {
+                $("#error-cedula-mod").show();
+                //alert('La Cédula del Representante Legal debe tener 10 dígitos');
+                await Swal.fire({
+                    target: document.getElementById('ModalModificarCamara'),
+                    icon: 'error',
+                    title: 'Error',
+                    text: 'La Cédula del Representante Legal debe tener 10 dígitos',
+                    confirmButtonText: 'Aceptar',
+                    allowOutsideClick: false
+                });
+                $('.nav-tabs a[href="#datos_generales_mod"]').tab('show');
+                $('#cedula_representante_legal_mod').focus();
+                return;
+            }
+
+            if ($('#nombres_representante_legal_mod').val() == "") {
+                //alert('Debe ingresar los Nombres del Representante Legal');
+                await Swal.fire({
+                    target: document.getElementById('ModalModificarCamara'),
+                    icon: 'error',
+                    title: 'Error',
+                    text: 'Debe ingresar los Nombres del Representante Legal',
+                    confirmButtonText: 'Aceptar',
+                    allowOutsideClick: false
+                });
+                $('.nav-tabs a[href="#datos_generales_mod"]').tab('show');
+                $('#nombres_representante_legal_mod').focus();
+                return;
+            }
+
+            if ($('#apellidos_representante_legal_mod').val() == "") {
+                //alert('Debe ingresar los Apellidos del Representante Legal');
+                await Swal.fire({
+                    target: document.getElementById('ModalModificarCamara'),
+                    icon: 'error',
+                    title: 'Error',
+                    text: 'Debe ingresar los Apellidos del Representante Legal',
+                    confirmButtonText: 'Aceptar',
+                    allowOutsideClick: false
+                });
+                $('.nav-tabs a[href="#datos_generales_mod"]').tab('show');
+                $('#apellidos_representante_legal_mod').focus();
+                return;
+            }
+
+            if ($('#telefono_representante_legal_mod').val() == "") {
+                //alert('Debe ingresar el Teléfono del Representante Legal');
+                await Swal.fire({
+                    target: document.getElementById('ModalModificarCamara'),
+                    icon: 'error',
+                    title: 'Error',
+                    text: 'Debe ingresar el Teléfono del Representante Legal',
+                    confirmButtonText: 'Aceptar',
+                    allowOutsideClick: false
+                });
+                $('.nav-tabs a[href="#datos_generales_mod"]').tab('show');
+                $('#telefono_representante_legal_mod').focus();
+                return;
+            }
+
+
+            if (!/^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}$/.test($(
+                    '#correo_representante_legal_mod').val())) {
+                $("#error-correo-mod").show();
+                //alert('Debe registrar un correo con formato válido');
+                await Swal.fire({
+                    target: document.getElementById('ModalModificarCamara'),
+                    icon: 'error',
+                    title: 'Error',
+                    text: 'Debe registrar un correo con formato válido',
+                    confirmButtonText: 'Aceptar',
+                    allowOutsideClick: false
+                });
+                $('.nav-tabs a[href="#datos_generales_mod"]').tab('show');
+                $('#correo_representante_legal_mod').focus();
+                return;
+            }
+
+            if ($('#cargo_representante_legal_mod').val() == "") {
+                //alert('Debe ingresar el Cargo del Representante Legal');
+                await Swal.fire({
+                    target: document.getElementById('ModalModificarCamara'),
+                    icon: 'error',
+                    title: 'Error',
+                    text: 'Debe ingresar el Cargo del Representante Legal',
+                    confirmButtonText: 'Aceptar',
+                    allowOutsideClick: false
+                });
+                $('.nav-tabs a[href="#datos_generales_mod"]').tab('show');
+                $('#cargo_representante_legal_mod').focus();
+                return;
+            }
+
+            if ($('#direccion_representante_legal_mod').val() == "") {
+                //alert('Debe ingresar la Dirección del Representante Legal');
+                await Swal.fire({
+                    target: document.getElementById('ModalModificarCamara'),
+                    icon: 'error',
+                    title: 'Error',
+                    text: 'Debe ingresar la Dirección del Representante Legal',
+                    confirmButtonText: 'Aceptar',
+                    allowOutsideClick: false
+                });
+                $('.nav-tabs a[href="#datos_generales_mod"]').tab('show');
+                $('#direccion_representante_legal_mod').focus();
+                return;
+            }
+
+            if ($('#tipo_regimen_mod').val() == "-1") {
+                //alert('Debe seleccionar un Tipo de Régimen');
+                await Swal.fire({
+                    target: document.getElementById('ModalModificarCamara'),
+                    icon: 'error',
+                    title: 'Error',
+                    text: 'Debe seleccionar un Tipo de Régimen',
+                    confirmButtonText: 'Aceptar',
+                    allowOutsideClick: false
+                });
+                $('.nav-tabs a[href="#datos_tributarios_mod"]').tab('show');
+                $('#tipo_regimen_mod').focus();
+                return;
+            }
+
+            if ($('#fecha_registro_mod').val() == "") {
+                //alert('Debe ingresar la Fecha de Registro de la Cámara');
+                await Swal.fire({
+                    target: document.getElementById('ModalModificarCamara'),
+                    icon: 'error',
+                    title: 'Error',
+                    text: 'Debe ingresar la Fecha de Registro de la Cámara',
+                    confirmButtonText: 'Aceptar',
+                    allowOutsideClick: false
+                });
+                $('.nav-tabs a[href="#datos_tributarios_mod"]').tab('show');
+                $('#fecha_registro_mod').focus();
+                return;
+            }
+
+            if ($('#fecha_constitucion_mod').val() == "") {
+                //alert('Debe ingresar la Fecha de Constitución de la Cámara');
+                await Swal.fire({
+                    target: document.getElementById('ModalModificarCamara'),
+                    icon: 'error',
+                    title: 'Error',
+                    text: 'Debe ingresar la Fecha de Constitución de la Cámara',
+                    confirmButtonText: 'Aceptar',
+                    allowOutsideClick: false
+                });
+                $('.nav-tabs a[href="#datos_tributarios_mod"]').tab('show');
+                $('#fecha_constitucion_mod').focus();
+                return;
+            }
+
+            // Validación de que la Fecha de Constitución sea menor a la Fecha de Registro
+            var fechaConstitucion = $('#fecha_constitucion_mod').val();
+            var fechaRegistro = $('#fecha_registro_mod').val();
+
+            if (fechaConstitucion && fechaRegistro) {
+                // Convertir las fechas al formato correcto
+                var fechaConstitucionDate = convertirAFecha(fechaConstitucion);
+                var fechaRegistroDate = convertirAFecha(fechaRegistro);
+
+
+                // Validar si las fechas son válidas
+                if (!isNaN(fechaConstitucionDate.getTime()) && !isNaN(fechaRegistroDate
+                        .getTime())) {
+                    if (fechaConstitucionDate >= fechaRegistroDate) {
+                        //alert('La Fecha de Constitución debe ser menor a la Fecha de Registro');
+                        await Swal.fire({
+                            target: document.getElementById('ModalModificarCamara'),
+                            icon: 'error',
+                            title: 'Error',
+                            text: 'La Fecha de Constitución debe ser menor a la Fecha de Registro',
+                            confirmButtonText: 'Aceptar',
+                            allowOutsideClick: false
+                        });
+                        $('#error-fecha-constitucion-mod').show();
+                        $('.nav-tabs a[href="#datos_tributarios_mod"]').tab('show');
+                        $('#fecha_constitucion_mod').focus();
+                        return;
+                    }
+                }
+            }
+
+            if ($('#agente_retencion_mod').val() == "-1") {
+                //alert('Debe indicar si la Cámara es o no un Agente de Retención');
+                await Swal.fire({
+                    target: document.getElementById('ModalModificarCamara'),
+                    icon: 'error',
+                    title: 'Error',
+                    text: 'Debe indicar si la Cámara es o no un Agente de Retención',
+                    confirmButtonText: 'Aceptar',
+                    allowOutsideClick: false
+                });
+                $('.nav-tabs a[href="#datos_tributarios_mod"]').tab('show');
+                $('#agente_retencion_mod').focus();
+                return;
+            }
+
+            if ($('#contribuyente_especial_mod').val() == "-1") {
+                //alert('Debe indicar si la Cámara es o no un Contribuyente Especial');
+                await Swal.fire({
+                    target: document.getElementById('ModalModificarCamara'),
+                    icon: 'error',
+                    title: 'Error',
+                    text: 'Debe indicar si la Cámara es o no un Contribuyente Especial',
+                    confirmButtonText: 'Aceptar',
+                    allowOutsideClick: false
+                });
+                $('.nav-tabs a[href="#datos_tributarios_mod"]').tab('show');
+                $('#contribuyente_especial_mod').focus();
+                return;
+            }
+
+            if ($('#pais_mod').val() == "-1") {
+                //alert('Debe seleccionar el País');
+                await Swal.fire({
+                    target: document.getElementById('ModalModificarCamara'),
+                    icon: 'error',
+                    title: 'Error',
+                    text: 'Debe seleccionar el País',
+                    confirmButtonText: 'Aceptar',
+                    allowOutsideClick: false
+                });
+                $('.nav-tabs a[href="#datos_tributarios_mod"]').tab('show');
+                $('#pais_mod').focus();
+                return;
+            }
+
+            if ($('#provincia_mod').val() == "-1") {
+                //alert('Debe seleccionar la Provincia');
+                await Swal.fire({
+                    target: document.getElementById('ModalModificarCamara'),
+                    icon: 'error',
+                    title: 'Error',
+                    text: 'Debe seleccionar la Provincia',
+                    confirmButtonText: 'Aceptar',
+                    allowOutsideClick: false
+                });
+                $('.nav-tabs a[href="#datos_tributarios_mod"]').tab('show');
+                $('#provincia_mod').focus();
+                return;
+            }
+
+            if ($('#canton_mod').val() == "-1") {
+                //alert('Debe seleccionar el Cantón');
+                await Swal.fire({
+                    target: document.getElementById('ModalModificarCamara'),
+                    icon: 'error',
+                    title: 'Error',
+                    text: 'Debe seleccionar el Cantón',
+                    confirmButtonText: 'Aceptar',
+                    allowOutsideClick: false
+                });
+                $('.nav-tabs a[href="#datos_tributarios_mod"]').tab('show');
+                $('#canton_mod').focus();
+                return;
+            }
+
+            if ($('#parroquia_mod').val() == "-1") {
+                //alert('Debe seleccionar la Parroquia');
+                await Swal.fire({
+                    target: document.getElementById('ModalModificarCamara'),
+                    icon: 'error',
+                    title: 'Error',
+                    text: 'Debe seleccionar la Parroquia',
+                    confirmButtonText: 'Aceptar',
+                    allowOutsideClick: false
+                });
+                $('.nav-tabs a[href="#datos_tributarios_mod"]').tab('show');
+                $('#parroquia_mod').focus();
+                return;
+            }
+
+            if ($('#calle_mod').val() == "") {
+                //alert('Debe ingresar la Calle en la Dirección Tributaria');
+                await Swal.fire({
+                    target: document.getElementById('ModalModificarCamara'),
+                    icon: 'error',
+                    title: 'Error',
+                    text: 'Debe ingresar la Calle en la Dirección Tributaria',
+                    confirmButtonText: 'Aceptar',
+                    allowOutsideClick: false
+                });
+                $('.nav-tabs a[href="#datos_tributarios_mod"]').tab('show');
+                $('#calle_mod').focus();
+                return;
+            }
+
+            if ($('#manzana_mod').val() == "") {
+                //alert('Debe ingresar la Manzana en la Dirección Tributaria');
+                await Swal.fire({
+                    target: document.getElementById('ModalModificarCamara'),
+                    icon: 'error',
+                    title: 'Error',
+                    text: 'Debe ingresar la Manzana en la Dirección Tributaria',
+                    confirmButtonText: 'Aceptar',
+                    allowOutsideClick: false
+                });
+                $('.nav-tabs a[href="#datos_tributarios_mod"]').tab('show');
+                $('#manzana_mod').focus();
+                return;
+            }
+
+            if ($('#numero_mod').val() == "") {
+                //alert('Debe ingresar el Número en la Dirección Tributaria');
+                await Swal.fire({
+                    target: document.getElementById('ModalModificarCamara'),
+                    icon: 'error',
+                    title: 'Error',
+                    text: 'Debe ingresar el Número en la Dirección Tributaria',
+                    confirmButtonText: 'Aceptar',
+                    allowOutsideClick: false
+                });
+                $('.nav-tabs a[href="#datos_tributarios_mod"]').tab('show');
+                $('#numero_mod').focus();
+                return;
+            }
+
+            if ($('#interseccion_mod').val() == "") {
+                //alert('Debe ingresar la Intersección en la Dirección Tributaria');
+                await Swal.fire({
+                    target: document.getElementById('ModalModificarCamara'),
+                    icon: 'error',
+                    title: 'Error',
+                    text: 'Debe ingresar la Intersección en la Dirección Tributaria',
+                    confirmButtonText: 'Aceptar',
+                    allowOutsideClick: false
+                });
+                $('.nav-tabs a[href="#datos_tributarios_mod"]').tab('show');
+                $('#interseccion_mod').focus();
+                return;
+            }
+
+            if ($('#referencia_mod').val() == "") {
+                //alert('Debe ingresar la Referencia en la Dirección Tributaria');
+                await Swal.fire({
+                    target: document.getElementById('ModalModificarCamara'),
+                    icon: 'error',
+                    title: 'Error',
+                    text: 'Debe ingresar la Referencia en la Dirección Tributaria',
+                    confirmButtonText: 'Aceptar',
+                    allowOutsideClick: false
+                });
+                $('.nav-tabs a[href="#datos_tributarios_mod"]').tab('show');
+                $('#referencia_mod').focus();
+                return;
+            }
+
+            // === VALIDACIÓN de Actividades Económicas directo del select ===
+            const seleccionadas = $('#selectedList_mod .selected-item')
+                .map((i, el) => String($(el).data('id')))
+                .get();
+
+            // Validación
+            if (seleccionadas.length === 0) {
+                await Swal.fire({
+                    target: document.getElementById('ModalModificarCamara'),
+                    icon: 'error',
+                    title: 'Error',
+                    text: 'Debe seleccionar al menos una Actividad Económica',
+                    confirmButtonText: 'Aceptar',
+                    allowOutsideClick: false
+                });
+                $('.nav-tabs a[href="#datos_tributarios_mod"]').tab('show');
+                return;
+            }
+
+
+            $('#hiddenSelectedItemsMod').val(seleccionadas.join(','));
+
+            const formData = new FormData(document.getElementById('ModalModificarCamara'));
+            formData.delete('actividad_economica_mod[]');
+            seleccionadas.forEach(id => formData.append('actividad_economica_mod[]', id));
+
+            console.log('IDs desde badges:', seleccionadas);
+            console.log('FormData:', Array.from(formData.entries()));
+
+            Swal.fire({
+                target: document.getElementById('ModalModificarCamara'),
+                title: 'Enviando datos para modificación de Cámara',
+                text: 'Por favor espere',
+                icon: 'info',
+                allowOutsideClick: false,
+                didOpen: () => Swal.showLoading()
+            });
+
+            $.ajax({
+                    url: "{{ route('admin.modificar_camara') }}",
+                    type: "POST",
+                    dataType: "json", // esperamos JSON
+                    data: formData,
+                    cache: false,
+                    contentType: false,
+                    processData: false,
+                    timeout: 20000, // 20s por si acaso
+                    headers: {
+                        'X-CSRF-TOKEN': $('input[name="_token"]').val() || $(
+                            'meta[name="csrf-token"]').attr('content')
+                    }
+                })
+                .done(async function(res) {
+                    Swal.close();
+                    // Si por alguna razón vino texto, intenta parsear
+                    if (typeof res === 'string') {
+                        try {
+                            res = JSON.parse(res);
+                        } catch (e) {
+                            res = {
+                                success: false,
+                                message: res
+                            };
+                        }
+                    }
+
+                    const ok = !!res.success;
+                    await Swal.fire({
+                        icon: ok ? 'success' : 'warning',
+                        title: ok ? 'Éxito' : 'Atención',
+                        text: res.message || (ok ? 'Operación completada.' :
+                            'No se pudo completar la operación.'),
+                        confirmButtonText: 'Aceptar',
+                        allowOutsideClick: false
+                    });
+                    window.location.href = window.location.href.split('?')[0] +
+                        '?noCache=' + new Date().getTime();
+                })
+                .fail(async function(xhr) {
+                    Swal.close();
+                    let msg = 'Ocurrió un error inesperado.';
+                    if (xhr.status === 419) msg =
+                        'Sesión expirada (419). Recarga la página.';
+                    else if (xhr.responseJSON?.error) msg = xhr.responseJSON.error;
+                    else if (xhr.responseText) {
+                        try {
+                            msg = JSON.parse(xhr.responseText).error || xhr.responseText;
+                        } catch {
+                            msg = xhr.responseText;
+                        }
+                    }
+
+                    await Swal.fire({
+                        icon: 'error',
+                        title: 'Error',
+                        text: msg,
+                        confirmButtonText: 'Aceptar',
+                        allowOutsideClick: false
+                    });
+                });
+
+        });
+
     });
 </script>

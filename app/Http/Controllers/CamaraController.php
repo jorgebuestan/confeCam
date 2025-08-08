@@ -117,7 +117,7 @@ class CamaraController extends Controller
         $camaras = $query->get();
 
         $data = $camaras->map(function ($camara) {
-            $boton = "";
+            $botonAfiliacion  = "";
 
             $representante_legal = $camara->nombres_representante_legal . " " . $camara->apellidos_representante_legal;
 
@@ -129,14 +129,14 @@ class CamaraController extends Controller
                 $estado = '<span class="badge bg-danger text-light">INACTIVO</span>';
             }
 
-            $boton = "";
+            $botonAfiliacion = "";
             $fecha_desafiliacion = "";
             $motivo_desafiliacion = "";
 
             if ($camara->estado_confecam == 1) {
-                $boton = '<button class="btn btn-outline-danger btn-sm rounded-pill mb-3 desafiliar-camara" title="Desafiliar" data-id="' . $camara->id . '">&nbsp;<i class="fa-solid fa-trash"></i>&nbsp;</button>';
+                $botonAfiliacion = '<button class="btn btn-outline-danger btn-sm rounded-pill mb-3 desafiliar-camara" title="Desafiliar" data-id="' . $camara->id . '">&nbsp;<i class="fas fa-user-minus"></i>&nbsp;</button>';
             } else {
-                $boton = '<button class="btn btn-outline-success btn-sm rounded-pill mb-3 reafiliar-camara" title="Afiliar" data-id="' . $camara->id . '">&nbsp<i class="fa-solid fa-plus"></i>&nbsp;</button>';
+                $botonAfiliacion = '<button class="btn btn-outline-success btn-sm rounded-pill mb-3 reafiliar-camara" title="Afiliar" data-id="' . $camara->id . '">&nbsp<i class="fas fa-user-plus"></i>&nbsp;</button>';
                 $fecha_desafiliacion = $camara->fecha_desafiliacion;
                 $motivo_desafiliacion = $camara->motivo_desafiliacion;
             }
@@ -152,11 +152,10 @@ class CamaraController extends Controller
                 'motivo_desafiliacion' => $motivo_desafiliacion,
                 'estado' => $estado,
                 'btn' => '<div class="d-flex justify-content-center align-items-center gap-2">' .
-                    //'<button class="btn btn-outline-primary mb-3 btn-sm rounded-pill open-modal" data-id="' . $camara->id . '"><i class="fa-solid fa-file"></i>&nbsp;Archivos</button>'.
-
-                    '<button class="btn btn-outline-primary btn-sm rounded-pill" title="Archivos" onclick="window.open(\'' . route('admin.documentos_camara', ['id' => $camara->id]) . '\', \'_blank\')">&nbsp;<i class="fa-solid fa-file"></i>&nbsp;</button>' .
-                    '<button class="btn btn-outline-warning mb-3 btn-sm rounded-pill open-modal" title="Modificar" data-id="' . $camara->id . '"><i class="fa-solid fa-pencil"></i>&nbsp;</button>' .
-                    $boton .
+                    '<button class="btn btn-outline-primary btn-sm rounded-pill" title="Archivos" onclick="window.open(\'' . route('admin.documentos_camara', ['id' => $camara->id]) . '\', \'_blank\')">&nbsp;<i class="fas fa-folder-open"></i>&nbsp;</button>' .
+                    '<button class="btn btn-outline-warning mb-3 btn-sm rounded-pill open-modal" title="Modificar" data-id="' . $camara->id . '"><i class="fas fa-pen"></i>&nbsp;</button>' .
+                    $botonAfiliacion .
+                    '<button class="btn btn-outline-danger btn-sm rounded-pill mb-3 btn-eliminar" title="Eliminar" data-id="' . $camara->id . '"><i class="fas fa-trash"></i></button>' .
                     '</div>'
             ];
         });
@@ -292,34 +291,55 @@ class CamaraController extends Controller
 
     public function eliminar_camara($id)
     {
-        //$colaborador = Colaborador::find($id);
         try {
-
             DB::beginTransaction();
 
-            $camara = Camara::where('id', $id)->first();
-
+            // Buscar la cámara
+            $camara = Camara::find($id);
             if (!$camara) {
-                return response()->json(['error' => 'Camara no encontrada'], 404);
+                return response()->json([
+                    'success' => false,
+                    'error'   => 'Cámara no encontrada.'
+                ], 404);
             }
 
-            // Cambiar el valor del campo 'activo' a 0
+            // Si ya está inactiva, responder
+            if ((int)$camara->estado === 0) {
+                DB::commit();
+                return response()->json([
+                    'success' => true,
+                    'message' => 'La cámara ya estaba inactiva.'
+                ], 200);
+            }
+
+            // Desactivar cámara
             $camara->estado = 0;
             $camara->save();
 
+            // Desactivar usuario asociado (si existe)
             $usuario = User::where('username', $camara->ruc)->first();
-            $usuario->estado = 0;
-            $usuario->save();
+            if ($usuario) {
+                $usuario->estado = 0;
+                $usuario->save();
+            }
 
             DB::commit();
 
-            return response()->json(['success' => 'Cámara eliminada correctamente']);
-        } catch (\Exception $e) {
-            Log::error($e);
+            return response()->json([
+                'success' => true,
+                'message' => 'Cámara eliminada correctamente.'
+            ], 200);
+        } catch (\Throwable $e) {
             DB::rollBack();
-            return response()->json(['error' => 'Error al modificar la Cámara: ' . $e->getMessage()], 500);
+            Log::error($e);
+
+            return response()->json([
+                'success' => false,
+                'error'   => 'Error al eliminar la cámara: ' . $e->getMessage()
+            ], 500);
         }
     }
+
 
     public function detalle_camara($id)
     {
@@ -398,22 +418,28 @@ class CamaraController extends Controller
 
     public function modificar_camara(Request $request)
     {
-        try {
 
+        try {
             DB::beginTransaction();
 
-            // Convertir fecha_ingreso al formato MySQL (YYYY-MM-DD)
+            // 1. Recibir actividades económicas desde el select múltiple
+            $actividadesEconomicasSeleccionadasArray = $request->input('actividad_economica_mod', []);
+            $actividadesEconomicasSeleccionadasArray = array_map('intval', $actividadesEconomicasSeleccionadasArray);
+
+            Log::info("Actividades económicas seleccionadas (mod):", $actividadesEconomicasSeleccionadasArray);
+
+            // 2. Convertir fecha_ingreso al formato MySQL (YYYY-MM-DD)
             $fechaIngreso = \Carbon\Carbon::createFromFormat('d/m/Y', $request->input('fecha_ingreso_mod'))->format('Y-m-d');
 
-            // Buscar el registro existente por ID
+            // 3. Buscar el registro existente por ID
             $camara = Camara::find($request->input('camara_id'));
-
             if (!$camara) {
                 return response()->json(['error' => 'La cámara no existe.'], 404);
             }
+
             $rutaLogo = $camara->logo; // Ruta por defecto al logo
 
-            // Manejo del archivo de logo si existe
+            // 4. Manejo del archivo de logo si existe
             if ($request->hasFile('file_mod')) {
                 $ruc = $request->input('ruc_mod');
                 $archivoLogo = $request->file('file_mod');
@@ -424,7 +450,7 @@ class CamaraController extends Controller
                 $archivoLogo->storeAs("logos/{$ruc}", $nombreArchivo, 'public');
             }
 
-            // Actualizar los campos del registro existente
+            // 5. Actualizar los campos del registro existente
             $camara->update([
                 'logo' => $rutaLogo,
                 'fecha_ingreso' => $fechaIngreso,
@@ -440,22 +466,21 @@ class CamaraController extends Controller
                 'estado' => 1
             ]);
 
-            // Convertir fechas al formato MySQL (YYYY-MM-DD)
+            // 6. Convertir fechas al formato MySQL (YYYY-MM-DD)
             $fechaRegistro = \Carbon\Carbon::createFromFormat('d/m/Y', $request->input('fecha_registro_mod'))->format('Y-m-d');
             $fechaConstitucion = \Carbon\Carbon::createFromFormat('d/m/Y', $request->input('fecha_constitucion_mod'))->format('Y-m-d');
 
-            // Buscar DatoTributario relacionado
+            // 7. Buscar DatoTributario relacionado
             $datoTributario = DatoTributario::where('id_camara', $camara->id)->first();
-
             if (!$datoTributario) {
                 return response()->json(['error' => 'Los datos tributarios no existen.'], 404);
             }
 
-            $actividadesEconomicasSeleccionadas = $request->input('actividad_economica_seleccionados_mod', '');
-            $actividadesEconomicasSeleccionadasArray = $actividadesEconomicasSeleccionadas ? array_map('intval', explode(',', $actividadesEconomicasSeleccionadas)) : [];
+            // Log antes
+            Log::info('DT antes:', ['old' => $datoTributario->getOriginal('actividades_economicas')]);
 
-            // Actualizar DatoTributario
-            $datoTributario->update([
+            // 8. Actualizar DatoTributario
+            /*$datoTributario->update([
                 'tipo_regimen' => strtoupper($request->input('tipo_regimen_mod')),
                 'fecha_registro_sri' => $fechaRegistro,
                 'fecha_constitucion' => $fechaConstitucion,
@@ -471,38 +496,76 @@ class CamaraController extends Controller
                 'interseccion' => strtoupper($request->input('interseccion_mod')),
                 'referencia' => strtoupper($request->input('referencia_mod')),
                 'actividades_economicas' =>  json_encode($actividadesEconomicasSeleccionadasArray)
+            ]);*/
+
+
+            // 9. Actualizar establecimientos relacionados
+            /* $establecimientos = Establecimiento::where('id_camara', $camara->id)->get();
+            foreach ($establecimientos as $establecimiento) {
+                $establecimiento->update([
+                    'actividades_economicas' => json_encode($actividadesEconomicasSeleccionadasArray)
+                ]);
+            }*/
+
+
+            // 8. Actualizar DatoTributario (sin mass-assignment para aislar problemas)
+            $datoTributario->tipo_regimen           = $request->input('tipo_regimen_mod');
+            $datoTributario->fecha_registro_sri     = $fechaRegistro;
+            $datoTributario->fecha_constitucion     = $fechaConstitucion;
+            $datoTributario->agente_retencion       = $request->input('agente_retencion_mod');
+            $datoTributario->contribuyente_especial = $request->input('contribuyente_especial_mod');
+            $datoTributario->id_pais                = $request->input('pais_mod');
+            $datoTributario->id_provincia           = $request->input('provincia_mod');
+            $datoTributario->id_canton              = $request->input('canton_mod');
+            $datoTributario->id_parroquia           = $request->input('parroquia_mod');
+            $datoTributario->calle                  = strtoupper($request->input('calle_mod'));
+            $datoTributario->manzana                = strtoupper($request->input('manzana_mod'));
+            $datoTributario->numero                 = strtoupper($request->input('numero_mod'));
+            $datoTributario->interseccion           = strtoupper($request->input('interseccion_mod'));
+            $datoTributario->referencia             = strtoupper($request->input('referencia_mod'));
+            $datoTributario->actividades_economicas = json_encode($actividadesEconomicasSeleccionadasArray);
+
+            $dirtyBefore = $datoTributario->isDirty('actividades_economicas'); // debería ser true
+            $saved = $datoTributario->save();
+
+            $datoTributario->refresh();
+            Log::info('DT después:', [
+                'dirtyBefore' => $dirtyBefore,
+                'saved'       => $saved,
+                'new'         => $datoTributario->actividades_economicas
             ]);
 
+            // 9. Actualizar establecimientos relacionados
             $establecimientos = Establecimiento::where('id_camara', $camara->id)->get();
-            if ($establecimientos) {
-                foreach ($establecimientos as $establecimiento) {
-                    $establecimiento->update([
-                        'actividades_economicas' => json_encode($actividadesEconomicasSeleccionadasArray)
-                    ]);
-                }
+            foreach ($establecimientos as $establecimiento) {
+                $old = $establecimiento->actividades_economicas;
+                $establecimiento->actividades_economicas = json_encode($actividadesEconomicasSeleccionadasArray);
+                $establecimiento->save();
+                Log::info('Estab act. econ. actualizado', [
+                    'id'  => $establecimiento->id,
+                    'old' => $old,
+                    'new' => $establecimiento->actividades_economicas,
+                ]);
             }
 
+            // 10. Actualizar usuario relacionado
             $usuario = User::where('username', $camara->ruc)->first();
-            $usuario->name = strtoupper($request->input('razon_social_mod'));
-            $usuario->email = strtoupper($request->input('correo_representante_legal_mod'));
-            $usuario->username = strtoupper($request->input('ruc_mod'));
-            $usuario->save();
+            if ($usuario) {
+                $usuario->name = strtoupper($request->input('razon_social_mod'));
+                $usuario->email = strtoupper($request->input('correo_representante_legal_mod'));
+                $usuario->username = strtoupper($request->input('ruc_mod'));
+                $usuario->save();
+            }
 
             DB::commit();
 
-            //return response()->json(['success' => 'Cámara actualizada correctamente'], 200);
             return response()->json([
-                'response' => [
-                    'msg' => "Registro modificado",
-                ]
-            ], 201);
-        } /*catch (\Illuminate\Database\QueryException $e) { 
-            return response()->json(['error' => 'Error al modificar la cámara: ' . $e->getMessage()], 500);
-        } catch (\Exception $e) {
-            return response()->json(['error' => 'Error al modificar la cámara: ' . $e->getMessage()], 500);
-        }*/ catch (\Illuminate\Database\QueryException $e) {
-            Log::error($e);
+                'success' => true,
+                'message' => 'Cámara actualizada correctamente'
+            ], 200);
+        } catch (\Illuminate\Database\QueryException $e) {
             DB::rollBack();
+            Log::error($e);
 
             if ($e->getCode() == 23000) { // Código de error para violaciones de restricción única
                 $errorMessage = $e->getMessage();
@@ -543,8 +606,8 @@ class CamaraController extends Controller
                 'error' => 'Error al modificar el registro: ' . $e->getMessage()
             ], 500);
         } catch (\Exception $e) {
-            Log::error($e);
             DB::rollBack();
+            Log::error($e);
             return response()->json([
                 'error' => 'Error al modificar la Cámara: ' . $e->getMessage(),
                 'debug' => app()->isLocal() ? $e->getMessage() : null // Incluir detalles solo en entornos locales

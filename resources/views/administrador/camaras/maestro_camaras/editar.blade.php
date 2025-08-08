@@ -330,23 +330,22 @@
                                                     &nbsp;
                                                 </div>
                                             </div>
-                                            <div class="row my-2">
-                                                <div class="col-md-12">
+                                            <div class="row my-3">
+                                                <div class="col-md-12 mb-1">
                                                     <h2 class="card-title">Actividades Económicas</h2>
+                                                    <small class="text-info d-block"><i
+                                                            class="fas fa-info-circle"></i>
+                                                        Selecciona un máximo de 5 actividades
+                                                    </small>
                                                 </div>
                                             </div>
-                                            <div class="row">
-                                                <div class="col-md-12">
-                                                    &nbsp;
-                                                </div>
-                                            </div>
-                                            <div class="row mb-2">
+
+                                            <div class="row mb-2 mt-1">
                                                 <div class="col-md-12 gap-1">
-                                                    <select id="actividad_economica_mod"
-                                                        name="actividad_economica_mod[]" multiple
-                                                        data-plugin-selectTwo>
+                                                    <select name="actividad_economica_mod[]" id="actividad_economica_mod"
+                                                        multiple data-plugin-selectTwo>
                                                         @foreach ($actividadesEconomicas as $id => $descripcion)
-                                                            <option value={{ $id }}>{{ $descripcion }}
+                                                            <option value="{{ $id }}">{{ $descripcion }}
                                                             </option>
                                                         @endforeach
                                                     </select>
@@ -354,6 +353,7 @@
                                                         name="actividad_economica_seleccionados_mod">
                                                 </div>
                                             </div>
+
                                             <div class="row mb-2">
                                                 <div class="col-md-12 gap-1">
                                                     <div class="container-selected-items">
