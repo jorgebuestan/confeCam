@@ -1,15 +1,22 @@
 <!-- Core Libraries -->
+<script src="https://code.jquery.com/jquery-3.7.1.min.js"></script>
 <script src="{{ URL::asset('porto/vendor/jquery/jquery.js') }}"></script>
 <script src="{{ URL::asset('porto/vendor/popper/umd/popper.min.js') }}"></script>
 <script src="{{ URL::asset('porto/vendor/bootstrap/js/bootstrap.bundle.min.js') }}"></script>
+
+
 
 <!-- jQuery UI y dependencias -->
 <script src="{{ URL::asset('porto/vendor/jquery-ui/jquery-ui.js') }}"></script>
 <script src="{{ URL::asset('porto/vendor/jqueryui-touch-punch/jquery.ui.touch-punch.js') }}"></script>
 
 <!-- Componentes de Bootstrap y utilitarios -->
-<script src="{{ URL::asset('porto/vendor/bootstrap-datepicker/js/bootstrap-datepicker.js') }}"></script>
-<script src="{{ URL::asset('porto/vendor/bootstrap-datepicker/locales/bootstrap-datepicker.es.min.js') }}"></script>
+{{-- <link rel="stylesheet" href="{{ URL::asset('porto/vendor/bootstrap-datepicker/css/bootstrap-datepicker3.css') }}" /> --}}
+{{-- <script src="{{ URL::asset('porto/vendor/bootstrap-datepicker/js/bootstrap-datepicker.js') }}"></script>
+<script src="{{ URL::asset('porto/vendor/bootstrap-datepicker/locales/bootstrap-datepicker.es.min.js') }}"></script> --}}
+<link rel="stylesheet" href="https://code.jquery.com/ui/1.13.2/themes/base/jquery-ui.css">
+<script src="https://code.jquery.com/ui/1.13.2/jquery-ui.min.js"></script>
+<script src="https://code.jquery.com/ui/1.13.2/i18n/datepicker-es.js"></script>
 <script src="{{ URL::asset('porto/vendor/bootstrapv5-multiselect/js/bootstrap-multiselect.js') }}"></script>
 
 <!-- Plugins visuales y comunes -->

@@ -14,11 +14,16 @@ use App\Models\ActividadEconomica;
 use App\Models\Establecimiento;
 use App\Models\User;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Str;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Storage;
 use App\Models\LogActivity;
 use Illuminate\Support\Facades\Validator;
+use Illuminate\Http\UploadedFile;
+use App\Models\TipoDocumento;
+use App\Models\DocumentoCamara;
+use Illuminate\Validation\ValidationException;
 
 class CamaraController extends Controller
 {
@@ -47,7 +52,10 @@ class CamaraController extends Controller
             $parroquias->put($parroquiaDefault->id, $parroquiaDefault->nombre); // Añadimos al listado
         }
 
-        return view('administrador.camaras.maestro_camaras.index', compact('regimen', 'paises', 'provincias', 'cantones', 'parroquias', 'actividadesEconomicas'));
+        // Catálogo para el modal de creación:
+        $tiposDocumento = TipoDocumento::orderBy('descripcion')->get(['id', 'descripcion']);
+
+        return view('administrador.camaras.maestro_camaras.index', compact('regimen', 'paises', 'provincias', 'cantones', 'parroquias', 'actividadesEconomicas', 'tiposDocumento'));
     }
 
     public function obtener_listado_camaras(Request $request)
@@ -152,10 +160,10 @@ class CamaraController extends Controller
                 'motivo_desafiliacion' => $motivo_desafiliacion,
                 'estado' => $estado,
                 'btn' => '<div class="d-flex justify-content-center align-items-center gap-2">' .
-                    '<button class="btn btn-outline-primary btn-sm rounded-pill" title="Archivos" onclick="window.open(\'' . route('admin.documentos_camara', ['id' => $camara->id]) . '\', \'_blank\')">&nbsp;<i class="fas fa-folder-open"></i>&nbsp;</button>' .
+                    '<a class="btn btn-outline-primary btn-sm rounded-pill" title="Archivos" href="' . route('admin.camara.documentos', ['camara' => $camara->id]) . '"> &nbsp;<i class="fas fa-folder-open"></i>&nbsp; </a>' .
                     '<button class="btn btn-outline-warning mb-3 btn-sm rounded-pill open-modal" title="Modificar" data-id="' . $camara->id . '"><i class="fas fa-pen"></i>&nbsp;</button>' .
                     $botonAfiliacion .
-                    '<button class="btn btn-outline-danger btn-sm rounded-pill mb-3 btn-eliminar" title="Eliminar" data-id="' . $camara->id . '"><i class="fas fa-trash"></i></button>' .
+                    // '<button class="btn btn-outline-danger btn-sm rounded-pill mb-3 btn-eliminar" title="Eliminar" data-id="' . $camara->id . '"><i class="fas fa-trash"></i></button>' .
                     '</div>'
             ];
         });
@@ -173,7 +181,7 @@ class CamaraController extends Controller
 
     public function registrar_camara(Request $request)
     {
-
+        DB::beginTransaction();
         try {
             // Convertir fecha_ingreso al formato MySQL (YYYY-MM-DD)
             $fechaIngreso = \Carbon\Carbon::createFromFormat('d/m/Y', $request->input('fecha_ingreso'))->format('Y-m-d');
@@ -191,7 +199,6 @@ class CamaraController extends Controller
                 $archivoLogo->storeAs("logos/{$ruc}", $nombreArchivo, 'public');
             }
 
-            DB::beginTransaction();
 
             // Crear registro en la base de datos
             $camara = Camara::create([
@@ -213,7 +220,6 @@ class CamaraController extends Controller
             $fechaConstitucion = \Carbon\Carbon::createFromFormat('d/m/Y', $request->input('fecha_constitucion'))->format('Y-m-d');
 
 
-            //$actividadesEconomicasSeleccionadas = $request->input('actividad_economica_seleccionados', []);
             $actividadesEconomicasSeleccionadas = $request->input('actividad_economica_seleccionados', '');
             // Convertir la cadena en un array (si no está vacío)
             $actividadesEconomicasSeleccionadasArray = $actividadesEconomicasSeleccionadas ? array_map('intval', explode(',', $actividadesEconomicasSeleccionadas)) : [];
@@ -245,8 +251,59 @@ class CamaraController extends Controller
                 'estado' => 1
             ]);
 
+            // Si vinieron archivos desde el flujo de creación, guárdalos ahora
+            if ($request->hasFile('archivos')) {
+                $ruc = $camara->ruc;
+
+                foreach ($request->file('archivos') as $tipoId => $file) {
+                    if (!$file instanceof UploadedFile || !$file->isValid()) {
+                        continue;
+                    }
+
+                    // 1) Validación por tamaño de archivo (10 MB)
+                    Validator::make(['file' => $file], [
+                        'file' => 'file|max:10240', // 10 MB
+                    ], [
+                        'file.max' => 'El archivo supera el tamaño permitido de 10 MB.',
+                    ])->validate();
+
+                    // 2) Valida por EXTENSIÓN (robusto en Windows)
+                    $ext = strtolower($file->getClientOriginalExtension());
+                    $allowedExt = ['pdf', 'jpg', 'jpeg', 'png', 'doc', 'docx', 'xls', 'xlsx', 'csv', 'ppt', 'pptx'];
+                    if (!in_array($ext, $allowedExt, true)) {
+                        throw ValidationException::withMessages([
+                            'file' => 'Formato no permitido. Aceptados: pdf, jpg, jpeg, png, doc, docx, xls, xlsx, csv, ppt, pptx.',
+                        ]);
+                    }
+
+                    $titulo   = trim($request->input("titulos.$tipoId", 'Documento'));
+                    $slug     = Str::slug($titulo) ?: 'documento';
+                    $ext      = strtolower($file->getClientOriginalExtension());
+                    $ts       = now()->format('YmdHis');
+                    $dir      = "documentos/camaras/{$ruc}";
+                    $filename = "{$slug}_{$ts}.{$ext}";
+                    $path     = "{$dir}/{$filename}";
+
+                    //Ruta del archivo: storage/app/public/documentos/camaras/{ruc}/{filename}
+                    $file->storeAs("documentos/camaras/{$ruc}", $filename, 'public');
+
+                    DocumentoCamara::create([
+                        'id_camara'         => $camara->id,
+                        'id_tipo_documento' => (int)$tipoId,
+                        'url'               => $path,
+                        'nombre'            => $file->getClientOriginalName(),
+                        'titulo'            => $titulo,
+                        'estado'            => 1,
+                    ]);
+                }
+            }
+
             DB::commit();
-            return response()->json(['success' => 'Cámara registrada correctamente'], 200);
+            return response()->json([
+                'success' => true,
+                'message' => 'Cámara creada correctamente.',
+                'data'    => ['id_camara' => $camara->id]
+            ], 200);
         } catch (\Illuminate\Database\QueryException $e) {
             Log::error($e);
             DB::rollBack();
@@ -281,7 +338,7 @@ class CamaraController extends Controller
                     'debug' => $errorMessage // Incluye el mensaje completo para depuración en ambiente de desarrollo
                 ], 422);
             }
-            return response()->json(['error' => 'Error al registrar la cámara: ' . $e->getMessage()], 500);
+            return response()->json(['error' => 'Error al registrar la cámara_(): ' . $e->getMessage()], 500);
         } catch (\Exception $e) {
             Log::error($e);
             DB::rollBack();

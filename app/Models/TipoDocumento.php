@@ -10,4 +10,5 @@ class TipoDocumento extends Model
 {
     use HasFactory, LogsActivity;
     protected $table = 'tipo_documento'; 
+    protected $fillable = ['descripcion'];
 }

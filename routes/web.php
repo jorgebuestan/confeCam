@@ -301,9 +301,11 @@ Route::middleware(['auth', 'password.change'])->group(function () {
     });
 
     //Para manejo de Documentos por Cámara
+    Route::get('/administrador/camara/{camara}/documentos', [DocumentoCamaraController::class, 'index'])->name('admin.camara.documentos');
     Route::get('/administrador/camara/documentos/{id}', [DocumentoCamaraController::class, 'documentos_camara'])->name('admin.documentos_camara');
     Route::post('/administrador/camara/documentos/registrar_documento', [DocumentoCamaraController::class, 'registrar_documento_camara'])->name('admin.registrar_documento_camara');
     Route::get('/administrador/camara/file/ver/{id}', [DocumentoCamaraController::class, 'ver_doc_camara'])->name('admin.ver_doc_camara');
+    Route::get('/administrador/camara/{camara}/documentos/listar',[DocumentoCamaraController::class, 'listarPorTipo'])->name('admin.camara.docs.porTipo');
     Route::get('/administrador/camara/file/eliminar/{id}', [DocumentoCamaraController::class, 'eliminar_archivo_camara'])->name('admin.eliminar_archivo_camara');
 
     Route::get('/administrador/camara/archivos/get_escrituras_camara', [DocumentoCamaraController::class, 'get_escrituras_camara'])->name('admin.get_escrituras_camara');

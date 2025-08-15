@@ -1,63 +1,140 @@
 <script>
     console.log('utils.js cargado');
 
-    function convertirAFecha(fecha) {
-        if (!fecha || typeof fecha !== 'string') return new Date('Invalid Date');
+    /***********************************************************************************
+     *                                                                                 *
+     *              FUNCIONES UTILIZADAS PARA LOS SELECTORES DE FECHA                  *
+     *                                                                                 *
+     * *********************************************************************************/
 
-        if (fecha.includes('/')) {
-            // Formato dd/mm/yyyy
-            const [dia, mes, anio] = fecha.split('/');
-            return new Date(anio, mes - 1, dia);
-        } else if (fecha.includes('-')) {
-            // Formato yyyy-mm-dd
-            const [anio, mes, dia] = fecha.split('-');
-            return new Date(anio, mes - 1, dia);
+
+    // Esta función convierte una cadena de fecha en un objeto Date.
+    // Acepta los formatos "dd/mm/yyyy" y "yyyy-mm-dd".
+    function convertirAFecha(fechaStr) {
+        if (!fechaStr || typeof fechaStr !== 'string') return new Date('Invalid Date');
+        const s = fechaStr.trim();
+
+        // ISO: yyyy-mm-dd
+        if (s.includes('-')) {
+            const [Y, M, D] = s.split('-').map(n => parseInt(n, 10));
+            return _validarPartesAFecha(D, M, Y);
         }
 
-        return new Date('Invalid Date');
+        // DMY: dd/mm/yyyy (estricto)
+        const m = /^(\d{2})\/(\d{2})\/(\d{4})$/.exec(s);
+        if (!m) return new Date('Invalid Date');
+        const d = parseInt(m[1], 10),
+            M = parseInt(m[2], 10),
+            Y = parseInt(m[3], 10);
+        return _validarPartesAFecha(d, M, Y);
+
+        // Valida partes y crea Date (estricto)
+        function _validarPartesAFecha(d, m, y) {
+            if (!Number.isInteger(d) || !Number.isInteger(m) || !Number.isInteger(y)) return new Date('Invalid Date');
+            if (y < 1000 || m < 1 || m > 12 || d < 1 || d > 31) return new Date('Invalid Date');
+            const dt = new Date(y, m - 1, d);
+            // estricta: evita 31/02, etc.
+            return (dt.getFullYear() === y && dt.getMonth() === m - 1 && dt.getDate() === d) ? dt : new Date(
+                'Invalid Date');
+        }
     }
 
-    function esFechaValida(fecha) {
-        const regex = /^(0[1-9]|[12][0-9]|3[01])\/(0[1-9]|1[0-2])\/\d{4}$/;
-        if (!regex.test(fecha)) return false;
+    // Diferencia en años y meses desde fecha DMY hasta hoy (o fecha de referencia)
+    function _diffAniosMesesDesde(fechaStr, hasta = new Date()) {
+        const d = convertirAFecha(fechaStr);
+        if (isNaN(d)) return null;
 
-        const [dia, mes, anio] = fecha.split('/').map(num => parseInt(num, 10));
-        const fechaObj = new Date(anio, mes - 1, dia);
-        return (
-            fechaObj.getFullYear() === anio &&
-            fechaObj.getMonth() === mes - 1 &&
-            fechaObj.getDate() === dia
-        );
+        let years = hasta.getFullYear() - d.getFullYear();
+        let months = hasta.getMonth() - d.getMonth();
+
+        // Si el día del mes aún no se ha cumplido, restamos 1 mes
+        if (hasta.getDate() < d.getDate()) months -= 1;
+
+        // Normalizar meses negativos
+        if (months < 0) {
+            years -= 1;
+            months += 12;
+        }
+
+        return {
+            years: Math.max(years, 0),
+            months: Math.max(months, 0)
+        };
     }
 
+    // Formatea el objeto {years, months} a string "X años y Y meses" | "N meses" | "N años"
+    function _formatearAniosMeses(diff) {
+        if (!diff) return '';
+        const y = diff.years,
+            m = diff.months;
+        const pY = (y === 1) ? 'año' : 'años';
+        const pM = (m === 1) ? 'mes' : 'meses';
 
-    /**
-     * Valida que fechaInicio < fechaFin y calcula antigüedad desde fechaInicio
-     * @param {string} selectorInicio - Selector del input de fecha inicial
-     * @param {string} selectorFin - Selector del input de fecha final
-     * @param {string} selectorError - Selector del contenedor de error
-     * @param {string} selectorResultado - Selector del input donde se muestra la antigüedad
-     */
-    function validarFechasYAntiguedad(selectorInicio, selectorFin, selectorError, selectorResultado) {
-        const fechaInicio = $(selectorInicio).val();
-        const fechaFin = $(selectorFin).val();
+        if (y === 0 && m >= 0) return `${m} ${pM}`; // Solo meses (evita "0 años")
+        if (m === 0) return `${y} ${pY}`; // Solo años
+        return `${y} ${pY} y ${m} ${pM}`; // Años y meses
+    }
 
-        if (fechaInicio && fechaFin) {
-            const inicioDate = convertirFecha(fechaInicio);
-            const finDate = convertirFecha(fechaFin);
+    // Alias por compatibilidad: si en algún lugar llaman convertirFecha(...)
+    function convertirFecha(fechaStr) {
+        return convertirAFecha(fechaStr);
+    }
 
-            if (inicioDate >= finDate) {
-                $(selectorError).show();
+    // Valida string "dd/mm/yyyy" (o "yyyy-mm-dd")
+    function esFechaValida(fechaStr) {
+        const dt = convertirAFecha(fechaStr);
+        return !isNaN(dt.getTime());
+    }
+
+    // Años completos desde fecha DMY hasta hoy (o fecha de referencia)
+    function calcularAntiguedadDesde(fechaStr, hasta = new Date()) {
+        const f = convertirAFecha(fechaStr);
+        if (isNaN(f)) return null;
+        let y = hasta.getFullYear() - f.getFullYear();
+        const m = hasta.getMonth() - f.getMonth();
+        if (m < 0 || (m === 0 && hasta.getDate() < f.getDate())) y--;
+        return Math.max(y, 0);
+    }
+
+    // Valida que la fecha de inicio sea mayor que la fecha de constitución
+    // Si permitirIgual es true, permite que sean iguales (<= en vez de <)
+    // Además, actualiza el campo de "Años de Creación" basado en la fecha de constitución
+    function validarFechasYAntiguedad(selectorInicio, selectorFin, selectorError, selectorResultado, permitirIgual =
+        false) {
+        const vInicio = $(selectorInicio).val(); // Fecha de Constitución
+        const vFin = $(selectorFin).val(); // Fecha de Inicio de Actividades
+
+        // --- Validación cruzada: constitución < inicio ---
+        if (vInicio && vFin) {
+            const dInicio = convertirAFecha(vInicio);
+            const dFin = convertirAFecha(vFin);
+
+            if (isNaN(dInicio) || isNaN(dFin)) {
+                $(selectorError).show(); // formato inválido
             } else {
-                $(selectorError).hide();
+                const a = dInicio.getTime(),
+                    b = dFin.getTime();
+                const ok = permitirIgual ? (a <= b) : (a < b);
+                $(selectorError).toggle(!ok);
             }
+        } else {
+            $(selectorError).hide();
         }
 
-        if (fechaInicio) {
-            const antiguedad = calcularAntiguedadDesde(fechaInicio);
-            $(selectorResultado).val(antiguedad);
+        // --- Actualiza "Años de Creación" ---
+        if (vInicio) {
+            const diff = _diffAniosMesesDesde(vInicio); // {years, months}
+            const texto = _formatearAniosMeses(diff); // "X años y Y meses" | "N meses" | "N años"
+            $(selectorResultado).val(texto);
+        } else {
+            $(selectorResultado).val('');
         }
     }
+
+
+
+
+
 
     function syncHiddenInput(tipo = '') {
         let selectedItems;

@@ -1,8 +1,3 @@
-{{-- Solo si quieres usar alguna función personalizada de datepicker en español (y no está ya desde Porto) --}}
-<script src="https://code.jquery.com/ui/1.12.1/jquery-ui.min.js"></script>
-<script src="https://code.jquery.com/ui/1.12.1/i18n/datepicker-es.js"></script>
-
-
 <script>
     function showFile(id) {
         $.ajax({
@@ -58,6 +53,279 @@
             console.log(res)
         });
     }
+
+    /* -----------------------------------------------------
+       Funciones para el tab de Archivos del modal de crear
+       ----------------------------------------------------- */
+
+    $(function() {
+        /* ========= 0) Helper: obtener ID de cámara de la página ========= */
+        const getCamaraId = () =>
+            $('#page_camara_id').val() ||
+            $('meta[name="camara-id"]').attr('content') || '';
+
+        /* ========= 1) DataTable con buscador y responsive ========= */
+        $('#tabla-obligaciones').DataTable({
+            paging: false,
+            info: false,
+            ordering: false,
+            responsive: true
+        });
+
+        /* ========= 2) Habilitar/Deshabilitar botón y file por checkbox ========= */
+        // Habilitar/Deshabilitar solo por checkbox
+        $(document).on('change', '.ck-tipo-doc', function() {
+            const id = $(this).data('id');
+            const checked = this.checked;
+
+            const $btn = $(`.btn-agregar-archivo[data-id="${id}"]`);
+            const $inpF = $(`.inp-archivo[data-id="${id}"]`);
+            const $tit = $(`.inp-titulo[data-id="${id}"]`);
+            const $tag = $(`.nombre-archivo[data-id="${id}"]`);
+
+            $btn.prop('disabled', !checked); // ← quitar filtro por camaraId
+            $inpF.prop('disabled', !checked);
+
+            if (!checked) {
+                $inpF.val('');
+                $tit.val('');
+                $tag.text('').removeClass('bg-success').addClass('bg-secondary');
+            }
+        });
+
+        /* ========= 3) Abrir modal único desde cualquier "Agregar" ========= */
+        $(document).on('click', '.btn-agregar-archivo', function() {
+            const tipoId = $(this).data('id');
+            const $row = $(this).closest('tr');
+            const oblig = ($row.find('td:first').data('name') || $row.find('td:first').text()).trim();
+            const tituloActual = $(`.inp-titulo[data-id="${tipoId}"]`).val() || '';
+
+            // Inyecta datos en el modal
+            $('#md_tipoDoc').val(tipoId);
+            $('#md_nombreArchivo').val(tituloActual);
+            $('#md_file').val('');
+            $('#md_titulo_modal').text(`Subir documento: ${oblig}`);
+            $('#md_obligacion_nombre').text(oblig);
+
+            new bootstrap.Modal(document.getElementById('ModalDocumentoCamara')).show();
+        });
+
+        /* ========= 4) Guardar desde el modal único (subir por AJAX) ========= */
+        $('#md_btn_guardar').on('click', async function() {
+            const camaraId = $('#page_camara_id').val() || $('meta[name="camara-id"]').attr(
+                'content') || '';
+            const tipoDoc = $('#md_tipoDoc').val();
+            const nombre = $('#md_nombreArchivo').val().trim();
+            const file = $('#md_file')[0].files[0];
+
+            if (!nombre) {
+                await Swal.fire({
+                    icon: 'warning',
+                    title: 'Falta el nombre',
+                    text: 'Ingrese el nombre del archivo.'
+                });
+                return;
+            }
+            if (!file) {
+                await Swal.fire({
+                    icon: 'warning',
+                    title: 'Falta el archivo',
+                    text: 'Seleccione un archivo.'
+                });
+                return;
+            }
+
+            // === MODO CREACIÓN (sin camaraId): NO llamamos backend, solo reflejamos en la tabla ===
+            if (!camaraId) {
+                // Guardar el título en el hidden de la fila
+                $(`.inp-titulo[data-id="${tipoDoc}"]`).val(nombre);
+
+                // Copiar el archivo al input file oculto de la fila
+                const $inpFila = $(`.inp-archivo[data-id="${tipoDoc}"]`)[0];
+                if ($inpFila) {
+                    const dt = new DataTransfer();
+                    dt.items.add(file);
+                    $inpFila.files = dt.files;
+                }
+
+                // Actualizar badge con el nombre del archivo
+                const $badge = $(`.nombre-archivo[data-id="${tipoDoc}"]`);
+                $badge.text(file.name).removeClass('bg-secondary').addClass('bg-success');
+
+                await Swal.fire({
+                    icon: 'success',
+                    title: 'Listo',
+                    text: 'El archivo se adjuntará al guardar la Cámara.'
+                });
+                bootstrap.Modal.getInstance(document.getElementById('ModalDocumentoCamara'))
+                    ?.hide();
+                return;
+            }
+
+            // === MODO EDICIÓN (con camaraId): Subimos por AJAX ===
+           const fd = new FormData();
+           fd.append('_token', $('meta[name="csrf-token"]').attr('content') || $('input[name="_token"]').val());
+           fd.append('id_camara', camaraId);
+           fd.append('tipoDoc',   tipoDoc);
+           fd.append('nombreArchivo', nombre);
+           fd.append('file', file);
+
+            await Swal.fire({
+                title: 'Subiendo archivo',
+                text: 'Por favor espere',
+                icon: 'info',
+                allowOutsideClick: false,
+                didOpen: () => Swal.showLoading()
+            });
+
+            $.ajax({
+                    url: "{{ route('admin.registrar_documento_camara') }}",
+                    type: "POST",
+                    data: fd,
+                    processData: false,
+                    contentType: false,
+                    dataType: "json"
+                })
+                .done(async function(res) {
+                    Swal.close();
+
+                    if (typeof res === 'string') {
+                        try {
+                            res = JSON.parse(res);
+                        } catch {
+                            res = {
+                                success: true,
+                                response: {
+                                    msg: res
+                                }
+                            };
+                        }
+                    }
+                    const msg = res.message || res?.response?.msg ||
+                        'Documento guardado correctamente.';
+
+                    // Reflejar en la fila
+                    $(`.inp-titulo[data-id="${tipoDoc}"]`).val(nombre);
+                    const $inpFila = $(`.inp-archivo[data-id="${tipoDoc}"]`)[0];
+                    if ($inpFila) {
+                        const dt = new DataTransfer();
+                        dt.items.add(file);
+                        $inpFila.files = dt.files;
+                    }
+                    const $badge = $(`.nombre-archivo[data-id="${tipoDoc}"]`);
+                    $badge.text(file.name).removeClass('bg-secondary').addClass(
+                        'bg-success');
+
+                    await Swal.fire({
+                        icon: res.success === false ? 'warning' : 'success',
+                        title: res.success === false ? 'Atención' : '¡Éxito!',
+                        text: msg,
+                        allowOutsideClick: false
+                    });
+                    bootstrap.Modal.getInstance(document.getElementById(
+                        'ModalDocumentoCamara'))?.hide();
+                })
+                .fail(async function(xhr) {
+                    Swal.close();
+                    let msg = 'Ocurrió un error al subir el archivo.';
+                    if (xhr.status === 419) msg =
+                        'Sesión expirada (419). Recarga la página.';
+                    else if (xhr.responseJSON?.error) msg = xhr.responseJSON.error;
+                    else if (xhr.responseText) {
+                        try {
+                            msg = JSON.parse(xhr.responseText).error || xhr.responseText;
+                        } catch {}
+                    }
+                    await Swal.fire({
+                        icon: 'error',
+                        title: 'Error',
+                        text: msg
+                    });
+                });
+        });
+
+        /* ========= 5) Utilidades existentes (ver/eliminar) ========= */
+        window.showFile = function(id) {
+            $.ajax({
+                url: "{{ asset('/administrador/camara/file/ver/') }}/" + id,
+                type: "GET",
+                dataType: "html"
+            }).done(function(res) {
+                try {
+                    const data = JSON.parse(res);
+                    const url = data?.response?.url;
+                    if (url) window.open("{{ env('APP_URL') }}/storage/" + url, '_blank');
+                    else Swal.fire({
+                        icon: 'warning',
+                        title: 'Sin archivo',
+                        text: 'No se encontró la URL del documento.'
+                    });
+                } catch {
+                    Swal.fire({
+                        icon: 'error',
+                        title: 'Error',
+                        text: 'Respuesta inválida del servidor.'
+                    });
+                }
+            }).fail(function() {
+                Swal.fire({
+                    icon: 'error',
+                    title: 'Error',
+                    text: 'No se pudo obtener el archivo.'
+                });
+            });
+        };
+
+        window.deleteArchivo = function(id) {
+            Swal.fire({
+                title: '¿Estás seguro?',
+                text: '¡No podrás recuperar el archivo una vez eliminado!',
+                icon: 'warning',
+                showCancelButton: true,
+                confirmButtonColor: '#d33',
+                cancelButtonColor: '#3085d6',
+                confirmButtonText: 'Sí, eliminar',
+                cancelButtonText: 'Cancelar',
+                allowOutsideClick: false
+            }).then((r) => {
+                if (!r.isConfirmed) return;
+                $.ajax({
+                    url: "{{ asset('/administrador/camara/file/eliminar/') }}/" + id,
+                    type: "GET",
+                    dataType: "html"
+                }).done(function(res) {
+                    let msg = 'El archivo ha sido eliminado.';
+                    try {
+                        msg = JSON.parse(res).response?.msg || msg;
+                    } catch {}
+                    Swal.fire({
+                        icon: 'success',
+                        title: 'Eliminado',
+                        text: msg
+                    }).then(() => location.reload());
+                }).fail(function() {
+                    Swal.fire({
+                        icon: 'error',
+                        title: 'Error',
+                        text: 'Hubo un problema al intentar eliminar el archivo.'
+                    });
+                });
+            });
+        };
+    });
+
+
+
+
+
+
+
+
+
+    /* 
+    ---------------------------------------------------------------
+                    Eventos de los modales al crear
+    --------------------------------------------------------------- */
 
     $(document).ready(function() {
 

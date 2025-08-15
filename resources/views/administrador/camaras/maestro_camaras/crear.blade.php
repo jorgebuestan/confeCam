@@ -22,6 +22,10 @@
                                             <a class="nav-link" data-bs-target="#datos_tributarios"
                                                 href="#datos_tributarios" data-bs-toggle="tab">Datos Tributarios</a>
                                         </li>
+                                        <li class="nav-item">
+                                            <a class="nav-link" data-bs-target="#archivos_create"
+                                                href="#archivos_create" data-bs-toggle="tab">Archivos</a>
+                                        </li>
                                     </ul>
                                     <div class="tab-content">
                                         <div id="datos_generales" class="tab-pane active">
@@ -144,10 +148,14 @@
                                                         placeholder="Fecha de Constitución">
                                                     <div id="error-fecha-constitucion"
                                                         style="color: red; display: none;">La fecha de constitución
-                                                        debe ser menor a la fecha de registro.</div>
+                                                        debe ser menor a la fecha de inicio de actividades.</div>
                                                 </div>
                                                 <div class="col-md-6 gap-1">
                                                     <label>Años de Creación</label>
+                                                    <small class="text-info d-block"><i
+                                                            class="fas fa-info-circle"></i>
+                                                        Se calcula automáticamente al ingresar la fecha de constitución.
+                                                    </small>
                                                     <input type="text" class="form-control" name="anios_creacion"
                                                         id="anios_creacion" placeholder="Años de Creación" disabled>
                                                 </div>
@@ -312,6 +320,80 @@
                                                 </div>
                                             </div>
                                         </div>
+                                        <div id="archivos_create" class="tab-pane">
+                                            <div class="row my-3">
+                                                <div class="col-md-12 mb-1">
+                                                    <h2 class="card-title mb-0">Obligaciones Legales</h2>
+                                                    <small class="text-info d-block">
+                                                        <i class="fas fa-info-circle"></i>
+                                                        Marca las obligaciones aplicables y adjunta el documento si lo
+                                                        tienes.
+                                                    </small>
+                                                </div>
+                                            </div>
+
+                                            <div>
+                                                <table id="tabla-obligaciones"
+                                                    class="table table-striped table-hover">
+                                                    <thead class="table-primary">
+                                                        <tr>
+                                                            <th>Obligación</th>
+                                                            <th>Acciones</th>
+                                                            <th>Archivo</th>
+                                                        </tr>
+                                                    </thead>
+                                                    <tbody>
+                                                        @forelse($tiposDocumento as $td)
+                                                            <tr>
+                                                                <td class="fw-bold"
+                                                                    data-name="{{ $td->descripcion }}">
+                                                                    {{ $td->descripcion }}</td>
+                                                                <td>
+                                                                    <input type="checkbox"
+                                                                        class="form-check-input ck-tipo-doc"
+                                                                        id="td_{{ $td->id }}"
+                                                                        data-id="{{ $td->id }}">
+                                                                </td>
+                                                                <td>
+                                                                    {{-- inputs ocultos que se enviarán en el submit del formulario principal --}}
+                                                                    <input type="hidden"
+                                                                        name="titulos[{{ $td->id }}]"
+                                                                        class="inp-titulo"
+                                                                        data-id="{{ $td->id }}">
+                                                                    <input type="file"
+                                                                        name="archivos[{{ $td->id }}]"
+                                                                        class="inp-archivo d-none"
+                                                                        accept=".pdf,.jpg,.jpeg,.png,.doc,.docx,.xls,.xlsx,.csv,.ppt,.pptx"
+                                                                        data-id="{{ $td->id }}" disabled>
+
+                                                                    @php $hasCamara = !empty($camara->id ?? $camaraId ?? null); @endphp
+                                                                    <button type="button"
+                                                                        class="btn btn-sm btn-primary btn-agregar-archivo"
+                                                                        data-id="{{ $td->id }}"
+                                                                        {{ $hasCamara ? '' : 'disabled' }}>
+                                                                        <i class="fas fa-upload"></i> Agregar
+                                                                    </button>
+                                                                    <span
+                                                                        class="badge bg-secondary ms-2 nombre-archivo"
+                                                                        data-id="{{ $td->id }}"></span>
+                                                                </td>
+                                                            </tr>
+                                                        @empty
+                                                            <tr>
+                                                                <td colspan="3" class="text-center text-muted">
+                                                                    No hay tipos de documento configurados.
+                                                                </td>
+                                                            </tr>
+                                                        @endforelse
+                                                    </tbody>
+                                                </table>
+                                            </div>
+
+                                            <input type="hidden" id="obligaciones_seleccionadas_create"
+                                                name="obligaciones_seleccionadas_create">
+                                        </div>
+
+
                                     </div>
                                 </div>
                             </div>

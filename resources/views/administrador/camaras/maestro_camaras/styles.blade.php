@@ -1,5 +1,3 @@
-
-
 <style>
     .rowborder {
         margin: 20px;
@@ -85,4 +83,5 @@
     .swal2-container {
         z-index: 2000 !important;
     }
+    
 </style>

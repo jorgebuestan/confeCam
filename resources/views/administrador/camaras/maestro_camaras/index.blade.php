@@ -7,6 +7,9 @@
     @include('administrador.camaras.maestro_camaras.tabla_principal')
     @include('administrador.camaras.maestro_camaras.crear')
     @include('administrador.camaras.maestro_camaras.editar')
+    @include('administrador.camaras.documentos_camaras', [
+        'camaraId' => $camara->id ?? ($camaraId ?? null),
+    ])
 
     {{-- Capa de carga global --}}
     <div id="carga"
@@ -16,6 +19,8 @@
             <p style="color: white;">Procesando petición, por favor espera...</p>
         </div>
     </div>
+    {{-- Fin capa de carga global --}}
+    <input type="hidden" id="page_camara_id" value="{{ $camara->id ?? ($camaraId ?? '') }}">
 @endsection
 
 @push('styles')
@@ -28,9 +33,7 @@
     @include('administrador.camaras.maestro_camaras.scripts.tabla')
     @include('administrador.camaras.maestro_camaras.scripts.configuracion_datepicker')
     @include('administrador.camaras.maestro_camaras.scripts.actividad_economica_select2')
-    @include('administrador.camaras.maestro_camaras.scripts.validaciones_fechas')
-    @include('administrador.camaras.maestro_camaras.scripts.validaciones_inputs')
-    @include('administrador.camaras.maestro_camaras.scripts.convertir_mayusculas')
+    @include('administrador.camaras.maestro_camaras.scripts.validaciones')
     @include('administrador.camaras.maestro_camaras.scripts.registro_validaciones')
     @include('administrador.camaras.maestro_camaras.scripts.registro_submit')
     @include('administrador.camaras.maestro_camaras.scripts.ajax_edicion_camara')
