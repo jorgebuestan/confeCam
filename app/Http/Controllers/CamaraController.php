@@ -24,6 +24,7 @@ use Illuminate\Http\UploadedFile;
 use App\Models\TipoDocumento;
 use App\Models\DocumentoCamara;
 use Illuminate\Validation\ValidationException;
+use Spatie\Permission\Models\Role;
 
 class CamaraController extends Controller
 {
@@ -243,13 +244,17 @@ class CamaraController extends Controller
                 'actividades_economicas' =>  json_encode($actividadesEconomicasSeleccionadasArray)
             ]);
 
-            User::create([
+            $user= User::create([
                 'name' => strtoupper($request->input('razon_social')),
                 'email' => strtoupper($request->input('correo_representante_legal')),
                 'username' => strtoupper($request->input('ruc')),
                 'password' => bcrypt('1234'),
                 'estado' => 1
             ]);
+
+            if (Role::where('name', 'Operador')->exists()) {
+                $user->assignRole('Operador');
+            }
 
             // Si vinieron archivos desde el flujo de creación, guárdalos ahora
             if ($request->hasFile('archivos')) {
@@ -494,11 +499,14 @@ class CamaraController extends Controller
                 return response()->json(['error' => 'La cámara no existe.'], 404);
             }
 
+            $oldRuc = $camara->ruc; // ← RUC anterior en BD
+            $newRuc = preg_replace('/\D/', '', (string) $request->input('ruc_mod')); // solo dígitos
+
             $rutaLogo = $camara->logo; // Ruta por defecto al logo
 
             // 4. Manejo del archivo de logo si existe
             if ($request->hasFile('file_mod')) {
-                $ruc = $request->input('ruc_mod');
+                $ruc = $newRuc;
                 $archivoLogo = $request->file('file_mod');
                 $nombreArchivo = "{$ruc}." . $archivoLogo->getClientOriginalExtension();
 
@@ -511,13 +519,13 @@ class CamaraController extends Controller
             $camara->update([
                 'logo' => $rutaLogo,
                 'fecha_ingreso' => $fechaIngreso,
-                'ruc' => $request->input('ruc_mod'),
+                'ruc' => $newRuc,
                 'razon_social' => strtoupper($request->input('razon_social_mod')),
                 'cedula_representante_legal' => strtoupper($request->input('cedula_representante_legal_mod')),
                 'nombres_representante_legal' => strtoupper($request->input('nombres_representante_legal_mod')),
                 'apellidos_representante_legal' => strtoupper($request->input('apellidos_representante_legal_mod')),
                 'telefono_representante_legal' => strtoupper($request->input('telefono_representante_legal_mod')),
-                'correo_representante_legal' => strtoupper($request->input('correo_representante_legal_mod')),
+                'correo_representante_legal' => strtolower($request->input('correo_representante_legal_mod')),
                 'cargo_representante_legal' => strtoupper($request->input('cargo_representante_legal_mod')),
                 'direccion_representante_legal' => strtoupper($request->input('direccion_representante_legal_mod')),
                 'estado' => 1
@@ -535,35 +543,6 @@ class CamaraController extends Controller
 
             // Log antes
             Log::info('DT antes:', ['old' => $datoTributario->getOriginal('actividades_economicas')]);
-
-            // 8. Actualizar DatoTributario
-            /*$datoTributario->update([
-                'tipo_regimen' => strtoupper($request->input('tipo_regimen_mod')),
-                'fecha_registro_sri' => $fechaRegistro,
-                'fecha_constitucion' => $fechaConstitucion,
-                'agente_retencion' => strtoupper($request->input('agente_retencion_mod')),
-                'contribuyente_especial' => strtoupper($request->input('contribuyente_especial_mod')),
-                'id_pais' => $request->input('pais_mod'),
-                'id_provincia' => $request->input('provincia_mod'),
-                'id_canton' => $request->input('canton_mod'),
-                'id_parroquia' => $request->input('parroquia_mod'),
-                'calle' => strtoupper($request->input('calle_mod')),
-                'manzana' => strtoupper($request->input('manzana_mod')),
-                'numero' => strtoupper($request->input('numero_mod')),
-                'interseccion' => strtoupper($request->input('interseccion_mod')),
-                'referencia' => strtoupper($request->input('referencia_mod')),
-                'actividades_economicas' =>  json_encode($actividadesEconomicasSeleccionadasArray)
-            ]);*/
-
-
-            // 9. Actualizar establecimientos relacionados
-            /* $establecimientos = Establecimiento::where('id_camara', $camara->id)->get();
-            foreach ($establecimientos as $establecimiento) {
-                $establecimiento->update([
-                    'actividades_economicas' => json_encode($actividadesEconomicasSeleccionadasArray)
-                ]);
-            }*/
-
 
             // 8. Actualizar DatoTributario (sin mass-assignment para aislar problemas)
             $datoTributario->tipo_regimen           = $request->input('tipo_regimen_mod');
@@ -606,11 +585,43 @@ class CamaraController extends Controller
             }
 
             // 10. Actualizar usuario relacionado
-            $usuario = User::where('username', $camara->ruc)->first();
+            // Buscar por RUC ANTERIOR (username anterior); si no existe, intenta por RUC NUEVO
+            $usuario = User::where('username', $oldRuc)->lockForUpdate()->first();
+            if (!$usuario) {
+                $usuario = User::where('username', $newRuc)->lockForUpdate()->first();
+            }
+
             if ($usuario) {
-                $usuario->name = strtoupper($request->input('razon_social_mod'));
-                $usuario->email = strtoupper($request->input('correo_representante_legal_mod'));
-                $usuario->username = strtoupper($request->input('ruc_mod'));
+                $nuevoNombre = strtoupper($request->input('razon_social_mod'));
+                $nuevoEmail  = strtolower($request->input('correo_representante_legal_mod')); // emails en minúsculas
+                $nuevoUser   = $newRuc; // exactamente 13 dígitos
+
+                // Verificar unicidad de email si cambia
+                if (!empty($nuevoEmail) && $nuevoEmail !== strtolower($usuario->email)) {
+                    $emailEnUso = User::where('email', $nuevoEmail)
+                        ->where('id', '!=', $usuario->id)
+                        ->exists();
+                    if ($emailEnUso) {
+                        DB::rollBack();
+                        return response()->json(['error' => 'El correo ya está en uso por otro usuario.'], 422);
+                    }
+                }
+
+                // Verificar unicidad de username (RUC) si cambia
+                if ($nuevoUser !== $usuario->username) {
+                    $userEnUso = User::where('username', $nuevoUser)
+                        ->where('id', '!=', $usuario->id)
+                        ->exists();
+                    if ($userEnUso) {
+                        DB::rollBack();
+                        return response()->json(['error' => 'El RUC ya está asignado a otro usuario.'], 422);
+                    }
+                }
+
+                // Actualizar usuario
+                $usuario->name     = $nuevoNombre;
+                $usuario->email    = $nuevoEmail ?: $usuario->email; // no pisar con vacío
+                $usuario->username = $nuevoUser;
                 $usuario->save();
             }
 

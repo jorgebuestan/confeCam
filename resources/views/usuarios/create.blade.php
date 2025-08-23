@@ -18,7 +18,11 @@
                     </div>
                     <div class="form-group">
                         <label for="createUsername">Username</label>
-                        <input type="text" class="form-control" id="createUsername" name="username" required>
+                        <input type="text" class="form-control" id="createUsername" name="username" maxlength="13"
+                            autocomplete="off" required>
+                        <div id="createUsernameError" style="color: red; display: none;">
+                            El usuario debe ser el RUC de la empresa
+                        </div>
                     </div>
                     <div class="form-group">
                         <label for="createPassword">Contraseña</label>
@@ -50,3 +54,5 @@
         </div>
     </div>
 </div>
+
+

@@ -64,52 +64,6 @@ class EstablecimientoController extends Controller
     }
 
 
-    /*public function establecimientos_camara()
-    {
-        $user = Auth::user();
-        $isAdmin = $user->can('Camaras - Ver Establecimientos');
-        $camarasSelect = [];
-        if ($isAdmin) {
-            $camarasSelect = Camara::whereIn('estado', [1, 2])->pluck('razon_social', 'id');
-        } else {
-            $camarasSelect = Camara::where('ruc', Auth::user()->username)->pluck('razon_social', 'id');
-            if (!$camarasSelect || $camarasSelect->isEmpty()) {
-                return redirect()->route('dashboard')->with('error', 'No tiene permisos para acceder a esta sección');
-            }
-        }
-        $regimen = TipoRegimen::pluck('nombre', 'id');
-        $paises = Pais::orderBy('nombre', 'asc')->pluck('nombre', 'id');
-        $provincias = Provincia::where('id_pais', 57)->orderBy('nombre', 'asc')->pluck('nombre', 'id'); // Provincias de Ecuador
-        $cantones = Canton::where('id_pais', 57)->where('id_provincia', 2)->orderBy('nombre', 'asc')->pluck('nombre', 'id'); // Provincias de Ecuador
-        $parroquias = Parroquia::where('id_pais', 57)->where('id_provincia', 2)->where('id_canton', 2)->orderBy('nombre', 'asc')->pluck('nombre', 'id'); // Provincias de Ecuador
-        $actividadesEconomicas = ActividadEconomica::pluck('descripcion', 'id');
-        $camaras = Camara::with('datos_tributarios')->whereIn('estado', [1, 2])->get();
-
-        $provinciaDefault = Provincia::find(1); // Obtenemos la provincia con ID = 1
-        if ($provinciaDefault) {
-            $provincias->put($provinciaDefault->id, $provinciaDefault->nombre); // Añadimos al listado
-        }
-
-        $cantonDefault = Canton::find(1); // Obtenemos la provincia con ID = 1
-        if ($cantonDefault) {
-            $cantones->put($cantonDefault->id, $cantonDefault->nombre); // Añadimos al listado
-        }
-
-        $parroquiaDefault = Canton::find(1); // Obtenemos la provincia con ID = 1
-        if ($parroquiaDefault) {
-            $parroquias->put($parroquiaDefault->id, $parroquiaDefault->nombre); // Añadimos al listado
-        }
-
-        $num_establecimiento = collect(range(1, 99))
-        ->mapWithKeys(function ($num) {
-            $key = str_pad($num, 2, '0', STR_PAD_LEFT); // Asegurar que sea de dos dígitos
-            return [$key => $key];
-        });
-
-        return view('administrador.camaras.establecimientos_camara', compact('regimen', 'paises', 'provincias', 'cantones', 'parroquias', 'actividadesEconomicas', 'camarasSelect', 'camaras', 'isAdmin', 'num_establecimiento'));
-    }*/
-
-
     public function obtener_listado_establecimientos_camara(Request $request)
     {
         $columns = [
@@ -186,8 +140,8 @@ class EstablecimientoController extends Controller
                 'correo' => $establecimiento->correo,
                 'estado' => $estado,
                 'btn' => '<div class="d-flex justify-content-center align-items-center gap-2">' .
-                    '<button class="btn btn-outline-warning mb-3 btn-sm rounded-pill open-modal" title="Modificar" data-id="' . $establecimiento->id . '">&nbsp;<i class="fa-solid fa-pencil"></i>&nbsp;</button>' .
-                    '<button class="btn btn-outline-danger btn-sm rounded-pill mb-3 delete-establecimiento" title="Eliminar" data-id="' . $establecimiento->id . '">&nbsp;<i class="fa-solid fa-trash"></i>&nbsp;</button>' .
+                    '<button class="btn btn-outline-warning mb-3 btn-sm rounded-pill open-modal" title="Modificar" data-id="' . $establecimiento->id . '">&nbsp;<i class="fas fa-pen"></i>&nbsp;</button>' .
+                    '<button class="btn btn-outline-danger btn-sm rounded-pill mb-3 delete-establecimiento" title="Eliminar" data-id="' . $establecimiento->id . '">&nbsp;<i class="fas fa-trash"></i>&nbsp;</button>' .
                     '</div>'
             ];
         });

@@ -68,7 +68,7 @@
 
 
 <!-- Scripts de cada página -->
-@section('scripts')
-    <script></script>
+@push('scripts')
     @include('usuarios.scripts')
-@endsection
+
+@endpush

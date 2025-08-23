@@ -26,16 +26,24 @@ class UsuarioController extends Controller
     {
         $request->validate([
             'name'     => 'required|string|max:255',
-            'email'    => 'required|email|unique:users',
-            'username' => 'required|string|unique:users',
+            'email'    => 'required|email|unique:users,email',
+            'username' => [
+                'required',
+                'unique:users,username',
+                'regex:/^\d{13}$/', // ← EXACTAMENTE 13 dígitos
+            ],
             'password' => 'required|min:6|confirmed',
             'rol'      => 'required|exists:roles,name',
+        ], [
+            'username.regex'   => 'El usuario debe ser el RUC: exactamente 13 dígitos numéricos.',
+            'username.unique'  => 'Este RUC ya está registrado como usuario.',
+            'username.required' => 'El RUC es obligatorio.',
         ]);
 
         $user = User::create([
             'name'     => $request->name,
             'email'    => $request->email,
-            'username' => $request->username,
+            'username' => $request->username, // ya validado
             'estado'   => 1,
             'password' => bcrypt($request->password),
         ]);
@@ -45,39 +53,55 @@ class UsuarioController extends Controller
         return response()->json(['success' => true, 'message' => 'Usuario creado correctamente.']);
     }
 
+
     public function update(Request $request, $id)
     {
-        $request->validate([
+        // Reglas base
+        $rules = [
             'name'     => 'required|string|max:255',
             'email'    => 'required|email|unique:users,email,' . $id,
-            'username' => 'required|string|unique:users,username,' . $id,
+            'username' => [
+                'required',
+                'regex:/^\d{13}$/',          // ← exactamente 13 dígitos
+                'unique:users,username,' . $id,
+            ],
             'rol'      => 'required|exists:roles,name',
-        ]);
+        ];
+
+        $messages = [
+            'username.regex'  => 'El usuario debe ser el RUC: exactamente 13 dígitos.',
+            'username.unique' => 'Este RUC ya está registrado.',
+        ];
+
+        // Si viene password, agrega validación de password
+        if ($request->filled('password')) {
+            $rules['password'] = 'min:6|confirmed';
+        }
+
+        $validated = $request->validate($rules, $messages);
 
         $user = User::findOrFail($id);
 
-        // Actualizar datos básicos
-        $user->name     = $request->name;
-        $user->email    = $request->email;
-        $user->username = $request->username;
+        // Actualiza campos
+        $user->name     = $validated['name'];
+        $user->email    = $validated['email'];
+        $user->username = $validated['username'];
 
-        if ($request->filled('password')) {
-            $request->validate([
-                'password' => 'min:6|confirmed',
-            ]);
-            $user->password = bcrypt($request->password);
+        if (!empty($validated['password'])) {
+            $user->password = bcrypt($validated['password']);
         }
 
         $user->save();
 
-        // Asignar nuevo rol
-        $user->syncRoles([$request->rol]);
+        // Asignar/sincronizar rol
+        $user->syncRoles([$validated['rol']]);
 
         return response()->json([
             'success' => true,
             'message' => 'Usuario actualizado correctamente.'
         ]);
     }
+
 
 
     public function destroy($id)

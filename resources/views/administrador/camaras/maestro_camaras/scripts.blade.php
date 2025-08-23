@@ -110,139 +110,128 @@
             new bootstrap.Modal(document.getElementById('ModalDocumentoCamara')).show();
         });
 
-        /* ========= 4) Guardar desde el modal único (subir por AJAX) ========= */
-        $('#md_btn_guardar').on('click', async function() {
-            const camaraId = $('#page_camara_id').val() || $('meta[name="camara-id"]').attr(
-                'content') || '';
-            const tipoDoc = $('#md_tipoDoc').val();
-            const nombre = $('#md_nombreArchivo').val().trim();
-            const file = $('#md_file')[0].files[0];
+        /* ========= 4) MENSAJE SWEETALERT EN EL MODAL UNICO AL CREAR UNA CAMARA ========= */
+        // Asegura que no quede enganchado el handler de la vista que guarda por AJAX
+        $(document).off('click.docModalGuardarPage', '#md_btn_guardar');
 
-            if (!nombre) {
-                await Swal.fire({
-                    icon: 'warning',
-                    title: 'Falta el nombre',
-                    text: 'Ingrese el nombre del archivo.'
-                });
-                return;
-            }
-            if (!file) {
-                await Swal.fire({
-                    icon: 'warning',
-                    title: 'Falta el archivo',
-                    text: 'Seleccione un archivo.'
-                });
-                return;
-            }
+        // Handler SOLO-SWEET con logs y actualización de UI "pendiente"
+        $(document).off('click.docModalGuardar', '#md_btn_guardar');
+        $(document).on('click.docModalGuardar', '#md_btn_guardar', async function() {
+            const $btn = $('#md_btn_guardar');
+            const oldHtml = $btn.html();
 
-            // === MODO CREACIÓN (sin camaraId): NO llamamos backend, solo reflejamos en la tabla ===
-            if (!camaraId) {
-                // Guardar el título en el hidden de la fila
-                $(`.inp-titulo[data-id="${tipoDoc}"]`).val(nombre);
+            try {
+                console.log('--- [docs/sweet] click Guardar (solo aviso) ---');
 
-                // Copiar el archivo al input file oculto de la fila
-                const $inpFila = $(`.inp-archivo[data-id="${tipoDoc}"]`)[0];
-                if ($inpFila) {
-                    const dt = new DataTransfer();
-                    dt.items.add(file);
-                    $inpFila.files = dt.files;
+                const tipoDoc = $('#md_tipoDoc').val();
+                const nombre = ($('#md_nombreArchivo').val() || '').trim();
+                const file = ($('#md_file')[0]?.files || [])[0] || null;
+
+                console.log('[docs/sweet] tipoDoc=', tipoDoc, 'nombre=', nombre, 'file?', !!file);
+
+                // Validaciones mínimas
+                if (!nombre) {
+                    console.log('[docs/sweet] falta nombre');
+                    await Swal.fire({
+                        icon: 'warning',
+                        title: 'Falta el nombre',
+                        text: 'Ingrese el nombre del archivo.'
+                    });
+                    return;
+                }
+                if (!file) {
+                    console.log('[docs/sweet] falta archivo');
+                    await Swal.fire({
+                        icon: 'warning',
+                        title: 'Falta el archivo',
+                        text: 'Seleccione un archivo.'
+                    });
+                    return;
                 }
 
-                // Actualizar badge con el nombre del archivo
-                const $badge = $(`.nombre-archivo[data-id="${tipoDoc}"]`);
-                $badge.text(file.name).removeClass('bg-secondary').addClass('bg-success');
+                // Bloquear botón mientras actualizamos UI
+                $btn.prop('disabled', true).html(
+                    '<i class="fas fa-spinner fa-spin"></i> Validando…');
 
+                // 1) Guardar el título en un hidden de la fila (si existe)
+                const $inpTitulo = $(`.inp-titulo[data-id="${tipoDoc}"]`);
+                if ($inpTitulo.length) {
+                    $inpTitulo.val(nombre);
+                    console.log('[docs/sweet] título copiado a .inp-titulo[data-id=%s]', tipoDoc);
+                } else {
+                    console.log('[docs/sweet] no hay .inp-titulo[data-id=%s] en esta vista',
+                        tipoDoc);
+                }
+
+                // 2) Copiar el archivo al input file oculto de la fila (si existe)
+                const inpArchivo = $(`.inp-archivo[data-id="${tipoDoc}"]`)[0];
+                if (inpArchivo) {
+                    const dt = new DataTransfer();
+                    dt.items.add(file);
+                    inpArchivo.files = dt.files;
+                    console.log('[docs/sweet] archivo copiado a .inp-archivo[data-id=%s]', tipoDoc);
+                } else {
+                    console.log('[docs/sweet] no hay .inp-archivo[data-id=%s] en esta vista',
+                        tipoDoc);
+                }
+
+                // 3) Actualizar el badge con el nombre del archivo (si existe)
+                const $badge = $(`.nombre-archivo[data-id="${tipoDoc}"]`);
+                if ($badge.length) {
+                    $badge
+                        .text(file.name)
+                        .removeClass('bg-secondary')
+                        .addClass('bg-success');
+                    console.log('[docs/sweet] badge actualizado .nombre-archivo[data-id=%s] = %s',
+                        tipoDoc, file.name);
+                } else {
+                    console.log(
+                        '[docs/sweet] no hay .nombre-archivo[data-id=%s] para mostrar badge',
+                        tipoDoc);
+                }
+
+                // Aviso final como antes
+                console.log('[docs/sweet] mostrando SweetAlert de aviso…');
                 await Swal.fire({
                     icon: 'success',
                     title: 'Listo',
                     text: 'El archivo se adjuntará al guardar la Cámara.'
                 });
-                bootstrap.Modal.getInstance(document.getElementById('ModalDocumentoCamara'))
-                    ?.hide();
-                return;
-            }
 
-            // === MODO EDICIÓN (con camaraId): Subimos por AJAX ===
-           const fd = new FormData();
-           fd.append('_token', $('meta[name="csrf-token"]').attr('content') || $('input[name="_token"]').val());
-           fd.append('id_camara', camaraId);
-           fd.append('tipoDoc',   tipoDoc);
-           fd.append('nombreArchivo', nombre);
-           fd.append('file', file);
+                // Cerrar modal y limpiar campos del modal
+                console.log('[docs/sweet] cerrando modal y limpiando campos…');
+                const modalEl = document.getElementById('ModalDocumentoCamara');
+                const modal = bootstrap.Modal.getInstance(modalEl) || new bootstrap.Modal(modalEl);
+                modal.hide();
 
-            await Swal.fire({
-                title: 'Subiendo archivo',
-                text: 'Por favor espere',
-                icon: 'info',
-                allowOutsideClick: false,
-                didOpen: () => Swal.showLoading()
-            });
+                $('#md_nombreArchivo').val('');
+                $('#md_file').val('');
+                $('#md_replace').val('0');
+                $('#md_replace_id').val('');
 
-            $.ajax({
-                    url: "{{ route('admin.registrar_documento_camara') }}",
-                    type: "POST",
-                    data: fd,
-                    processData: false,
-                    contentType: false,
-                    dataType: "json"
-                })
-                .done(async function(res) {
-                    Swal.close();
-
-                    if (typeof res === 'string') {
-                        try {
-                            res = JSON.parse(res);
-                        } catch {
-                            res = {
-                                success: true,
-                                response: {
-                                    msg: res
-                                }
-                            };
-                        }
-                    }
-                    const msg = res.message || res?.response?.msg ||
-                        'Documento guardado correctamente.';
-
-                    // Reflejar en la fila
-                    $(`.inp-titulo[data-id="${tipoDoc}"]`).val(nombre);
-                    const $inpFila = $(`.inp-archivo[data-id="${tipoDoc}"]`)[0];
-                    if ($inpFila) {
-                        const dt = new DataTransfer();
-                        dt.items.add(file);
-                        $inpFila.files = dt.files;
-                    }
-                    const $badge = $(`.nombre-archivo[data-id="${tipoDoc}"]`);
-                    $badge.text(file.name).removeClass('bg-secondary').addClass(
-                        'bg-success');
-
-                    await Swal.fire({
-                        icon: res.success === false ? 'warning' : 'success',
-                        title: res.success === false ? 'Atención' : '¡Éxito!',
-                        text: msg,
-                        allowOutsideClick: false
-                    });
-                    bootstrap.Modal.getInstance(document.getElementById(
-                        'ModalDocumentoCamara'))?.hide();
-                })
-                .fail(async function(xhr) {
-                    Swal.close();
-                    let msg = 'Ocurrió un error al subir el archivo.';
-                    if (xhr.status === 419) msg =
-                        'Sesión expirada (419). Recarga la página.';
-                    else if (xhr.responseJSON?.error) msg = xhr.responseJSON.error;
-                    else if (xhr.responseText) {
-                        try {
-                            msg = JSON.parse(xhr.responseText).error || xhr.responseText;
-                        } catch {}
-                    }
-                    await Swal.fire({
-                        icon: 'error',
-                        title: 'Error',
-                        text: msg
-                    });
+            } catch (err) {
+                console.error('[docs/sweet] Error inesperado:', err);
+                await Swal.fire({
+                    icon: 'error',
+                    title: 'Error',
+                    text: err?.message || 'Algo salió mal.'
                 });
+            } finally {
+                console.log('[docs/sweet] reset botón');
+                $btn.prop('disabled', false).html(oldHtml);
+            }
         });
+
+        // Reset de seguridad al cerrar modal
+        $('#ModalDocumentoCamara').on('hidden.bs.modal', function() {
+            console.log('[docs/sweet] modal hidden -> reset form');
+            $('#md_nombreArchivo').val('');
+            $('#md_file').val('');
+            $('#md_replace').val('0');
+            $('#md_replace_id').val('');
+            $('#md_btn_guardar').prop('disabled', false).html('Guardar');
+        });
+
 
         /* ========= 5) Utilidades existentes (ver/eliminar) ========= */
         window.showFile = function(id) {
@@ -322,9 +311,9 @@
 
 
 
-    /* 
+    /*
     ---------------------------------------------------------------
-                    Eventos de los modales al crear
+    Eventos de los modales al crear
     --------------------------------------------------------------- */
 
     $(document).ready(function() {
@@ -394,23 +383,23 @@
                 target: document.getElementById('ModalModificarCamara'),
                 title: 'Información adicional',
                 html: `
-                    <div class="container">
-                        <div class="row">
-                            <div class="col-12">
-                                <h5><strong>Creación</strong></h5>
-                                <p><strong>Usuario:</strong> ${camaraLogInsert.user.name}</p>
-                                <p><strong>Fecha de creación:</strong> ${formattedCreatedAt}</p>
-                            </div>
-                        </div>
-                        <div class="row">
-                            <div class="col-12">
-                                <h5><strong>Última modificación</strong></h5>
-                                <p><strong>Usuario:</strong> ${lastItem?.user?.name}</p>
-                                <p><strong>Fecha de modificación:</strong> ${formattedUpdatedAt}</p>
-                            </div>
-                        </div>
-                    </div>
-                    `,
+<div class="container">
+    <div class="row">
+        <div class="col-12">
+            <h5><strong>Creación</strong></h5>
+            <p><strong>Usuario:</strong> ${camaraLogInsert.user.name}</p>
+            <p><strong>Fecha de creación:</strong> ${formattedCreatedAt}</p>
+        </div>
+    </div>
+    <div class="row">
+        <div class="col-12">
+            <h5><strong>Última modificación</strong></h5>
+            <p><strong>Usuario:</strong> ${lastItem?.user?.name}</p>
+            <p><strong>Fecha de modificación:</strong> ${formattedUpdatedAt}</p>
+        </div>
+    </div>
+</div>
+`,
                 showCloseButton: true,
                 showConfirmButton: true,
                 allowOutsideClick: false,

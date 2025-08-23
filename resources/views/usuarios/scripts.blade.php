@@ -6,6 +6,8 @@
         }
     });
 
+
+
     // CREAR USUARIO
     $('#createUserForm').on('submit', function(e) {
         e.preventDefault();
@@ -199,5 +201,45 @@
                 } // Desactiva orden en la última columna (Acciones)
             ]
         });
+    })
+
+
+    // Validación del RUC en el campo de username
+    // En el modal de creación
+    console.log('[usuarios] scripts cargados');
+
+    $(document).on('shown.bs.modal', '#createModal', function() {
+        console.log('[createModal] shown');
+        const $i = $('#createUsername');
+        $i.trigger('input').trigger('focus');
+    });
+
+    $(document).on('input', '#createUsername', function() {
+        console.log('[createUsername] input:', this.value);
+
+        const limpio = this.value.replace(/\D/g, '').slice(0, 13);
+        if (this.value !== limpio) this.value = limpio;
+
+        const ok = /^\d{13}$/.test(this.value);
+        $('#createUsernameError').toggle(!ok);
+        this.classList.toggle('is-invalid', !ok && this.value.length > 0);
+    });
+
+    //Validación del RUC en el campo de username
+    // En el modal de edición
+    // Al abrir el modal de edición, valida estado inicial y enfoca
+    $(document).on('shown.bs.modal', '#editModal', function() {
+        const $i = $('#editUsername');
+        $i.trigger('input').trigger('focus');
+    });
+
+    // Mientras escribe en el username (editar)
+    $(document).on('input', '#editUsername', function() {
+        const limpio = this.value.replace(/\D/g, '').slice(0, 13);
+        if (this.value !== limpio) this.value = limpio;
+
+        const ok = /^\d{13}$/.test(this.value);
+        $('#editUsernameError').toggleClass('d-none', ok);
+        this.classList.toggle('is-invalid', !ok && this.value.length > 0);
     });
 </script>
