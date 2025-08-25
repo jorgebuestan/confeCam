@@ -127,13 +127,24 @@
                             <div class="col-md-6">
                                 <div class="row">
                                     <div class="col-md-12">
-                                        <select id="camara" name="camara" data-plugin-selectTwo class="form-control populate"
-                                            data-plugin-options='{"placeholder": "Seleccione una Cámara", "allowClear": true}'>
+                                        <select id="camara" name="id_camara" data-plugin-selectTwo
+                                            class="form-control populate"
+                                            data-plugin-options='{"placeholder":"Seleccione una Cámara","allowClear": {{ $lockSelect ? 'false' : 'true' }} }'
+                                            @if ($lockSelect) disabled @endif>
                                             <option value=""></option>
                                             @foreach ($camarasSelect as $id => $descripcion)
-                                                <option value="{{ $id }}">{{ $descripcion }}</option>
+                                                <option value="{{ $id }}" @selected($selectedCameraId && $id == $selectedCameraId)>
+                                                    {{ $descripcion }}
+                                                </option>
                                             @endforeach
                                         </select>
+                                        @if ($lockSelect && $selectedCameraId)
+                                            {{-- Como el select está disabled, enviamos el valor en un hidden --}}
+                                            <input type="hidden" id="id_camara_hidden" name="id_camara"
+                                                value="{{ $selectedCameraId }}">
+                                            <small class="text-muted d-block mt-1">🔒 Selección bloqueada por su
+                                                rol.</small>
+                                        @endif
                                     </div>
                                 </div>
                             </div>
@@ -141,7 +152,7 @@
                         <div class="row">
                             <div class="col-md-12">
                                 &nbsp;
-                            </div> 
+                            </div>
                         </div>
                         <div class="row">
                             <div class="col">
@@ -196,26 +207,26 @@
                                 </div>
                             </div>
                             <!-- <div class="row">
-                                <div class="col-md-2">
-                                    Secuencial
-                                </div>
-                                <div class="col-md-4">
-                                    <select id="num_establecimiento" name="num_establecimiento" class="form-control populate">
-                                        <option value=-1>Seleccionar</option>
-                                        @foreach ($num_establecimiento as $id => $nombre)
-                                            <option value={{ $id }}>
-                                                {{ $nombre }}
-                                            </option>
-                                        @endforeach
-                                    </select>
-                                </div>
-                                <div class="col-md-2">
-                                    &nbsp;
-                                </div>
-                                <div class="col-md-4">
-                                    &nbsp;
-                                </div>
-                            </div>-->  
+                                    <div class="col-md-2">
+                                        Secuencial
+                                    </div>
+                                    <div class="col-md-4">
+                                        <select id="num_establecimiento" name="num_establecimiento" class="form-control populate">
+                                            <option value=-1>Seleccionar</option>
+                                            @foreach ($num_establecimiento as $id => $nombre)
+    <option value={{ $id }}>
+                                                    {{ $nombre }}
+                                                </option>
+    @endforeach
+                                        </select>
+                                    </div>
+                                    <div class="col-md-2">
+                                        &nbsp;
+                                    </div>
+                                    <div class="col-md-4">
+                                        &nbsp;
+                                    </div>
+                                </div>-->
                             <div class="row">
                                 &nbsp;
                             </div>
@@ -247,7 +258,7 @@
                             <div class="row">
                                 <div class="col-md-12 text-center">
                                     <b>Dirección</b>
-                                </div> 
+                                </div>
                             </div>
                             <div class="row">
                                 &nbsp;
@@ -415,7 +426,7 @@
                             <div class="row">
                                 <div class="col-md-12 text-center">
                                     <b>Información de Contacto</b>
-                                </div> 
+                                </div>
                             </div>
                             <div class="row">
                                 &nbsp;
@@ -425,15 +436,15 @@
                                     Nombres
                                 </div>
                                 <div class="col-md-4">
-                                    <input type="text" class="form-control" name="nombres_contacto" id="nombres_contacto"
-                                        placeholder="nombres del Conctacto">
+                                    <input type="text" class="form-control" name="nombres_contacto"
+                                        id="nombres_contacto" placeholder="nombres del Conctacto">
                                 </div>
                                 <div class="col-md-2">
                                     Apellidos
                                 </div>
                                 <div class="col-md-4">
-                                    <input type="text" class="form-control" name="apellidos_contacto" id="apellidos_contacto"
-                                        placeholder="Apellidos del Contacto">
+                                    <input type="text" class="form-control" name="apellidos_contacto"
+                                        id="apellidos_contacto" placeholder="Apellidos del Contacto">
                                 </div>
                             </div>
                             <div class="row">
@@ -444,8 +455,8 @@
                                     Teléfono
                                 </div>
                                 <div class="col-md-4">
-                                    <input type="text" class="form-control" name="telefono_contacto" id="telefono_contacto"
-                                        placeholder="Teléfono del Contacto">
+                                    <input type="text" class="form-control" name="telefono_contacto"
+                                        id="telefono_contacto" placeholder="Teléfono del Contacto">
                                 </div>
                                 <div class="col-md-2">
                                     Email
@@ -454,7 +465,7 @@
                                     <input type="text" class="form-control" name="email_contacto" id="email_contacto"
                                         placeholder="Email del Contacto">
                                     <div id="error-correo-contacto" style="color: red; display: none;">Ingrese un correo
-                                    electrónico válido.</div>
+                                        electrónico válido.</div>
                                 </div>
                             </div>
                             <div class="row">
@@ -539,23 +550,23 @@
                                     Secuencial
                                 </div>
                                 <div class="col-md-4">
-                                    <input type="text" class="form-control" name="secuencial_mod"
-                                    id="secuencial_mod" placeholder="Secuencial" disabled>
+                                    <input type="text" class="form-control" name="secuencial_mod" id="secuencial_mod"
+                                        placeholder="Secuencial" disabled>
                                 </div>
                                 <div class="col-md-2">
                                     Estado
                                 </div>
                                 <div class="col-md-4">
                                     <select id="estado_mod" name="estado_mod" class="form-control populate">
-                                        <option value=-1>SELECCIONAR</option> 
-                                        <option value=1>ABIERTO</option> 
-                                        <option value=2>CERRADO</option> 
+                                        <option value=-1>SELECCIONAR</option>
+                                        <option value=1>ABIERTO</option>
+                                        <option value=2>CERRADO</option>
                                     </select>
                                 </div>
                             </div>
                             <div class="row">
                                 &nbsp;
-                            </div>  
+                            </div>
                             <div class="row">
                                 <div class="col-md-2">
                                     Nombre Comercial
@@ -572,7 +583,7 @@
                                         name="fecha_inicio_actividades_mod" id="fecha_inicio_actividades_mod"
                                         placeholder="Fecha de Inicio de Actividades">
                                 </div>
-                            </div> 
+                            </div>
                             <div class="row">
                                 &nbsp;
                             </div>
@@ -593,7 +604,7 @@
                                         name="fecha_reinicio_actividades_mod" id="fecha_reinicio_actividades_mod"
                                         placeholder="Fecha de Cese de Actividades" disabled>
                                 </div>
-                            </div> 
+                            </div>
                             <div class="row">
                                 &nbsp;
                             </div>
@@ -601,11 +612,11 @@
                                 <div class="col-md-12">
                                     <hr>
                                 </div>
-                            </div> 
+                            </div>
                             <div class="row">
                                 <div class="col-md-12 text-center">
                                     <b>Dirección</b>
-                                </div> 
+                                </div>
                             </div>
                             <div class="row">
                                 &nbsp;
@@ -668,7 +679,7 @@
                                         @endforeach
                                     </select>
                                 </div>
-                            </div> 
+                            </div>
                             <div class="row">
                                 &nbsp;
                             </div>
@@ -770,7 +781,7 @@
                             <div class="row">
                                 <div class="col-md-12 text-center">
                                     <b>Información de Contacto</b>
-                                </div> 
+                                </div>
                             </div>
                             <div class="row">
                                 &nbsp;
@@ -780,15 +791,15 @@
                                     Nombres
                                 </div>
                                 <div class="col-md-4">
-                                    <input type="text" class="form-control" name="nombres_contacto_mod" id="nombres_contacto_mod"
-                                        placeholder="Nombres del Contacto">
+                                    <input type="text" class="form-control" name="nombres_contacto_mod"
+                                        id="nombres_contacto_mod" placeholder="Nombres del Contacto">
                                 </div>
                                 <div class="col-md-2">
                                     Apellidos
                                 </div>
                                 <div class="col-md-4">
-                                    <input type="text" class="form-control" name="apellidos_contacto_mod" id="apellidos_contacto_mod"
-                                        placeholder="Apellidos del Contacto">
+                                    <input type="text" class="form-control" name="apellidos_contacto_mod"
+                                        id="apellidos_contacto_mod" placeholder="Apellidos del Contacto">
                                 </div>
                             </div>
                             <div class="row">
@@ -799,16 +810,17 @@
                                     Teléfono
                                 </div>
                                 <div class="col-md-4">
-                                    <input type="text" class="form-control" name="telefono_contacto_mod" id="telefono_contacto_mod"
-                                        placeholder="Teléfono del Contacto">
+                                    <input type="text" class="form-control" name="telefono_contacto_mod"
+                                        id="telefono_contacto_mod" placeholder="Teléfono del Contacto">
                                 </div>
                                 <div class="col-md-2">
                                     Email
                                 </div>
                                 <div class="col-md-4">
-                                    <input type="text" class="form-control" name="email_contacto_mod" id="email_contacto_mod"
-                                        placeholder="Email del Contacto">
-                                        <div id="error-correo-contacto-mod" style="color: red; display: none;">Ingrese un correo
+                                    <input type="text" class="form-control" name="email_contacto_mod"
+                                        id="email_contacto_mod" placeholder="Email del Contacto">
+                                    <div id="error-correo-contacto-mod" style="color: red; display: none;">Ingrese un
+                                        correo
                                         electrónico válido.</div>
                                 </div>
                             </div>
@@ -913,7 +925,7 @@
                     data: function(d) {
                         d.start = d.start || 0;
                         d.length = d.length || 10;
-                        d.id_camara = $('#camara').val(); // Enviar el valor de localidad seleccionada
+                        d.id_camara = ($('#id_camara_hidden').length ? $('#id_camara_hidden').val() : $('#camara').val());
                     },
                     error: function(error) {
                         console.error("Error al cargar los datos: ", error);
@@ -968,10 +980,10 @@
                 e.preventDefault(); // Evita el comportamiento predeterminado del botón
 
                 // Verificar si se seleccionó una opción válida en el select
-                var camaraSeleccionada = $('#camara').val();
+                var camaraSeleccionada = ($('#id_camara_hidden').val() || $('#camara').val());
                 var nombreCamaraSeleccionada = $('#camara option:selected').text();
 
-                if (camaraSeleccionada === '-1') {
+                if (!camaraSeleccionada) {
                     //alert('Por favor, selecciona una Cámara para poder registrar un Establecimiento');
                     Swal.fire({
                         icon: 'error',
@@ -1365,7 +1377,7 @@
                 let value = $(this).val();
                 // Eliminar todos los caracteres no numéricos excepto el guion
                 value = value.replace(/[^0-9]/g, '');
-                
+
                 // Limitar el campo a un máximo de 11 caracteres (10 dígitos + 1 guion)
                 if (value.length > 11) {
                     value = value.slice(0, 11);
@@ -1382,7 +1394,7 @@
                 let value = $(this).val();
                 // Eliminar todos los caracteres no numéricos excepto el guion
                 value = value.replace(/[^0-9]/g, '');
-                
+
                 // Limitar el campo a un máximo de 11 caracteres (10 dígitos + 1 guion)
                 if (value.length > 11) {
                     value = value.slice(0, 11);
@@ -1399,7 +1411,7 @@
                 let value = $(this).val();
                 // Eliminar todos los caracteres no numéricos excepto el guion
                 value = value.replace(/[^0-9]/g, '');
-                
+
                 // Limitar el campo a un máximo de 11 caracteres (10 dígitos + 1 guion)
                 if (value.length > 11) {
                     value = value.slice(0, 11);
@@ -1411,7 +1423,7 @@
                 let value = $(this).val();
                 // Eliminar todos los caracteres no numéricos excepto el guion
                 value = value.replace(/[^0-9]/g, '');
-                
+
                 // Limitar el campo a un máximo de 11 caracteres (10 dígitos + 1 guion)
                 if (value.length > 11) {
                     value = value.slice(0, 11);
@@ -1481,7 +1493,7 @@
                 let value = $(this).val();
                 // Eliminar todos los caracteres no numéricos excepto el guion
                 value = value.replace(/[^0-9]/g, '');
-                
+
                 // Limitar el campo a un máximo de 11 caracteres (10 dígitos + 1 guion)
                 if (value.length > 11) {
                     value = value.slice(0, 11);
@@ -1498,7 +1510,7 @@
                 let value = $(this).val();
                 // Eliminar todos los caracteres no numéricos excepto el guion
                 value = value.replace(/[^0-9]/g, '');
-                
+
                 // Limitar el campo a un máximo de 11 caracteres (10 dígitos + 1 guion)
                 if (value.length > 11) {
                     value = value.slice(0, 11);
@@ -1515,19 +1527,19 @@
                 let value = $(this).val();
                 // Eliminar todos los caracteres no numéricos excepto el guion
                 value = value.replace(/[^0-9]/g, '');
-                
+
                 // Limitar el campo a un máximo de 11 caracteres (10 dígitos + 1 guion)
                 if (value.length > 11) {
                     value = value.slice(0, 11);
                 }
                 $(this).val(value);
-            }); 
+            });
 
             $('#telefono_contacto_mod').on('input', function() {
                 let value = $(this).val();
                 // Eliminar todos los caracteres no numéricos excepto el guion
                 value = value.replace(/[^0-9]/g, '');
-                
+
                 // Limitar el campo a un máximo de 11 caracteres (10 dígitos + 1 guion)
                 if (value.length > 11) {
                     value = value.slice(0, 11);
@@ -1740,7 +1752,7 @@
                     return;
                 }
 
-                if ($('#nombres_contacto').val() == "") { 
+                if ($('#nombres_contacto').val() == "") {
                     await Swal.fire({
                         target: document.getElementById('ModalEstablecimiento'),
                         icon: 'error',
@@ -1753,7 +1765,7 @@
                     return;
                 }
 
-                if ($('#apellidos_contacto').val() == "") { 
+                if ($('#apellidos_contacto').val() == "") {
                     await Swal.fire({
                         target: document.getElementById('ModalEstablecimiento'),
                         icon: 'error',
@@ -1766,7 +1778,7 @@
                     return;
                 }
 
-                if ($('#telefono_contacto').val() == "") { 
+                if ($('#telefono_contacto').val() == "") {
                     await Swal.fire({
                         target: document.getElementById('ModalEstablecimiento'),
                         icon: 'error',
@@ -1779,7 +1791,8 @@
                     return;
                 }
 
-                if (!/^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}$/.test($('#email_contacto').val())) {
+                if (!/^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}$/.test($('#email_contacto')
+                .val())) {
                     /*$("#error-correo").show();
                     isValid = false;*/
                     $("#error-correo-contacto").show();
@@ -1837,7 +1850,8 @@
                                 target: document.getElementById('ModalEstablecimiento'),
                                 icon: 'error',
                                 title: 'Error',
-                                text: errors.error, // Mostrar el mensaje enviado desde el servidor
+                                text: errors
+                                .error, // Mostrar el mensaje enviado desde el servidor
                                 confirmButtonText: 'Aceptar',
                                 allowOutsideClick: false,
                                 showConfirmButton: true
@@ -1881,10 +1895,10 @@
                             if (result.isConfirmed) {
                                 console.error('Error:', res.responseText);
                             }
-                        }); 
+                        });
                     }
                 });
-            });  
+            });
 
             // Establecer el idioma de forma global para todos los datepickers
             $.datepicker.regional['es'] = {
@@ -1942,7 +1956,7 @@
                 if (!fechaISO) return ''; // Maneja casos nulos o indefinidos
                 const partes = fechaISO.split('-'); // Divide por guión
                 return `${partes[2]}/${partes[1]}/${partes[0]}`; // Formato DD/MM/YYYY
-            } 
+            }
 
             // Convertir fecha de dd/mm/yyyy a yyyy-mm-dd
             function convertirFechaInv(fecha) {
@@ -1968,7 +1982,7 @@
                             text: 'La fecha de cese no puede ser menor que la fecha de reinicio',
                             confirmButtonText: 'Aceptar',
                             allowOutsideClick: false
-                        }); 
+                        });
                         FechaCeseActividades.val('');
                         return false;
                     }
@@ -1981,11 +1995,11 @@
                             text: 'La fecha de cese no puede ser menor que la fecha de inicio',
                             confirmButtonText: 'Aceptar',
                             allowOutsideClick: false
-                        }); 
+                        });
                         FechaCeseActividades.val('');
                         return false;
                     }
-                } 
+                }
 
                 return true;
             }
@@ -1994,7 +2008,7 @@
                 var fechaInicio = convertirFechaInv(FechaInicioActividades.val());
                 var fechaCese = convertirFechaInv(FechaCeseActividades.val());
                 var fechaReinicio = convertirFechaInv(FechaReinicioActividades.val());
- 
+
 
                 // Validación para fecha de reinicio
                 if (fechaReinicio) {
@@ -2007,7 +2021,7 @@
                             text: 'La fecha de reinicio no puede ser menor que la fecha de inicio.',
                             confirmButtonText: 'Aceptar',
                             allowOutsideClick: false
-                        }); 
+                        });
                         FechaReinicioActividades.val('');
                         return false;
                     }
@@ -2020,7 +2034,7 @@
                             text: 'La fecha de reinicio no puede ser menor que la fecha de cese.',
                             confirmButtonText: 'Aceptar',
                             allowOutsideClick: false
-                        }); 
+                        });
                         FechaReinicioActividades.val('');
                         return false;
                     }
@@ -2048,16 +2062,16 @@
                 }
             }
 
-            Estado.change(function () {
+            Estado.change(function() {
                 actualizarEstadoCampos();
             });
 
             // Escuchar cambios en las fechas para validación en tiempo real
-            FechaCeseActividades.change(function () {
+            FechaCeseActividades.change(function() {
                 validarFechasCese();
             });
 
-            FechaReinicioActividades.change(function () {
+            FechaReinicioActividades.change(function() {
                 validarFechasReinicio();
             });
 
@@ -2088,13 +2102,14 @@
 
 
                 $.ajax({
-                    url: "{{ route('admin.detalle_establecimiento', ':id') }}".replace(':id', establecimientoId),
+                    url: "{{ route('admin.detalle_establecimiento', ':id') }}".replace(':id',
+                        establecimientoId),
                     method: 'GET',
                     success: function(response) {
                         establecimiento_camara_selected = response;
 
                         var establecimientoId = $('#establecimiento_id');
-                        var camaraId = $('#camaraHiddenMod'); 
+                        var camaraId = $('#camaraHiddenMod');
 
                         var Secuencial = $('#secuencial_mod');
                         var Pais = $('#pais_mod');
@@ -2115,18 +2130,21 @@
                         var ApellidosContacto = $('#apellidos_contacto_mod');
                         var TelefonoContacto = $('#telefono_contacto_mod');
                         var EmailContacto = $('#email_contacto_mod');
-                        var ActividadEconomica = $('#actividad_economica_mod'); 
+                        var ActividadEconomica = $('#actividad_economica_mod');
                         var HiddenSelectedItemsMod = $('#hiddenSelectedItemsMod');
 
                         establecimientoId.val(response.id);
                         Secuencial.val(response.secuencial);
                         camaraId.val(response.id_camara);
-                        FechaInicioActividades.val(convertirFecha(response.fecha_inicio_actividades)); 
-                        if (response.fecha_cese_actividades  !== null) {
-                            FechaCeseActividades .val(convertirFecha(response.fecha_cese_actividades));
+                        FechaInicioActividades.val(convertirFecha(response
+                            .fecha_inicio_actividades));
+                        if (response.fecha_cese_actividades !== null) {
+                            FechaCeseActividades.val(convertirFecha(response
+                                .fecha_cese_actividades));
                         }
                         if (response.fecha_reinicio_actividades !== null) {
-                            FechaReinicioActividades.val(convertirFecha(response.fecha_reinicio_actividades));
+                            FechaReinicioActividades.val(convertirFecha(response
+                                .fecha_reinicio_actividades));
                         }
                         Pais.val(response.id_pais);
                         Provincia.val(response.id_provincia);
@@ -2177,8 +2195,8 @@
                         Telefono3.val(response.telefono3);
                         NombresContacto.val(response.nombres_contacto);
                         ApellidosContacto.val(response.apellidos_contacto);
-                        TelefonoContacto.val(response.telefono_contacto);
-                        -//EmailContacto.val(response.email_contacto.toLowerCase());
+                        TelefonoContacto.val(response
+                        .telefono_contacto); - //EmailContacto.val(response.email_contacto.toLowerCase());
                         EmailContacto.val((response.email_contacto ?? "").toLowerCase());
 
                         // Limpia la lista visual y el array
@@ -2566,7 +2584,7 @@
                     return;
                 }
 
-                if ($('#nombres_contacto_mod').val() == "") { 
+                if ($('#nombres_contacto_mod').val() == "") {
                     await Swal.fire({
                         target: document.getElementById('ModalModificarEstablecimiento'),
                         icon: 'error',
@@ -2579,7 +2597,7 @@
                     return;
                 }
 
-                if ($('#apellidos_contacto_mod').val() == "") { 
+                if ($('#apellidos_contacto_mod').val() == "") {
                     await Swal.fire({
                         target: document.getElementById('ModalModificarEstablecimiento'),
                         icon: 'error',
@@ -2592,7 +2610,7 @@
                     return;
                 }
 
-                if ($('#telefono_contacto_mod').val() == "") { 
+                if ($('#telefono_contacto_mod').val() == "") {
                     await Swal.fire({
                         target: document.getElementById('ModalModificarEstablecimiento'),
                         icon: 'error',
@@ -2605,7 +2623,8 @@
                     return;
                 }
 
-                if (!/^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}$/.test($('#email_contacto_mod').val())) {
+                if (!/^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}$/.test($('#email_contacto_mod')
+                        .val())) {
                     /*$("#error-correo").show();
                     isValid = false;*/
                     $("#error-correo-contacto-mod").show();
@@ -2622,11 +2641,12 @@
                     return;
                 }
 
-                if($('#estado_mod').val() == 1){
-                    if ($('#fecha_cese_actividades_mod').val() != ""){
-                        if($('#fecha_reinicio_actividades_mod').val() == ""){
+                if ($('#estado_mod').val() == 1) {
+                    if ($('#fecha_cese_actividades_mod').val() != "") {
+                        if ($('#fecha_reinicio_actividades_mod').val() == "") {
                             await Swal.fire({
-                                target: document.getElementById('ModalModificarEstablecimiento'),
+                                target: document.getElementById(
+                                    'ModalModificarEstablecimiento'),
                                 icon: 'error',
                                 title: 'Error',
                                 text: 'Debe registrar una fecha de Reinicio de Actividades',
@@ -2639,8 +2659,8 @@
                     }
                 }
 
-                if($('#estado_mod').val() == 2){
-                    if ($('#fecha_cese_actividades_mod').val() == ""){ 
+                if ($('#estado_mod').val() == 2) {
+                    if ($('#fecha_cese_actividades_mod').val() == "") {
                         await Swal.fire({
                             target: document.getElementById('ModalModificarEstablecimiento'),
                             icon: 'error',
@@ -2651,7 +2671,7 @@
                         });
                         $('#fecha_cese_actividades_mod').focus();
                         return;
-                    } 
+                    }
                 }
 
                 //alert($('#fecha_cese_actividades_mod').val()); return;
@@ -2735,10 +2755,10 @@
                     confirmButtonText: 'Aceptar',
                     cancelButtonText: 'Cancelar',
                     allowOutsideClick: false,
-                }); 
+                });
                 console.log(result); // Verifica que se haya confirmado la eliminación
 
-                
+
                 if (result.isConfirmed) {
                     Swal.fire({
                         title: 'Cargando',
@@ -2751,7 +2771,8 @@
                     });
                     //alert('Eliminar');
                     $.ajax({
-                        url: "{{ route('admin.eliminar_establecimiento', ':id') }}".replace(':id', establecimientoId),
+                        url: "{{ route('admin.eliminar_establecimiento', ':id') }}".replace(
+                            ':id', establecimientoId),
                         method: 'POST',
                         data: {
                             _token: '{{ csrf_token() }}' // Asegúrate de incluir el token CSRF

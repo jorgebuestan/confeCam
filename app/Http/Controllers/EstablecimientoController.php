@@ -17,6 +17,7 @@ use App\Models\ActividadEconomica;
 use App\Models\Camara;
 use App\Models\DatoTributario;
 use App\Models\LogActivity;
+use Spatie\Permission\Models\Role;
 
 class EstablecimientoController extends Controller
 {
@@ -24,9 +25,33 @@ class EstablecimientoController extends Controller
     public function establecimientos_camara()
     {
         $user = Auth::user();
-        $camarasSelect = [];
-        $camarasSelect = Camara::whereIn('estado', [1, 2])->pluck('razon_social', 'id');
-        //$camarasSelect = Camara::where('ruc', $user->username)->pluck('razon_social', 'id');
+
+        // === ¿Es Admin/Superadmin? (sin usar roles()) ===
+        $adminRoleIds = Role::whereIn('name', ['Superadministrador', 'Administrador'])->pluck('id');
+        $isAdmin = DB::table('model_has_roles')
+            ->where('model_type', \App\Models\User::class)
+            ->where('model_id', $user->id)
+            ->whereIn('role_id', $adminRoleIds)
+            ->exists();
+
+        // === Resolver cámara del usuario por regla: Camara.ruc == User.username
+        $camaraUsuario = null;
+        if (!empty($user->username)) {
+            $camaraUsuario = Camara::where('ruc', $user->username)->first();
+        }
+
+        // === Opciones del select de cámaras
+        if ($isAdmin) {
+            $camarasSelect = Camara::whereIn('estado', [1, 2])
+                ->orderBy('razon_social', 'asc')
+                ->pluck('razon_social', 'id');
+        } else {
+            $camarasSelect = collect();
+            if ($camaraUsuario) {
+                $camarasSelect->put($camaraUsuario->id, $camaraUsuario->razon_social);
+            }
+        }
+
 
         $regimen = TipoRegimen::pluck('nombre', 'id');
         $paises = Pais::orderBy('nombre', 'asc')->pluck('nombre', 'id');
@@ -50,6 +75,10 @@ class EstablecimientoController extends Controller
         $num_establecimiento = collect(range(1, 99))
             ->mapWithKeys(fn($num) => [str_pad($num, 2, '0', STR_PAD_LEFT) => str_pad($num, 2, '0', STR_PAD_LEFT)]);
 
+        // === Variables para la vista
+        $lockSelect       = !$isAdmin;                    // bloquear para operador/consultor
+        $selectedCameraId = optional($camaraUsuario)->id; // preseleccionada para no‑admin
+
         return view('administrador.camaras.establecimientos_camara', compact(
             'regimen',
             'paises',
@@ -59,13 +88,59 @@ class EstablecimientoController extends Controller
             'actividadesEconomicas',
             'camarasSelect',
             'camaras',
-            'num_establecimiento'
+            'num_establecimiento',
+            'lockSelect',
+            'selectedCameraId'
         ));
     }
 
 
     public function obtener_listado_establecimientos_camara(Request $request)
     {
+
+        $user = Auth::user();
+
+        $adminRoleIds = Role::whereIn('name', ['Superadministrador', 'Administrador'])->pluck('id');
+        $isAdmin = DB::table('model_has_roles')
+            ->where('model_type', \App\Models\User::class)
+            ->where('model_id', $user->id)
+            ->whereIn('role_id', $adminRoleIds)
+            ->exists();
+
+        // === Resolver cámara del usuario por RUC == username
+        $camaraUsuario = null;
+        if (!empty($user->username)) {
+            $camaraUsuario = Camara::where('ruc', $user->username)->first();
+        }
+
+        // === Cámara efectiva:
+        // Admin: usa la que viene del request
+        // No-admin: se fuerza la del usuario
+        $idCamara = $isAdmin
+            ? (int) $request->input('id_camara')
+            : optional($camaraUsuario)->id;
+
+        // 🔒 Si es admin y NO ha seleccionado cámara, devolver vacío
+        if ($isAdmin && !$idCamara) {
+            return response()->json([
+                "draw"            => intval($request->input('draw')),
+                "recordsTotal"    => 0,
+                "recordsFiltered" => 0,
+                "data"            => []
+            ]);
+        }
+
+        if (!$isAdmin && !$idCamara) {
+            return response()->json([
+                'draw'            => intval($request->input('draw')),
+                'recordsTotal'    => 0,
+                'recordsFiltered' => 0,
+                'data'            => [],
+                'error'           => 'Su usuario no está asociado a una cámara.'
+            ], 403);
+        }
+
+
         $columns = [
             0 => 'establecimientos.id',
             1 => 'acciones'
@@ -81,10 +156,12 @@ class EstablecimientoController extends Controller
                 DB::raw('CONCAT(establecimientos.calle, " ", establecimientos.manzana, " ", establecimientos.numero, " ", establecimientos.interseccion) AS direccion'),
                 'establecimientos.correo'
             )
-            ->whereIn('establecimientos.estado', [1, 2])
-            ->orderBy('establecimientos.nombre_comercial', 'asc');
+            ->whereIn('establecimientos.estado', [1, 2]);
 
-        // Filtro de localidad 
+        if ($idCamara) {
+            $query->where('establecimientos.id_camara', $idCamara);
+        }
+
 
         // Búsqueda
         if ($search = $request->input('search.value')) {
@@ -98,28 +175,21 @@ class EstablecimientoController extends Controller
             });
         }
 
-        // **Filtrar por id_camara si está presente en el request**
-        if ($idCamara = $request->input('id_camara')) {
-            $query->where('establecimientos.id_camara', $idCamara);
-        }
-
         $totalFiltered = $query->count();
 
         // Orden
         $orderColumnIndex = $request->input('order.0.column', 0); // Por defecto, columna 0
         $orderDir = $request->input('order.0.dir', 'asc'); // Por defecto, orden ascendente
+        $orderColumn      = $columns[$orderColumnIndex] ?? 'establecimientos.nombre_comercial';
+        $query->orderBy($orderColumn, $orderDir);
 
-        if (isset($columns[$orderColumnIndex])) {
-            $orderColumn = $columns[$orderColumnIndex];
-            $query->orderBy($orderColumn, $orderDir);
-        }
 
         // Paginación
         $start = $request->input('start') ?? 0;
         $length = $request->input('length') ?? 10;
         $query->skip($start)->take($length);
+        $establecimientos = $query->skip($start)->take($length)->get();
 
-        $establecimientos = $query->get();
 
         $data = $establecimientos->map(function ($establecimiento) {
             $boton = "";
@@ -148,7 +218,10 @@ class EstablecimientoController extends Controller
 
         $json_data = [
             "draw" => intval($request->input('draw')),
-            "recordsTotal" => DB::table('establecimientos')->count(),
+            "recordsTotal"    => DB::table('establecimientos')
+                ->whereIn('estado', [1, 2])
+                ->when($idCamara, fn($q) => $q->where('id_camara', $idCamara))
+                ->count(),
             "recordsFiltered" => $totalFiltered,
             "data" => $data
         ];

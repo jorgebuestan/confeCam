@@ -26,10 +26,6 @@
                                                 href="#datos_tributarios_mod" data-bs-toggle="tab">Datos
                                                 Tributarios</a>
                                         </li>
-                                        <li id="tab_archivos" class="nav-item">
-                                            <a class="nav-link" data-bs-target="#archivos" href="#archivos"
-                                                data-bs-toggle="tab">Archivos</a>
-                                        </li>
                                     </ul>
                                     <div class="tab-content">
                                         <div id="datos_generales_mod" class="tab-pane active">
@@ -173,6 +169,10 @@
                                                 </div>
                                                 <div class="col-md-6 gap-1">
                                                     <label>Años de Creación</label>
+                                                    <small class="text-info d-block"><i
+                                                            class="fas fa-info-circle"></i>
+                                                        Se calcula automáticamente al ingresar la fecha de constitución.
+                                                    </small>
                                                     <input type="text" class="form-control"
                                                         name="anios_creacion_mod" id="anios_creacion_mod"
                                                         placeholder="Años de Creación" disabled>
@@ -365,7 +365,7 @@
                                                 </div>
                                             </div>
                                         </div>
-                                        <div id="archivos" class="tab-pane">
+                                        {{--<div id="archivos" class="tab-pane">
                                             <div class="row">
                                                 <div class="col-lg-12">
                                                     <div class="row">
@@ -443,7 +443,7 @@
                                                     </div>
                                                 </div>
                                             </div>
-                                        </div>
+                                        </div>--}}
                                     </div>
                                 </div>
                             </div>
