@@ -10,6 +10,8 @@ use Illuminate\Foundation\Auth\Access\Authorizable;
 use Illuminate\Notifications\Notifiable;
 use Laravel\Sanctum\HasApiTokens;
 use Spatie\Permission\Traits\HasRoles; // Importa correctamente el trait
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
+
 
 class User extends Authenticatable implements AuthorizableContract
 {
@@ -49,4 +51,14 @@ class User extends Authenticatable implements AuthorizableContract
         'email_verified_at' => 'datetime',
         'password' => 'hashed',
     ];
+
+     public function camara(): BelongsTo
+    {
+        // Si tus nombres siguen la convención (camara_id, tabla camaras), esto basta:
+        return $this->belongsTo(Camara::class, 'camara_id', 'id');
+    }
+
+
+
+
 }

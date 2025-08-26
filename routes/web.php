@@ -85,6 +85,8 @@ Route::middleware(['auth', 'password.change'])->group(function () {
     /*----------------------------------------------------
              FUNCIONES DE ADMINISTRACION DE USUARIOS
      ----------------------------------------------------*/
+
+    Route::middleware(['auth', 'camara.context'])->group(function () {
     // Ver usuarios
     Route::get('/usuarios', [UsuarioController::class, 'index'])
         ->middleware(['auth', 'can:Usuarios - Ver'])
@@ -104,6 +106,8 @@ Route::middleware(['auth', 'password.change'])->group(function () {
     Route::delete('/usuarios/{id}', [UsuarioController::class, 'destroy'])
         ->middleware(['auth', 'can:Usuarios - Eliminar'])
         ->name('usuarios.destroy');
+
+    });
 
 
     // Ver roles y permisos

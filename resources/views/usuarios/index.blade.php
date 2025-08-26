@@ -62,7 +62,12 @@
     </div>
 
     <!-- Modales -->
-    @include('usuarios.create')
+    {{-- @include('usuarios.create') --}}
+    @include('usuarios.create', [
+        'roles' => $roles,
+        'camaras' => $camaras,
+        'camara' => $camara,
+    ])
     @include('usuarios.edit')
 @endsection
 
@@ -70,5 +75,4 @@
 <!-- Scripts de cada página -->
 @push('scripts')
     @include('usuarios.scripts')
-
 @endpush
