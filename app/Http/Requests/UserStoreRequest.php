@@ -12,8 +12,9 @@ class UserStoreRequest extends FormRequest
 {
     public function authorize(): bool
     {
-        // O con permiso granular si prefieres: return $this->user()?->can('Usuarios - Crear') ?? false;
-        return $this->user()?->hasAnyRole(['Superadministrador', 'Administrador']) ?? false;
+        // Mejor por PERMISO (según tu seeder): "Administrar Usuarios - Usuarios - Crear"
+        // Superadmin ya lo tiene todo, así que también pasará por aquí.
+        return $this->user()?->can('Administrar Usuarios - Usuarios - Crear') ?? false;
     }
 
     public function rules(): array
@@ -24,11 +25,10 @@ class UserStoreRequest extends FormRequest
             'name'     => ['required', 'string', 'max:255'],
             'email'    => ['required', 'email', 'max:255', 'unique:users,email'],
 
-            // RUC como username: exactamente 13 dígitos y único
             'username' => [
                 'required',
                 'unique:users,username',
-                'regex:/^\d{13}$/',
+                'regex:/^\d{10}$/', // cédula (10 dígitos)
             ],
 
             'password' => ['required', 'string', 'min:6', 'confirmed'],
@@ -40,7 +40,7 @@ class UserStoreRequest extends FormRequest
         if ($isSuper) {
             $rules['camara_id'] = ['required', 'integer', 'exists:camaras,id'];
         } else {
-            $rules['camara_id'] = ['prohibited']; // Admin no puede forzar cámara por request
+            $rules['camara_id'] = ['prohibited']; // No-super no puede forzar cámara por request
         }
 
         return $rules;
@@ -49,9 +49,9 @@ class UserStoreRequest extends FormRequest
     public function messages(): array
     {
         return [
-            'username.regex'     => 'El usuario debe ser el RUC: exactamente 13 dígitos numéricos.',
-            'username.unique'    => 'Este RUC ya está registrado como usuario.',
-            'username.required'  => 'El RUC es obligatorio.',
+            'username.regex'       => 'El usuario debe ser su número de cédula.',
+            'username.unique'      => 'Esta cédula ya está registrada como usuario.',
+            'username.required'    => 'La cédula es obligatoria.',
 
             'camara_id.required'   => 'Debe seleccionar la cámara a la que pertenecerá el usuario.',
             'camara_id.prohibited' => 'No puede elegir una cámara; se asignará automáticamente.',
@@ -68,6 +68,12 @@ class UserStoreRequest extends FormRequest
             $targetRole = Role::where('name', $this->rol)->first();
             if (!$targetRole) {
                 return; // ya falló con Rule::exists
+            }
+
+            // ❗ Evitar escalamiento: solo Superadmin puede asignar el rol Superadministrador
+            if (!$actor->hasRole('Superadministrador') && $this->rol === 'Superadministrador') {
+                $v->errors()->add('rol', 'No puede asignar el rol Superadministrador.');
+                return;
             }
 
             // 2) Cámara destino

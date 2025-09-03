@@ -18,10 +18,10 @@
                     </div>
                     <div class="form-group">
                         <label for="editUsername">Username</label>
-                        <input type="text" class="form-control" id="editUsername" name="username" maxlength="13"
+                        <input type="text" class="form-control" id="editUsername" name="username" maxlength="10"
                             autocomplete="off" required>
                         <small id="editUsernameError" class="text-danger d-none">
-                            El usuario debe ser el RUC de la empresa.
+                            El usuario debe ser el número de cédula.
                         </small>
                     </div>
                     <div class="form-group">

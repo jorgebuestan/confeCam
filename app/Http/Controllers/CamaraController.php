@@ -25,48 +25,96 @@ use App\Models\TipoDocumento;
 use App\Models\DocumentoCamara;
 use Illuminate\Validation\ValidationException;
 use Spatie\Permission\Models\Role;
+use Spatie\Permission\PermissionRegistrar;
 
 class CamaraController extends Controller
 {
-    //
-    public function maestro_camaras()
+
+    public function maestro_camaras(Request $request)
     {
-        $regimen = TipoRegimen::pluck('nombre', 'id');
-        $paises = Pais::orderBy('nombre', 'asc')->pluck('nombre', 'id');
-        $provincias = Provincia::where('id_pais', 57)->orderBy('nombre', 'asc')->pluck('nombre', 'id'); // Provincias de Ecuador
-        $cantones = Canton::where('id_pais', 57)->where('id_provincia', 2)->orderBy('nombre', 'asc')->pluck('nombre', 'id'); // Provincias de Ecuador
-        $parroquias = Parroquia::where('id_pais', 57)->where('id_provincia', 2)->where('id_canton', 2)->orderBy('nombre', 'asc')->pluck('nombre', 'id'); // Provincias de Ecuador
-        $actividadesEconomicas = ActividadEconomica::pluck('descripcion', 'id');
+        // Seguridad (Policy)
+        $this->authorize('viewAny', \App\Models\Camara::class);
 
-        $provinciaDefault = Provincia::find(1); // Obtenemos la provincia con ID = 1
-        if ($provinciaDefault) {
-            $provincias->put($provinciaDefault->id, $provinciaDefault->nombre); // Añadimos al listado
+        $user      = $request->user();
+        $isSuper   = $user->hasRole('Superadministrador');
+        $canSeeAll = $isSuper || $user->can('Camaras - Modulo - Ver Todas');
+
+        // Catálogos
+        $regimen   = \App\Models\TipoRegimen::pluck('nombre', 'id');
+        $paises    = \App\Models\Pais::orderBy('nombre', 'asc')->pluck('nombre', 'id');
+        $provincias = \App\Models\Provincia::where('id_pais', 57)->orderBy('nombre', 'asc')->pluck('nombre', 'id');
+        $cantones  = \App\Models\Canton::where('id_pais', 57)->where('id_provincia', 2)->orderBy('nombre', 'asc')->pluck('nombre', 'id');
+        $parroquias = \App\Models\Parroquia::where('id_pais', 57)->where('id_provincia', 2)->where('id_canton', 2)->orderBy('nombre', 'asc')->pluck('nombre', 'id');
+
+        if ($provinciaDefault = \App\Models\Provincia::find(1)) {
+            $provincias->put($provinciaDefault->id, $provinciaDefault->nombre);
+        }
+        if ($cantonDefault = \App\Models\Canton::find(1)) {
+            $cantones->put($cantonDefault->id, $cantonDefault->nombre);
+        }
+        // ⚠️ aquí corregimos el typo:
+        if ($parroquiaDefault = \App\Models\Parroquia::find(1)) {
+            $parroquias->put($parroquiaDefault->id, $parroquiaDefault->nombre);
         }
 
-        $cantonDefault = Canton::find(1); // Obtenemos la provincia con ID = 1
-        if ($cantonDefault) {
-            $cantones->put($cantonDefault->id, $cantonDefault->nombre); // Añadimos al listado
-        }
+        $actividadesEconomicas = \App\Models\ActividadEconomica::pluck('descripcion', 'id');
 
-        $parroquiaDefault = Canton::find(1); // Obtenemos la provincia con ID = 1
-        if ($parroquiaDefault) {
-            $parroquias->put($parroquiaDefault->id, $parroquiaDefault->nombre); // Añadimos al listado
-        }
+        // Para el modal de creación
+        $tiposDocumento = \App\Models\TipoDocumento::orderBy('descripcion')->get(['id', 'descripcion']);
 
-        // Catálogo para el modal de creación:
-        $tiposDocumento = TipoDocumento::orderBy('descripcion')->get(['id', 'descripcion']);
+        // Selector de cámara (solo si puede ver todas)
+        $camarasSelect = $canSeeAll
+            ? \App\Models\Camara::orderBy('razon_social')->pluck('razon_social', 'id')
+            : collect();
 
-        return view('administrador.camaras.maestro_camaras.index', compact('regimen', 'paises', 'provincias', 'cantones', 'parroquias', 'actividadesEconomicas', 'tiposDocumento'));
+        // Si usas el selector en la vista:
+        $selectedCamaraId = $canSeeAll ? (int) $request->query('id_camara', 0) : (int) ($user->camara_id ?? 0);
+
+        return view('administrador.camaras.maestro_camaras.index', compact(
+            'regimen',
+            'paises',
+            'provincias',
+            'cantones',
+            'parroquias',
+            'actividadesEconomicas',
+            'tiposDocumento',
+            'camarasSelect',
+            'selectedCamaraId',
+            'canSeeAll'
+        ));
     }
+
 
     public function obtener_listado_camaras(Request $request)
     {
+        $user      = $request->user();
+
+        // Seguridad base (Policy equivalente a "ver módulo")
+        $this->authorize('viewAny', \App\Models\Camara::class);
+
+        // Flags de permisos
+        $canVer       = $user->can('Camaras - Mantenimientos - Ver');
+        abort_if(!$canVer, 403);
+
+        $canEditar    = $user->can('Camaras - Mantenimientos - Editar');
+        $canAfiliar   = $user->can('Camaras - Mantenimientos - Afiliar_Desafiliar');
+        $canArchivos  = $user->can('Camaras - Archivos Camaras - Ver') || $user->can('Camaras - Mantenimientos - Acceder_Archivos');
+
+        // Ámbito de visibilidad
+        $isSuper   = $user->hasRole('Superadministrador');
+        $canSeeAll = $isSuper || $user->can('Camaras - Modulo - Ver Todas');
+
+        // Si la vista envía filtro de cámara:
+        $requestedCamaraId = (int) $request->input('id_camara', 0);
+
+        // Columnas ordenables
         $columns = [
             0 => 'camaras.id',
-            1 => 'acciones'
+            1 => 'acciones',
         ];
 
-        $query = DB::table('camaras')
+        // Base (solo restricciones de acceso, sin búsqueda)
+        $base = DB::table('camaras')
             ->select(
                 'camaras.id',
                 'camaras.fecha_ingreso',
@@ -78,15 +126,37 @@ class CamaraController extends Controller
                 'camaras.estado_confecam',
                 'camaras.fecha_desafiliacion',
                 'camaras.motivo_desafiliacion'
-            )
-            ->orderBy('camaras.razon_social', 'asc');
+            );
 
-        // Filtro de localidad 
+        if ($canSeeAll) {
+            if ($requestedCamaraId > 0) {
+                $base->where('camaras.id', $requestedCamaraId);
+            }
+        } else {
+            $base->where('camaras.id', (int) ($user->camara_id ?? 0));
+        }
+
+        // Total sin búsqueda (pero con restricciones de acceso)
+        $recordsTotal = (clone $base)->count();
+
+        // Filtros adicionales (estado + search)
+        $query = (clone $base);
+
+        // Estado (mantengo tu lógica)
+        if ($idEstado = $request->input('estado')) {
+            if ($idEstado == 1) {
+                $query->whereIn('camaras.estado_confecam', [0, 1]);
+            } elseif ($idEstado == 2) {
+                $query->where('camaras.estado_confecam', 1);
+            } elseif ($idEstado == 3) {
+                $query->where('camaras.estado_confecam', 0);
+            }
+        }
 
         // Búsqueda
         if ($search = $request->input('search.value')) {
-            $query->where(function ($query) use ($search) {
-                $query->where('camaras.ruc', 'LIKE', "%{$search}%")
+            $query->where(function ($q) use ($search) {
+                $q->where('camaras.ruc', 'LIKE', "%{$search}%")
                     ->orWhere('camaras.razon_social', 'LIKE', "%{$search}%")
                     ->orWhere('camaras.cedula_representante_legal', 'LIKE', "%{$search}%")
                     ->orWhere('camaras.nombres_representante_legal', 'LIKE', "%{$search}%")
@@ -94,169 +164,200 @@ class CamaraController extends Controller
             });
         }
 
-        if ($idEstado = $request->input('estado')) {
-            if ($idEstado == 1) {
-                $query->wherein('camaras.estado_confecam', [0, 1]);
-            }
-            if ($idEstado == 2) {
-                $query->where('camaras.estado_confecam', 1);
-            }
-            if ($idEstado == 3) {
-                $query->where('camaras.estado_confecam', 0);
-            }
-        }
-
-
-        $totalFiltered = $query->count();
+        $recordsFiltered = (clone $query)->count();
 
         // Orden
-        $orderColumnIndex = $request->input('order.0.column', 0); // Por defecto, columna 0
-        $orderDir = $request->input('order.0.dir', 'asc'); // Por defecto, orden ascendente
-
+        $orderColumnIndex = $request->input('order.0.column', 0);
+        $orderDir         = $request->input('order.0.dir', 'asc');
         if (isset($columns[$orderColumnIndex])) {
             $orderColumn = $columns[$orderColumnIndex];
             $query->orderBy($orderColumn, $orderDir);
+        } else {
+            $query->orderBy('camaras.razon_social', 'asc');
         }
 
         // Paginación
-        $start = $request->input('start') ?? 0;
-        $length = $request->input('length') ?? 10;
-        $query->skip($start)->take($length);
+        $start  = (int) ($request->input('start') ?? 0);
+        $length = (int) ($request->input('length') ?? 10);
+        $camaras = $query->skip($start)->take($length)->get();
 
-        $camaras = $query->get();
+        // Pintado de acciones con permisos
+        $data = $camaras->map(function ($camara) use ($canEditar, $canAfiliar, $canArchivos) {
+            $representante_legal = trim(($camara->nombres_representante_legal ?? '') . ' ' . ($camara->apellidos_representante_legal ?? ''));
 
-        $data = $camaras->map(function ($camara) {
-            $botonAfiliacion  = "";
+            $estadoBadge = ((int)$camara->estado_confecam === 1)
+                ? '<span class="badge bg-success text-light">ACTIVO</span>'
+                : '<span class="badge bg-danger text-light">INACTIVO</span>';
 
-            $representante_legal = $camara->nombres_representante_legal . " " . $camara->apellidos_representante_legal;
+            $btns = '<div class="d-flex justify-content-center align-items-center gap-2">';
 
-            $estado = "";
-            if ($camara->estado_confecam == 1) {
-                $estado = '<span class="badge bg-success text-light">ACTIVO</span>';
-            }
-            if ($camara->estado_confecam == 0) {
-                $estado = '<span class="badge bg-danger text-light">INACTIVO</span>';
-            }
-
-            $botonAfiliacion = "";
-            $fecha_desafiliacion = "";
-            $motivo_desafiliacion = "";
-
-            if ($camara->estado_confecam == 1) {
-                $botonAfiliacion = '<button class="btn btn-outline-danger btn-sm rounded-pill mb-3 desafiliar-camara" title="Desafiliar" data-id="' . $camara->id . '">&nbsp;<i class="fas fa-user-minus"></i>&nbsp;</button>';
-            } else {
-                $botonAfiliacion = '<button class="btn btn-outline-success btn-sm rounded-pill mb-3 reafiliar-camara" title="Afiliar" data-id="' . $camara->id . '">&nbsp<i class="fas fa-user-plus"></i>&nbsp;</button>';
-                $fecha_desafiliacion = $camara->fecha_desafiliacion;
-                $motivo_desafiliacion = $camara->motivo_desafiliacion;
+            if ($canArchivos) {
+                $btns .= '<a class="btn btn-outline-primary btn-sm rounded-pill" title="Archivos" href="' .
+                    route('admin.camara.documentos', ['camara' => $camara->id]) .
+                    '"><i class="fas fa-folder-open"></i></a> ';
             }
 
+            if ($canEditar) {
+                $btns .= '<button class="btn btn-outline-warning btn-sm rounded-pill open-modal" title="Modificar" data-id="' . $camara->id . '"><i class="fas fa-pen"></i></button> ';
+            }
+
+            if ($canAfiliar) {
+                if ((int)$camara->estado_confecam === 1) {
+                    $btns .= '<button class="btn btn-outline-danger btn-sm rounded-pill desafiliar-camara" title="Desafiliar" data-id="' . $camara->id . '"><i class="fas fa-user-minus"></i></button> ';
+                } else {
+                    $btns .= '<button class="btn btn-outline-success btn-sm rounded-pill reafiliar-camara" title="Afiliar" data-id="' . $camara->id . '"><i class="fas fa-user-plus"></i></button> ';
+                }
+            }
+
+            $btns .= '</div>';
+            if ($btns === '<div class="d-flex justify-content-center align-items-center gap-2"></div>') {
+                $btns = '—';
+            }
 
             return [
-                'fecha_ingreso' => $camara->fecha_ingreso,
-                'ruc' => $camara->ruc,
-                'razon_social' => $camara->razon_social,
+                'fecha_ingreso'              => $camara->fecha_ingreso,
+                'ruc'                        => $camara->ruc,
+                'razon_social'               => $camara->razon_social,
                 'cedula_representante_legal' => $camara->cedula_representante_legal,
-                'representante_legal' => $representante_legal,
-                'fecha_desafiliacion' => $fecha_desafiliacion,
-                'motivo_desafiliacion' => $motivo_desafiliacion,
-                'estado' => $estado,
-                'btn' => '<div class="d-flex justify-content-center align-items-center gap-2">' .
-                    '<a class="btn btn-outline-primary btn-sm rounded-pill" title="Archivos" href="' . route('admin.camara.documentos', ['camara' => $camara->id]) . '"> &nbsp;<i class="fas fa-folder-open"></i>&nbsp; </a>' .
-                    '<button class="btn btn-outline-warning mb-3 btn-sm rounded-pill open-modal" title="Modificar" data-id="' . $camara->id . '"><i class="fas fa-pen"></i>&nbsp;</button>' .
-                    $botonAfiliacion .
-                    // '<button class="btn btn-outline-danger btn-sm rounded-pill mb-3 btn-eliminar" title="Eliminar" data-id="' . $camara->id . '"><i class="fas fa-trash"></i></button>' .
-                    '</div>'
+                'representante_legal'        => $representante_legal,
+                'fecha_desafiliacion'        => (int)$camara->estado_confecam === 0 ? ($camara->fecha_desafiliacion ?? '') : '',
+                'motivo_desafiliacion'       => (int)$camara->estado_confecam === 0 ? ($camara->motivo_desafiliacion ?? '') : '',
+                'estado'                     => $estadoBadge,
+                'btn'                        => $btns,
             ];
         });
 
-        $json_data = [
-            "draw" => intval($request->input('draw')),
-            "recordsTotal" => DB::table('camaras')->count(),
-            "recordsFiltered" => $totalFiltered,
-            "data" => $data
-        ];
-
-        return response()->json($json_data);
+        return response()->json([
+            "draw"            => intval($request->input('draw')),
+            "recordsTotal"    => $recordsTotal,
+            "recordsFiltered" => $recordsFiltered,
+            "data"            => $data,
+        ]);
     }
-
 
     public function registrar_camara(Request $request)
     {
+        // Policy: solo si puede crear cámaras (Superadmin o permiso Crear)
+        $this->authorize('create', Camara::class);
+
+        // Validación (ajusta reglas según tus restricciones reales)
+        $request->validate([
+            'fecha_ingreso'               => ['required', 'date_format:d/m/Y'],
+            'ruc'                         => ['required', 'string', 'max:13', 'unique:camaras,ruc'],
+            'razon_social'                => ['required', 'string', 'max:255'],
+            'cedula_representante_legal'  => ['required', 'regex:/^\d{10}$/'],
+            'nombres_representante_legal' => ['required', 'string', 'max:255'],
+            'apellidos_representante_legal' => ['required', 'string', 'max:255'],
+            'telefono_representante_legal' => ['nullable', 'string', 'max:50'],
+            'correo_representante_legal'  => ['required', 'email', 'max:255', 'unique:users,email'], // creas un user
+            'cargo_representante_legal'   => ['nullable', 'string', 'max:255'],
+            'direccion_representante_legal' => ['nullable', 'string', 'max:255'],
+
+            'fecha_registro'              => ['required', 'date_format:d/m/Y'],
+            'fecha_constitucion'          => ['required', 'date_format:d/m/Y'],
+            'tipo_regimen'                => ['required'],
+            'agente_retencion'            => ['required'],
+            'contribuyente_especial'      => ['required'],
+            'pais'                        => ['required', 'integer', 'exists:paises,id'],
+            'provincia'                   => ['required', 'integer', 'exists:provincias,id'],
+            'canton'                      => ['required', 'integer', 'exists:cantones,id'],
+            'parroquia'                   => ['required', 'integer', 'exists:parroquias,id'],
+            'calle'                       => ['required', 'string', 'max:255'],
+            'manzana'                     => ['nullable', 'string', 'max:255'],
+            'numero'                      => ['nullable', 'string', 'max:255'],
+            'interseccion'                => ['nullable', 'string', 'max:255'],
+            'referencia'                  => ['nullable', 'string', 'max:255'],
+
+            'actividad_economica_seleccionados' => ['nullable', 'string'], // "1,2,3"
+
+            'file'                        => ['nullable', 'file', 'max:10240'], // logo
+            'archivos.*'                  => ['nullable', 'file', 'max:10240'], // documentos (cada uno)
+            'titulos'                     => ['nullable', 'array'],
+            'titulos.*'                   => ['nullable', 'string', 'max:255'],
+        ], [
+            'correo_representante_legal.unique' => 'El correo del representante ya existe como usuario.',
+            'cedula_representante_legal.regex'  => 'La cédula debe tener 10 dígitos.',
+        ]);
+
         DB::beginTransaction();
         try {
-            // Convertir fecha_ingreso al formato MySQL (YYYY-MM-DD)
-            $fechaIngreso = \Carbon\Carbon::createFromFormat('d/m/Y', $request->input('fecha_ingreso'))->format('Y-m-d');
+            // Fechas al formato MySQL
+            $fechaIngreso      = \Carbon\Carbon::createFromFormat('d/m/Y', $request->input('fecha_ingreso'))->format('Y-m-d');
+            $fechaRegistro     = \Carbon\Carbon::createFromFormat('d/m/Y', $request->input('fecha_registro'))->format('Y-m-d');
+            $fechaConstitucion = \Carbon\Carbon::createFromFormat('d/m/Y', $request->input('fecha_constitucion'))->format('Y-m-d');
 
-            $rutaLogo = 'default/default_logo.png'; // Ruta por defecto al logo
-
-            // Manejo del archivo de logo si existe
+            // Logo (opcional)
+            $rutaLogo = 'default/default_logo.png';
             if ($request->hasFile('file')) {
-                $ruc = $request->input('ruc');
-                $archivoLogo = $request->file('file');
+                $ruc          = $request->input('ruc');
+                $archivoLogo  = $request->file('file');
                 $nombreArchivo = "{$ruc}." . $archivoLogo->getClientOriginalExtension();
-
-                // Crear carpeta con el nombre del RUC y guardar el archivo
-                $rutaLogo = "logos/{$ruc}/{$nombreArchivo}";
+                $rutaLogo     = "logos/{$ruc}/{$nombreArchivo}";
                 $archivoLogo->storeAs("logos/{$ruc}", $nombreArchivo, 'public');
             }
 
-
-            // Crear registro en la base de datos
+            // Crear Cámara
             $camara = Camara::create([
-                'logo' => $rutaLogo,
-                'fecha_ingreso' => $fechaIngreso, // Usar fecha convertida
-                'ruc' => strtoupper($request->input('ruc')),
-                'razon_social' => strtoupper($request->input('razon_social')),
-                'cedula_representante_legal' => strtoupper($request->input('cedula_representante_legal')),
-                'nombres_representante_legal' => strtoupper($request->input('nombres_representante_legal')),
+                'logo'                         => $rutaLogo,
+                'fecha_ingreso'                => $fechaIngreso,
+                'ruc'                          => strtoupper($request->input('ruc')),
+                'razon_social'                 => strtoupper($request->input('razon_social')),
+                'cedula_representante_legal'   => strtoupper($request->input('cedula_representante_legal')),
+                'nombres_representante_legal'  => strtoupper($request->input('nombres_representante_legal')),
                 'apellidos_representante_legal' => strtoupper($request->input('apellidos_representante_legal')),
                 'telefono_representante_legal' => strtoupper($request->input('telefono_representante_legal')),
-                'correo_representante_legal' => strtoupper($request->input('correo_representante_legal')),
-                'cargo_representante_legal' => strtoupper($request->input('cargo_representante_legal')),
+                'correo_representante_legal'   => strtolower($request->input('correo_representante_legal')),
+                'cargo_representante_legal'    => strtoupper($request->input('cargo_representante_legal')),
                 'direccion_representante_legal' => strtoupper($request->input('direccion_representante_legal')),
-                'estado' => 2
+                'estado'                       => 2, // conservé tu valor
             ]);
 
-            $fechaRegistro = \Carbon\Carbon::createFromFormat('d/m/Y', $request->input('fecha_registro'))->format('Y-m-d');
-            $fechaConstitucion = \Carbon\Carbon::createFromFormat('d/m/Y', $request->input('fecha_constitucion'))->format('Y-m-d');
-
-
-            $actividadesEconomicasSeleccionadas = $request->input('actividad_economica_seleccionados', '');
-            // Convertir la cadena en un array (si no está vacío)
-            $actividadesEconomicasSeleccionadasArray = $actividadesEconomicasSeleccionadas ? array_map('intval', explode(',', $actividadesEconomicasSeleccionadas)) : [];
+            // Dato tributario
+            $actividades = $request->input('actividad_economica_seleccionados', '');
+            $actividadesArray = $actividades ? array_map('intval', explode(',', $actividades)) : [];
 
             DatoTributario::create([
-                'id_camara' => $camara->id,
-                'tipo_regimen' => strtoupper($request->input('tipo_regimen')),
-                'fecha_registro_sri' => $fechaRegistro,
-                'fecha_constitucion' => $fechaConstitucion,
-                'agente_retencion' => strtoupper($request->input('agente_retencion')),
+                'id_camara'             => $camara->id,
+                'tipo_regimen'          => strtoupper($request->input('tipo_regimen')),
+                'fecha_registro_sri'    => $fechaRegistro,
+                'fecha_constitucion'    => $fechaConstitucion,
+                'agente_retencion'      => strtoupper($request->input('agente_retencion')),
                 'contribuyente_especial' => strtoupper($request->input('contribuyente_especial')),
-                'id_pais' => $request->input('pais'),
-                'id_provincia' => $request->input('provincia'),
-                'id_canton' => $request->input('canton'),
-                'id_parroquia' => $request->input('parroquia'),
-                'calle' => strtoupper($request->input('calle')),
-                'manzana' => strtoupper($request->input('manzana')),
-                'numero' => strtoupper($request->input('numero')),
-                'interseccion' => strtoupper($request->input('interseccion')),
-                'referencia' => strtoupper($request->input('referencia')),
-                'actividades_economicas' =>  json_encode($actividadesEconomicasSeleccionadasArray)
+                'id_pais'               => $request->input('pais'),
+                'id_provincia'          => $request->input('provincia'),
+                'id_canton'             => $request->input('canton'),
+                'id_parroquia'          => $request->input('parroquia'),
+                'calle'                 => strtoupper($request->input('calle')),
+                'manzana'               => strtoupper($request->input('manzana')),
+                'numero'                => strtoupper($request->input('numero')),
+                'interseccion'          => strtoupper($request->input('interseccion')),
+                'referencia'            => strtoupper($request->input('referencia')),
+                'actividades_economicas' => json_encode($actividadesArray),
             ]);
 
-            $user= User::create([
-                'name' => strtoupper($request->input('razon_social')),
-                'email' => strtoupper($request->input('correo_representante_legal')),
-                'username' => strtoupper($request->input('ruc')),
-                'password' => bcrypt('1234'),
-                'estado' => 1
+            // Crear usuario Administrador por defecto de la cámara
+            $user = User::create([
+                'name'      => strtoupper($request->input('razon_social')),
+                'email'     => strtolower($request->input('correo_representante_legal')),
+                'username'  => $request->input('cedula_representante_legal'), // cédula (10 dígitos)
+                'password'  => bcrypt('1234'),
+                'estado'    => 1,
+                'camara_id' => $camara->id,
             ]);
 
-            if (Role::where('name', 'Operador')->exists()) {
-                $user->assignRole('Operador');
+            // Asignar rol en el team correcto
+            $registrar = app(PermissionRegistrar::class);
+            $prevTeam  = $registrar->getPermissionsTeamId();
+            $registrar->setPermissionsTeamId($camara->id);
+
+            if (Role::where('name', 'Administrador')->exists()) {
+                $user->assignRole('Administrador');
             }
 
-            // Si vinieron archivos desde el flujo de creación, guárdalos ahora
+            $registrar->setPermissionsTeamId($prevTeam);
+            app(PermissionRegistrar::class)->forgetCachedPermissions();
+
+            // Subida de documentos iniciales (opcional)
             if ($request->hasFile('archivos')) {
                 $ruc = $camara->ruc;
 
@@ -265,17 +366,10 @@ class CamaraController extends Controller
                         continue;
                     }
 
-                    // 1) Validación por tamaño de archivo (10 MB)
-                    Validator::make(['file' => $file], [
-                        'file' => 'file|max:10240', // 10 MB
-                    ], [
-                        'file.max' => 'El archivo supera el tamaño permitido de 10 MB.',
-                    ])->validate();
-
-                    // 2) Valida por EXTENSIÓN (robusto en Windows)
+                    // Validación por extensión (extra a la regla max)
                     $ext = strtolower($file->getClientOriginalExtension());
-                    $allowedExt = ['pdf', 'jpg', 'jpeg', 'png', 'doc', 'docx', 'xls', 'xlsx', 'csv', 'ppt', 'pptx'];
-                    if (!in_array($ext, $allowedExt, true)) {
+                    $allowed = ['pdf', 'jpg', 'jpeg', 'png', 'doc', 'docx', 'xls', 'xlsx', 'csv', 'ppt', 'pptx'];
+                    if (!in_array($ext, $allowed, true)) {
                         throw ValidationException::withMessages([
                             'file' => 'Formato no permitido. Aceptados: pdf, jpg, jpeg, png, doc, docx, xls, xlsx, csv, ppt, pptx.',
                         ]);
@@ -283,18 +377,16 @@ class CamaraController extends Controller
 
                     $titulo   = trim($request->input("titulos.$tipoId", 'Documento'));
                     $slug     = Str::slug($titulo) ?: 'documento';
-                    $ext      = strtolower($file->getClientOriginalExtension());
                     $ts       = now()->format('YmdHis');
                     $dir      = "documentos/camaras/{$ruc}";
                     $filename = "{$slug}_{$ts}.{$ext}";
                     $path     = "{$dir}/{$filename}";
 
-                    //Ruta del archivo: storage/app/public/documentos/camaras/{ruc}/{filename}
-                    $file->storeAs("documentos/camaras/{$ruc}", $filename, 'public');
+                    $file->storeAs($dir, $filename, 'public');
 
                     DocumentoCamara::create([
                         'id_camara'         => $camara->id,
-                        'id_tipo_documento' => (int)$tipoId,
+                        'id_tipo_documento' => (int) $tipoId,
                         'url'               => $path,
                         'nombre'            => $file->getClientOriginalName(),
                         'titulo'            => $titulo,
@@ -307,43 +399,35 @@ class CamaraController extends Controller
             return response()->json([
                 'success' => true,
                 'message' => 'Cámara creada correctamente.',
-                'data'    => ['id_camara' => $camara->id]
-            ], 200);
+                'data'    => ['id_camara' => $camara->id],
+            ], 201);
         } catch (\Illuminate\Database\QueryException $e) {
             Log::error($e);
             DB::rollBack();
 
             if ($e->getCode() == 23000) {
                 $errorMessage = $e->getMessage();
-                Log::error("Mensaje de error SQL: " . $errorMessage); // Depurar mensaje completo
-
-                // Analizar el mensaje para determinar el índice violado
-                if (preg_match("/Duplicate entry '.*' for key '(?:.*\.)?([^']+)'/", $errorMessage, $matches)) {
-                    $indexName = $matches[1]; // Nombre del índice que falló (sin el prefijo de tabla)
-
-                    // Mapear el índice con el campo correspondiente
+                if (preg_match("/Duplicate entry '.*' for key '(?:.*\.)?([^']+)'/", $errorMessage, $m)) {
+                    $indexName = $m[1] ?? '';
                     $fieldMap = [
-                        'users_email_unique' => 'email',
-                        'users_username_unique' => 'username',
-                        'camaras_ruc_unique' => 'RUC',
-                        // Ajusta los nombres de índices según los resultados del diagnóstico
+                        'users_email_unique'     => 'email',
+                        'users_username_unique'  => 'username',
+                        'camaras_ruc_unique'     => 'RUC',
                     ];
-
                     if (isset($fieldMap[$indexName])) {
-                        $fieldName = $fieldMap[$indexName];
                         return response()->json([
-                            'error' => "El valor ingresado para el campo '{$fieldName}' ya existe en el sistema.",
-                            'debug' => $errorMessage // Incluye el mensaje completo para depuración en ambiente de desarrollo
+                            'error' => "El valor ingresado para el campo '{$fieldMap[$indexName]}' ya existe en el sistema.",
+                            'debug' => $errorMessage
                         ], 422);
                     }
                 }
-
                 return response()->json([
                     'error' => 'Se ha producido un error de restricción única en la base de datos.',
-                    'debug' => $errorMessage // Incluye el mensaje completo para depuración en ambiente de desarrollo
+                    'debug' => $errorMessage
                 ], 422);
             }
-            return response()->json(['error' => 'Error al registrar la cámara_(): ' . $e->getMessage()], 500);
+
+            return response()->json(['error' => 'Error al registrar la cámara: ' . $e->getMessage()], 500);
         } catch (\Exception $e) {
             Log::error($e);
             DB::rollBack();
@@ -351,88 +435,87 @@ class CamaraController extends Controller
         }
     }
 
-    public function eliminar_camara($id)
-    {
-        try {
-            DB::beginTransaction();
+    // public function eliminar_camara($id)
+    // {
+    //     try {
+    //         DB::beginTransaction();
 
-            // Buscar la cámara
-            $camara = Camara::find($id);
-            if (!$camara) {
-                return response()->json([
-                    'success' => false,
-                    'error'   => 'Cámara no encontrada.'
-                ], 404);
-            }
+    //         // Buscar la cámara
+    //         $camara = Camara::find($id);
+    //         if (!$camara) {
+    //             return response()->json([
+    //                 'success' => false,
+    //                 'error'   => 'Cámara no encontrada.'
+    //             ], 404);
+    //         }
 
-            // Si ya está inactiva, responder
-            if ((int)$camara->estado === 0) {
-                DB::commit();
-                return response()->json([
-                    'success' => true,
-                    'message' => 'La cámara ya estaba inactiva.'
-                ], 200);
-            }
+    //         // Si ya está inactiva, responder
+    //         if ((int)$camara->estado === 0) {
+    //             DB::commit();
+    //             return response()->json([
+    //                 'success' => true,
+    //                 'message' => 'La cámara ya estaba inactiva.'
+    //             ], 200);
+    //         }
 
-            // Desactivar cámara
-            $camara->estado = 0;
-            $camara->save();
+    //         // Desactivar cámara
+    //         $camara->estado = 0;
+    //         $camara->save();
 
-            // Desactivar usuario asociado (si existe)
-            $usuario = User::where('username', $camara->ruc)->first();
-            if ($usuario) {
-                $usuario->estado = 0;
-                $usuario->save();
-            }
+    //         // Desactivar usuario asociado (si existe)
+    //         $usuario = User::where('username', $camara->ruc)->first();
+    //         if ($usuario) {
+    //             $usuario->estado = 0;
+    //             $usuario->save();
+    //         }
 
-            DB::commit();
+    //         DB::commit();
 
-            return response()->json([
-                'success' => true,
-                'message' => 'Cámara eliminada correctamente.'
-            ], 200);
-        } catch (\Throwable $e) {
-            DB::rollBack();
-            Log::error($e);
+    //         return response()->json([
+    //             'success' => true,
+    //             'message' => 'Cámara eliminada correctamente.'
+    //         ], 200);
+    //     } catch (\Throwable $e) {
+    //         DB::rollBack();
+    //         Log::error($e);
 
-            return response()->json([
-                'success' => false,
-                'error'   => 'Error al eliminar la cámara: ' . $e->getMessage()
-            ], 500);
-        }
-    }
+    //         return response()->json([
+    //             'success' => false,
+    //             'error'   => 'Error al eliminar la cámara: ' . $e->getMessage()
+    //         ], 500);
+    //     }
+    // }
 
 
     public function detalle_camara($id)
     {
-        // Buscar la cámara por ID
         $camara = Camara::find($id);
-
         if (!$camara) {
             return response()->json(['error' => 'Registro no encontrado'], 404);
         }
 
-        // Convertir el modelo Camara a un array
+        // Policy
+        $this->authorize('view', $camara);
+
         $camaraArray = $camara->toArray();
 
-        // Buscar el DatoTributario relacionado
+        // Dato tributario
         $datoTributario = DatoTributario::where('id_camara', $id)->first();
-
-        // Si existe un DatoTributario, agregarlo al array de respuesta
         if ($datoTributario) {
             $camaraArray['dato_tributario'] = $datoTributario->toArray();
         }
 
+        // Logs
         $logCamaraIns = LogActivity::with('user')->where('record_id', $id)->where('table_name', 'camaras')->where('action', 'insert')->get();
         $logCamaraMod = LogActivity::with('user')->where('record_id', $id)->where('table_name', 'camaras')->where('action', 'update')->get();
 
         $logCamaraIns = $logCamaraIns->map(function ($log) {
             return [
                 'created_at' => $log->created_at,
-                'user_id' => $log->user_id,
-                'user' => [
-                    'name' => $log->user->name,
-                    'email' => $log->user->email,
+                'user_id'    => $log->user_id,
+                'user'       => [
+                    'name'     => $log->user->name,
+                    'email'    => $log->user->email,
                     'username' => $log->user->username
                 ]
             ];
@@ -441,10 +524,10 @@ class CamaraController extends Controller
         $logCamaraMod = $logCamaraMod->map(function ($log) {
             return [
                 'created_at' => $log->created_at,
-                'user_id' => $log->user_id,
-                'user' => [
-                    'name' => $log->user->name,
-                    'email' => $log->user->email,
+                'user_id'    => $log->user_id,
+                'user'       => [
+                    'name'     => $log->user->name,
+                    'email'    => $log->user->email,
                     'username' => $log->user->username
                 ]
             ];
@@ -455,96 +538,114 @@ class CamaraController extends Controller
             'update' => $logCamaraMod ?? null
         ];
 
-
-        // Convertir el modelo Camara a un array
         $camaraArray = array_merge($camaraArray, $logCamara);
 
-
-        // Contar los registros en Establecimiento relacionados con esta cámara
+        // KPIs de establecimientos
         $totalEstablecimientos = Establecimiento::where('id_camara', $id)->count();
-
-        // Contar los registros de estado igual a 1 y estado igual a 2
         $estado1 = Establecimiento::where('id_camara', $id)->where('estado', 1)->count();
         $estado2 = Establecimiento::where('id_camara', $id)->where('estado', 2)->count();
 
-        // Agregar la información de los establecimientos al array de respuesta
         $camaraArray['establecimientos'] = [
-            'total' => $totalEstablecimientos,
-            'estado_1' => $estado1,
-            'estado_2' => $estado2
+            'total'     => $totalEstablecimientos,
+            'estado_1'  => $estado1,
+            'estado_2'  => $estado2
         ];
 
-        // Devolver la respuesta JSON
         return response()->json($camaraArray);
     }
 
+
     public function modificar_camara(Request $request)
     {
-
         try {
             DB::beginTransaction();
 
-            // 1. Recibir actividades económicas desde el select múltiple
-            $actividadesEconomicasSeleccionadasArray = $request->input('actividad_economica_mod', []);
-            $actividadesEconomicasSeleccionadasArray = array_map('intval', $actividadesEconomicasSeleccionadasArray);
-
-            Log::info("Actividades económicas seleccionadas (mod):", $actividadesEconomicasSeleccionadasArray);
-
-            // 2. Convertir fecha_ingreso al formato MySQL (YYYY-MM-DD)
-            $fechaIngreso = \Carbon\Carbon::createFromFormat('d/m/Y', $request->input('fecha_ingreso_mod'))->format('Y-m-d');
-
-            // 3. Buscar el registro existente por ID
+            // 0) Cámara y Policy
             $camara = Camara::find($request->input('camara_id'));
             if (!$camara) {
                 return response()->json(['error' => 'La cámara no existe.'], 404);
             }
+            $this->authorize('update', $camara);
 
-            $oldRuc = $camara->ruc; // ← RUC anterior en BD
-            $newRuc = preg_replace('/\D/', '', (string) $request->input('ruc_mod')); // solo dígitos
+            // 1) Validaciones mínimas (ajusta si deseas más)
+            $request->validate([
+                'fecha_ingreso_mod'                => ['required', 'date_format:d/m/Y'],
+                'ruc_mod'                          => ['required', 'string', 'max:13', "unique:camaras,ruc,{$camara->id}"],
+                'razon_social_mod'                 => ['required', 'string', 'max:255'],
+                'cedula_representante_legal_mod'   => ['required', 'regex:/^\d{10}$/'],
+                'nombres_representante_legal_mod'  => ['required', 'string', 'max:255'],
+                'apellidos_representante_legal_mod' => ['required', 'string', 'max:255'],
+                'telefono_representante_legal_mod' => ['nullable', 'string', 'max:50'],
+                'correo_representante_legal_mod'   => ['required', 'email', 'max:255'],
+                'cargo_representante_legal_mod'    => ['nullable', 'string', 'max:255'],
+                'direccion_representante_legal_mod' => ['nullable', 'string', 'max:255'],
 
-            $rutaLogo = $camara->logo; // Ruta por defecto al logo
+                'fecha_registro_mod'               => ['required', 'date_format:d/m/Y'],
+                'fecha_constitucion_mod'           => ['required', 'date_format:d/m/Y'],
+                'tipo_regimen_mod'                 => ['required'],
+                'agente_retencion_mod'             => ['required'],
+                'contribuyente_especial_mod'       => ['required'],
+                'pais_mod'                         => ['required', 'integer', 'exists:paises,id'],
+                'provincia_mod'                    => ['required', 'integer', 'exists:provincias,id'],
+                'canton_mod'                       => ['required', 'integer', 'exists:cantones,id'],
+                'parroquia_mod'                    => ['required', 'integer', 'exists:parroquias,id'],
+                'calle_mod'                        => ['required', 'string', 'max:255'],
+                'manzana_mod'                      => ['nullable', 'string', 'max:255'],
+                'numero_mod'                       => ['nullable', 'string', 'max:255'],
+                'interseccion_mod'                 => ['nullable', 'string', 'max:255'],
+                'referencia_mod'                   => ['nullable', 'string', 'max:255'],
 
-            // 4. Manejo del archivo de logo si existe
-            if ($request->hasFile('file_mod')) {
-                $ruc = $newRuc;
-                $archivoLogo = $request->file('file_mod');
-                $nombreArchivo = "{$ruc}." . $archivoLogo->getClientOriginalExtension();
+                'actividad_economica_mod'          => ['array'], // [1,2,3]
+                'actividad_economica_mod.*'        => ['integer'],
 
-                // Crear carpeta con el nombre del RUC y guardar el archivo
-                $rutaLogo = "logos/{$ruc}/{$nombreArchivo}";
-                $archivoLogo->storeAs("logos/{$ruc}", $nombreArchivo, 'public');
-            }
-
-            // 5. Actualizar los campos del registro existente
-            $camara->update([
-                'logo' => $rutaLogo,
-                'fecha_ingreso' => $fechaIngreso,
-                'ruc' => $newRuc,
-                'razon_social' => strtoupper($request->input('razon_social_mod')),
-                'cedula_representante_legal' => strtoupper($request->input('cedula_representante_legal_mod')),
-                'nombres_representante_legal' => strtoupper($request->input('nombres_representante_legal_mod')),
-                'apellidos_representante_legal' => strtoupper($request->input('apellidos_representante_legal_mod')),
-                'telefono_representante_legal' => strtoupper($request->input('telefono_representante_legal_mod')),
-                'correo_representante_legal' => strtolower($request->input('correo_representante_legal_mod')),
-                'cargo_representante_legal' => strtoupper($request->input('cargo_representante_legal_mod')),
-                'direccion_representante_legal' => strtoupper($request->input('direccion_representante_legal_mod')),
-                'estado' => 1
+                'file_mod'                         => ['nullable', 'file', 'max:10240'],
+            ], [
+                'cedula_representante_legal_mod.regex' => 'La cédula debe tener 10 dígitos.',
+                'ruc_mod.unique'                       => 'El RUC ya existe.',
             ]);
 
-            // 6. Convertir fechas al formato MySQL (YYYY-MM-DD)
-            $fechaRegistro = \Carbon\Carbon::createFromFormat('d/m/Y', $request->input('fecha_registro_mod'))->format('Y-m-d');
+            // 2) Fechas
+            $fechaIngreso      = \Carbon\Carbon::createFromFormat('d/m/Y', $request->input('fecha_ingreso_mod'))->format('Y-m-d');
+            $fechaRegistro     = \Carbon\Carbon::createFromFormat('d/m/Y', $request->input('fecha_registro_mod'))->format('Y-m-d');
             $fechaConstitucion = \Carbon\Carbon::createFromFormat('d/m/Y', $request->input('fecha_constitucion_mod'))->format('Y-m-d');
 
-            // 7. Buscar DatoTributario relacionado
+            // 3) Datos previos para actualizar usuario luego
+            $oldEmailRep = strtolower($camara->correo_representante_legal ?? '');
+            $oldCedRep   = preg_replace('/\D/', '', (string) $camara->cedula_representante_legal);
+
+            // 4) Logo (opcional)
+            $newRuc = preg_replace('/\D/', '', (string) $request->input('ruc_mod'));
+            $rutaLogo = $camara->logo;
+            if ($request->hasFile('file_mod')) {
+                $archivoLogo   = $request->file('file_mod');
+                $nombreArchivo = "{$newRuc}." . $archivoLogo->getClientOriginalExtension();
+                $rutaLogo      = "logos/{$newRuc}/{$nombreArchivo}";
+                $archivoLogo->storeAs("logos/{$newRuc}", $nombreArchivo, 'public');
+            }
+
+            // 5) Update Cámara
+            $camara->update([
+                'logo'                         => $rutaLogo,
+                'fecha_ingreso'                => $fechaIngreso,
+                'ruc'                          => $newRuc,
+                'razon_social'                 => strtoupper($request->input('razon_social_mod')),
+                'cedula_representante_legal'   => strtoupper($request->input('cedula_representante_legal_mod')),
+                'nombres_representante_legal'  => strtoupper($request->input('nombres_representante_legal_mod')),
+                'apellidos_representante_legal' => strtoupper($request->input('apellidos_representante_legal_mod')),
+                'telefono_representante_legal' => strtoupper($request->input('telefono_representante_legal_mod')),
+                'correo_representante_legal'   => strtolower($request->input('correo_representante_legal_mod')),
+                'cargo_representante_legal'    => strtoupper($request->input('cargo_representante_legal_mod')),
+                'direccion_representante_legal' => strtoupper($request->input('direccion_representante_legal_mod')),
+                'estado'                       => 1
+            ]);
+
+            // 6) Update DatoTributario
             $datoTributario = DatoTributario::where('id_camara', $camara->id)->first();
             if (!$datoTributario) {
                 return response()->json(['error' => 'Los datos tributarios no existen.'], 404);
             }
 
-            // Log antes
-            Log::info('DT antes:', ['old' => $datoTributario->getOriginal('actividades_economicas')]);
-
-            // 8. Actualizar DatoTributario (sin mass-assignment para aislar problemas)
+            $actividadesEconomicasSeleccionadasArray = array_map('intval', $request->input('actividad_economica_mod', []));
             $datoTributario->tipo_regimen           = $request->input('tipo_regimen_mod');
             $datoTributario->fecha_registro_sri     = $fechaRegistro;
             $datoTributario->fecha_constitucion     = $fechaConstitucion;
@@ -560,69 +661,80 @@ class CamaraController extends Controller
             $datoTributario->interseccion           = strtoupper($request->input('interseccion_mod'));
             $datoTributario->referencia             = strtoupper($request->input('referencia_mod'));
             $datoTributario->actividades_economicas = json_encode($actividadesEconomicasSeleccionadasArray);
+            $datoTributario->save();
 
-            $dirtyBefore = $datoTributario->isDirty('actividades_economicas'); // debería ser true
-            $saved = $datoTributario->save();
-
-            $datoTributario->refresh();
-            Log::info('DT después:', [
-                'dirtyBefore' => $dirtyBefore,
-                'saved'       => $saved,
-                'new'         => $datoTributario->actividades_economicas
-            ]);
-
-            // 9. Actualizar establecimientos relacionados
+            // 7) Cascada a Establecimientos (como tenías)
             $establecimientos = Establecimiento::where('id_camara', $camara->id)->get();
             foreach ($establecimientos as $establecimiento) {
-                $old = $establecimiento->actividades_economicas;
                 $establecimiento->actividades_economicas = json_encode($actividadesEconomicasSeleccionadasArray);
                 $establecimiento->save();
-                Log::info('Estab act. econ. actualizado', [
-                    'id'  => $establecimiento->id,
-                    'old' => $old,
-                    'new' => $establecimiento->actividades_economicas,
-                ]);
             }
 
-            // 10. Actualizar usuario relacionado
-            // Buscar por RUC ANTERIOR (username anterior); si no existe, intenta por RUC NUEVO
-            $usuario = User::where('username', $oldRuc)->lockForUpdate()->first();
+            // 8) Actualizar el usuario Administrador “principal” de esta cámara
+            //    (ya no usamos RUC; ahora username = cédula)
+            $newCed  = preg_replace('/\D/', '', (string) $request->input('cedula_representante_legal_mod'));
+            $newMail = strtolower($request->input('correo_representante_legal_mod'));
+            $newName = strtoupper($request->input('razon_social_mod'));
+
+            // Fijar team para role() → cámara actual
+            $pr = app(PermissionRegistrar::class);
+            $prevTeam = $pr->getPermissionsTeamId();
+            $pr->setPermissionsTeamId($camara->id);
+
+            // Candidato: admin de esta cámara que coincida por cédula o email anteriores
+            $usuario = User::where('camara_id', $camara->id)
+                ->role('Administrador')
+                ->where(function ($q) use ($oldCedRep, $oldEmailRep) {
+                    if ($oldCedRep)   $q->orWhere('username', $oldCedRep);
+                    if ($oldEmailRep) $q->orWhere('email', $oldEmailRep);
+                })
+                ->orderBy('id', 'asc')
+                ->lockForUpdate()
+                ->first();
+
+            // Si no se encontró por coincidencia, toma algún Administrador de la cámara (el más antiguo)
             if (!$usuario) {
-                $usuario = User::where('username', $newRuc)->lockForUpdate()->first();
+                $usuario = User::where('camara_id', $camara->id)
+                    ->role('Administrador')
+                    ->orderBy('id', 'asc')
+                    ->lockForUpdate()
+                    ->first();
             }
+
+            // Restaurar team
+            $pr->setPermissionsTeamId($prevTeam);
 
             if ($usuario) {
-                $nuevoNombre = strtoupper($request->input('razon_social_mod'));
-                $nuevoEmail  = strtolower($request->input('correo_representante_legal_mod')); // emails en minúsculas
-                $nuevoUser   = $newRuc; // exactamente 13 dígitos
-
-                // Verificar unicidad de email si cambia
-                if (!empty($nuevoEmail) && $nuevoEmail !== strtolower($usuario->email)) {
-                    $emailEnUso = User::where('email', $nuevoEmail)
-                        ->where('id', '!=', $usuario->id)
-                        ->exists();
+                // Chequear unicidad de email si cambia
+                if ($newMail && strtolower($usuario->email) !== $newMail) {
+                    $emailEnUso = User::where('email', $newMail)->where('id', '!=', $usuario->id)->exists();
                     if ($emailEnUso) {
                         DB::rollBack();
                         return response()->json(['error' => 'El correo ya está en uso por otro usuario.'], 422);
                     }
                 }
 
-                // Verificar unicidad de username (RUC) si cambia
-                if ($nuevoUser !== $usuario->username) {
-                    $userEnUso = User::where('username', $nuevoUser)
-                        ->where('id', '!=', $usuario->id)
-                        ->exists();
+                // Chequear unicidad de username (cédula) si cambia
+                if ($newCed && $usuario->username !== $newCed) {
+                    if (!preg_match('/^\d{10}$/', $newCed)) {
+                        DB::rollBack();
+                        return response()->json(['error' => 'La cédula del representante debe tener 10 dígitos.'], 422);
+                    }
+                    $userEnUso = User::where('username', $newCed)->where('id', '!=', $usuario->id)->exists();
                     if ($userEnUso) {
                         DB::rollBack();
-                        return response()->json(['error' => 'El RUC ya está asignado a otro usuario.'], 422);
+                        return response()->json(['error' => 'La cédula ya está registrada como usuario.'], 422);
                     }
                 }
 
-                // Actualizar usuario
-                $usuario->name     = $nuevoNombre;
-                $usuario->email    = $nuevoEmail ?: $usuario->email; // no pisar con vacío
-                $usuario->username = $nuevoUser;
+                // Actualizar campos del usuario Admin de la cámara
+                $usuario->name     = $newName;
+                $usuario->email    = $newMail ?: $usuario->email;
+                $usuario->username = $newCed ?: $usuario->username;
                 $usuario->save();
+            } else {
+                Log::warning('No se encontró usuario Administrador principal para la cámara', ['camara_id' => $camara->id]);
+                // Si prefieres, aquí podrías crear uno nuevo… pero por ahora lo dejamos en log.
             }
 
             DB::commit();
@@ -635,41 +747,29 @@ class CamaraController extends Controller
             DB::rollBack();
             Log::error($e);
 
-            if ($e->getCode() == 23000) { // Código de error para violaciones de restricción única
+            if ($e->getCode() == 23000) {
                 $errorMessage = $e->getMessage();
-                Log::error("Mensaje de error SQL: " . $errorMessage); // Registro detallado para depuración
-
-                // Analizar el mensaje para determinar el índice violado
                 if (preg_match("/Duplicate entry '.*' for key '(?:.*\.)?([^']+)'/", $errorMessage, $matches)) {
-                    $indexName = $matches[1]; // Extraer el nombre del índice violado
-
-                    // Mapear el índice con el campo correspondiente
+                    $indexName = $matches[1] ?? '';
                     $fieldMap = [
-                        'users_email_unique' => 'email',
-                        'users_username_unique' => 'username',
-                        'camaras_ruc_unique' => 'RUC',
-                        // Agrega más índices según tu esquema de base de datos
+                        'users_email_unique'     => 'email',
+                        'users_username_unique'  => 'username',
+                        'camaras_ruc_unique'     => 'RUC',
                     ];
-
                     if (isset($fieldMap[$indexName])) {
-                        $fieldName = $fieldMap[$indexName];
-
-                        // Respuesta en caso de un valor duplicado
                         return response()->json([
-                            'error' => "El valor ingresado para el campo '{$fieldName}' ya existe en el sistema.",
-                            'debug' => app()->isLocal() ? $errorMessage : null // Incluir detalles solo en entornos locales
+                            'error' => "El valor ingresado para el campo '{$fieldMap[$indexName]}' ya existe en el sistema.",
+                            'debug' => app()->isLocal() ? $errorMessage : null
                         ], 422);
                     }
                 }
 
-                // Respuesta genérica si no se puede determinar el campo afectado
                 return response()->json([
                     'error' => 'Se ha producido un error de restricción única en la base de datos.',
-                    'debug' => app()->isLocal() ? $errorMessage : null // Incluir detalles solo en entornos locales
+                    'debug' => app()->isLocal() ? $errorMessage : null
                 ], 422);
             }
 
-            // Respuesta genérica para otros errores de base de datos
             return response()->json([
                 'error' => 'Error al modificar el registro: ' . $e->getMessage()
             ], 500);
@@ -678,103 +778,78 @@ class CamaraController extends Controller
             Log::error($e);
             return response()->json([
                 'error' => 'Error al modificar la Cámara: ' . $e->getMessage(),
-                'debug' => app()->isLocal() ? $e->getMessage() : null // Incluir detalles solo en entornos locales
+                'debug' => app()->isLocal() ? $e->getMessage() : null
             ], 500);
         }
     }
 
+
     public function desafiliar_camara(Request $request)
     {
         try {
+            $data = Validator::make($request->all(), [
+                'camara_id'           => ['required', 'integer', 'exists:camaras,id'],
+                'motivo'              => ['required', 'string', 'max:255'],
+                'fecha_desafiliacion' => ['required', 'date_format:d/m/Y'],
+            ])->validate();
 
-            $validator = Validator::make($request->all(), [
-                'camara_id' => 'required|integer',
-                'motivo' => 'required|string|max:255',
-                'fecha_desafiliacion' => 'required|string',
-            ]);
-            if ($validator->fails()) {
-                return response()->json(['message' => $validator->errors()->first()], 422);
-            }
-            $data = $validator->validated();
-            DB::beginTransaction();
+            $camara = Camara::find($data['camara_id']);
+            $this->authorize('affiliate', $camara); // Policy: Superadmin o permiso + misma cámara
 
-            //$colaborador = Colaborador::find($id);
-            $camaraId = $data['camara_id'];
-            $motivo = $data['motivo'];
-            $fecha_desafiliacion = $data['fecha_desafiliacion'];
-            $camara = Camara::where('id', $camaraId)->first();
-
-            if (!$camara) {
-                return response()->json(['error' => 'Cámara no encontrada'], 404);
+            if ((int)$camara->estado_confecam === 0) {
+                return response()->json(['message' => 'La cámara ya está desafiliada.'], 422);
             }
 
-            $fecha_desafiliacion = \Carbon\Carbon::createFromFormat('d/m/Y', $data['fecha_desafiliacion'])->format('Y-m-d');
+            DB::transaction(function () use ($camara, $data) {
+                $fecha = \Carbon\Carbon::createFromFormat('d/m/Y', $data['fecha_desafiliacion'])->format('Y-m-d');
 
+                $camara->update([
+                    'estado_confecam'      => 0,
+                    'fecha_desafiliacion'  => $fecha,
+                    'motivo_desafiliacion' => $data['motivo'],
+                ]);
+            });
 
-            // Cambiar el valor del campo 'activo' a 0
-            $camara->estado_confecam = 0;
-            $camara->fecha_desafiliacion = $fecha_desafiliacion;
-            $camara->motivo_desafiliacion = $motivo;
-            $camara->save();
-
-            DB::commit();
-
-            //return response()->json(['success' => 'Socio por Cámara desafiliado correctamente']);
             return response()->json(['message' => 'Cámara desafiliada correctamente'], 200);
-        } catch (\Exception $e) {
+        } catch (\Throwable $e) {
             Log::error($e);
-            DB::rollBack();
-            //return response()->json(['error' => 'Error al eliminar el Socio por Cámara: ' . $e->getMessage()], 500);
-            return response()->json(
-                [
-                    'error' => $e->getMessage(),
-                    'message' => 'Error al desafiliar la Cámara',
-                ],
-                500
-            );
+            return response()->json([
+                'error'   => $e->getMessage(),
+                'message' => 'Error al desafiliar la Cámara',
+            ], 500);
         }
     }
+
 
     public function reafiliar_camara(Request $request)
     {
         try {
+            $data = Validator::make($request->all(), [
+                'camara_id' => ['required', 'integer', 'exists:camaras,id'],
+            ])->validate();
 
-            $validator = Validator::make($request->all(), [
-                'camara_id' => 'required|integer',
-            ]);
-            if ($validator->fails()) {
-                return response()->json(['message' => $validator->errors()->first()], 422);
-            }
-            $data = $validator->validated();
-            DB::beginTransaction();
+            $camara = Camara::find($data['camara_id']);
+            $this->authorize('affiliate', $camara); // Policy: Superadmin o permiso + misma cámara
 
-            //$colaborador = Colaborador::find($id);
-            $camaraId = $data['camara_id'];
-            $camara = Camara::where('id', $camaraId)->first();
-
-            if (!$camara) {
-                return response()->json(['error' => 'Cámara no encontrado'], 404);
+            if ((int)$camara->estado_confecam === 1) {
+                return response()->json(['message' => 'La cámara ya está afiliada.'], 422);
             }
 
-            // Cambiar el valor del campo 'activo' a 0
-            $camara->estado_confecam = 1;
-            $camara->save();
+            DB::transaction(function () use ($camara) {
+                $camara->update([
+                    'estado_confecam'      => 1,
+                    'fecha_desafiliacion'  => null,
+                    'motivo_desafiliacion' => null,
+                ]);
+            });
 
-            DB::commit();
-
-            //return response()->json(['success' => 'Socio por Cámara desafiliado correctamente']);
             return response()->json(['message' => 'Cámara reafiliada correctamente a ConfeCam'], 200);
-        } catch (\Exception $e) {
+        } catch (\Throwable $e) {
             Log::error($e);
-            DB::rollBack();
-            //return response()->json(['error' => 'Error al eliminar el Socio por Cámara: ' . $e->getMessage()], 500);
-            return response()->json(
-                [
-                    'error' => $e->getMessage(),
-                    'message' => 'Error al reafiliar al Socio',
-                ],
-                500
-            );
+            return response()->json([
+                'error'   => $e->getMessage(),
+                'message' => 'Error al reafiliar la Cámara',
+            ], 500);
         }
     }
 }

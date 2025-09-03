@@ -36,6 +36,8 @@ class Kernel extends HttpKernel
             \Illuminate\View\Middleware\ShareErrorsFromSession::class,
             \App\Http\Middleware\VerifyCsrfToken::class,
             \Illuminate\Routing\Middleware\SubstituteBindings::class,
+           //\App\Http\Middleware\SetCamaraContext::class, // Middleware para establecer el contexto de cámara
+            \App\Http\Middleware\SetCurrentCamaraContext::class,
         ],
 
         'api' => [
@@ -72,6 +74,6 @@ class Kernel extends HttpKernel
         'role' => \Spatie\Permission\Middleware\RoleMiddleware::class,
         'permission' => \Spatie\Permission\Middleware\PermissionMiddleware::class,
         'check.role' => \App\Http\Middleware\CheckRole::class,
-        'password.change' => \App\Http\Middleware\CheckPasswordChange::class, 
+        'password.change' => \App\Http\Middleware\CheckPasswordChange::class,
     ]; 
 }

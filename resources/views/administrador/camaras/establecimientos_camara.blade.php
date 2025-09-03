@@ -89,9 +89,6 @@
         }
     </style>
 
-    {{-- <script src="https://code.jquery.com/jquery-3.6.0.min.js"></script> --}}
-    {{-- <script src="https://code.jquery.com/ui/1.12.1/jquery-ui.min.js"></script>
-    <script src="https://code.jquery.com/ui/1.12.1/i18n/datepicker-es.js"></script> --}}
 
 
     <div class="container">
@@ -118,8 +115,9 @@
                             <div class="col-md-6">
                                 <div class="row">
                                     <div class="col-md-12">
-                                        <!-- <button class="btn btn-primary mb-3" data-toggle="modal" data-target="#ModalEstablecimiento">Agregar Nuevo Registro</button> -->
-                                        <button id="abrirModal" class="btn btn-primary mb-3">Agregar Nuevo Registro</button>
+                                        @can('Camaras - Establecimientos - Crear')
+                                            <button id="abrirModal" class="btn btn-primary mb-3">Agregar Nuevo Registro</button>
+                                        @endcan
 
                                     </div>
                                 </div>
@@ -128,16 +126,20 @@
                                 <div class="row">
                                     <div class="col-md-12">
                                         <select id="camara" name="id_camara" data-plugin-selectTwo
-                                            class="form-control populate"
-                                            data-plugin-options='{"placeholder":"Seleccione una Cámara","allowClear": {{ $lockSelect ? 'false' : 'true' }} }'
-                                            @if ($lockSelect) disabled @endif>
-                                            <option value=""></option>
+                                            class="form-control populate" data-plugin-options='@json(['placeholder' => 'Seleccione una Cámara', 'allowClear' => !$lockSelect])'
+                                            @disabled($lockSelect)>
+                                            @unless ($lockSelect)
+                                                <option value=""></option>
+                                            @endunless
+
                                             @foreach ($camarasSelect as $id => $descripcion)
-                                                <option value="{{ $id }}" @selected($selectedCameraId && $id == $selectedCameraId)>
+                                                <option value="{{ $id }}"
+                                                    {{ (int) $selectedCameraId === (int) $id ? 'selected' : '' }}>
                                                     {{ $descripcion }}
                                                 </option>
                                             @endforeach
                                         </select>
+
                                         @if ($lockSelect && $selectedCameraId)
                                             {{-- Como el select está disabled, enviamos el valor en un hidden --}}
                                             <input type="hidden" id="id_camara_hidden" name="id_camara"
@@ -206,27 +208,6 @@
                                     <input type="hidden" id="camaraHidden" name="camaraHidden" value="">
                                 </div>
                             </div>
-                            <!-- <div class="row">
-                                    <div class="col-md-2">
-                                        Secuencial
-                                    </div>
-                                    <div class="col-md-4">
-                                        <select id="num_establecimiento" name="num_establecimiento" class="form-control populate">
-                                            <option value=-1>Seleccionar</option>
-                                            @foreach ($num_establecimiento as $id => $nombre)
-    <option value={{ $id }}>
-                                                    {{ $nombre }}
-                                                </option>
-    @endforeach
-                                        </select>
-                                    </div>
-                                    <div class="col-md-2">
-                                        &nbsp;
-                                    </div>
-                                    <div class="col-md-4">
-                                        &nbsp;
-                                    </div>
-                                </div>-->
                             <div class="row">
                                 &nbsp;
                             </div>
@@ -887,7 +868,6 @@
 
     <script src="https://code.jquery.com/jquery-3.5.1.slim.min.js"></script>
     <script src="https://cdn.jsdelivr.net/npm/bootstrap@4.5.3/dist/js/bootstrap.bundle.min.js"></script>
-
     <script src="https://code.jquery.com/jquery-1.11.1.min.js"></script>
     <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
 
@@ -904,6 +884,51 @@
             let actividadesEconomicas = @json($actividadesEconomicas);
             let camaras = @json($camaras);
             let actividadesDisponibles = null;
+            let lastHydratedCamId = null;
+
+            function getCamaraIdEffective() {
+                // Prioriza el hidden cuando el select está bloqueado
+                return ($('#id_camara_hidden').length ? $('#id_camara_hidden').val() : $('#camara').val());
+            }
+
+            // Rellena actividadesDisponibles y las opciones de los selects Mod / New
+            function hydrateActividadesDisponibles(camId) {
+                if (!camId) return;
+                if (String(lastHydratedCamId) === String(camId) && Array.isArray(actividadesDisponibles) &&
+                    actividadesDisponibles.length) {
+                    return; // ya hidratado para esta cámara
+                }
+
+                const cam = (camaras || []).find(c => String(c.id) === String(camId));
+                let ids = [];
+                try {
+                    ids = JSON.parse(cam?.datos_tributarios?.actividades_economicas || '[]');
+                } catch (_) {
+                    ids = [];
+                }
+
+                const opts = ids
+                    .map(id => ({
+                        id: parseInt(id),
+                        descripcion: actividadesEconomicas[id]
+                    }))
+                    .filter(x => !!x.descripcion);
+
+                // Rellena ambos selects de actividades
+                const $new = $('#actividad_economica').empty();
+                const $mod = $('#actividad_economica_mod').empty();
+                opts.forEach(a => {
+                    $new.append(`<option value="${a.id}">${a.descripcion}</option>`);
+                    $mod.append(`<option value="${a.id}">${a.descripcion}</option>`);
+                });
+
+                actividadesDisponibles = opts;
+                lastHydratedCamId = String(camId);
+
+                // refresca select2
+                $('#actividad_economica').val(null).trigger('change');
+                $('#actividad_economica_mod').val(null).trigger('change');
+            }
 
             Swal.fire({
                 title: 'Cargando',
@@ -925,7 +950,8 @@
                     data: function(d) {
                         d.start = d.start || 0;
                         d.length = d.length || 10;
-                        d.id_camara = ($('#id_camara_hidden').length ? $('#id_camara_hidden').val() : $('#camara').val());
+                        d.id_camara = ($('#id_camara_hidden').length ? $('#id_camara_hidden').val() : $(
+                            '#camara').val());
                     },
                     error: function(error) {
                         console.error("Error al cargar los datos: ", error);
@@ -993,6 +1019,9 @@
                         allowOutsideClick: false
                     });
                 } else {
+                    // 👇 NUEVO: hidrata actividades para la cámara efectiva (aunque el select esté bloqueado)
+                    hydrateActividadesDisponibles(camaraSeleccionada);
+
                     // Mostrar el nombre de la cámara seleccionada en el modal
                     $('#nombreCamaraSeleccionada').text(nombreCamaraSeleccionada);
 
@@ -1368,10 +1397,6 @@
                 $(this).val($(this).val().toUpperCase());
             });
 
-            /*$('#telefono1').on('input', function() {
-                // Convierte el valor del campo a mayúsculas
-                $(this).val($(this).val().toUpperCase());
-            });*/
 
             $('#telefono1').on('input', function() {
                 let value = $(this).val();
@@ -1385,10 +1410,6 @@
                 $(this).val(value);
             });
 
-            /*$('#telefono2').on('input', function() {
-                // Convierte el valor del campo a mayúsculas
-                $(this).val($(this).val().toUpperCase());
-            });*/
 
             $('#telefono2').on('input', function() {
                 let value = $(this).val();
@@ -1402,10 +1423,6 @@
                 $(this).val(value);
             });
 
-            /*$('#telefono3').on('input', function() {
-                // Convierte el valor del campo a mayúsculas
-                $(this).val($(this).val().toUpperCase());
-            });*/
 
             $('#telefono3').on('input', function() {
                 let value = $(this).val();
@@ -1484,11 +1501,6 @@
                 }
             });
 
-            /*$('#telefono1_mod').on('input', function() {
-                // Convierte el valor del campo a mayúsculas
-                $(this).val($(this).val().toUpperCase());
-            });*/
-
             $('#telefono1_mod').on('input', function() {
                 let value = $(this).val();
                 // Eliminar todos los caracteres no numéricos excepto el guion
@@ -1501,10 +1513,6 @@
                 $(this).val(value);
             });
 
-            /*$('#telefono2_mod').on('input', function() {
-                // Convierte el valor del campo a mayúsculas
-                $(this).val($(this).val().toUpperCase());
-            });*/
 
             $('#telefono2_mod').on('input', function() {
                 let value = $(this).val();
@@ -1518,10 +1526,6 @@
                 $(this).val(value);
             });
 
-            /*$('#telefono3_mod').on('input', function() {
-                // Convierte el valor del campo a mayúsculas
-                $(this).val($(this).val().toUpperCase());
-            });*/
 
             $('#telefono3_mod').on('input', function() {
                 let value = $(this).val();
@@ -1792,7 +1796,7 @@
                 }
 
                 if (!/^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}$/.test($('#email_contacto')
-                .val())) {
+                        .val())) {
                     /*$("#error-correo").show();
                     isValid = false;*/
                     $("#error-correo-contacto").show();
@@ -1851,7 +1855,7 @@
                                 icon: 'error',
                                 title: 'Error',
                                 text: errors
-                                .error, // Mostrar el mensaje enviado desde el servidor
+                                    .error, // Mostrar el mensaje enviado desde el servidor
                                 confirmButtonText: 'Aceptar',
                                 allowOutsideClick: false,
                                 showConfirmButton: true
@@ -2077,12 +2081,11 @@
 
 
             // Delegar el evento de clic al documento para asegurar que funcione con elementos dinámicos
+            const showUrlTmpl = "{{ route('admin.detalle_establecimiento', ['id' => '__ID__']) }}";
             $(document).on('click', '.open-modal', function() {
                 var button = $(this);
                 var establecimientoId = button.data('id');
-                //let establecimiento_camara_selected = $('#camaraHiddenMod').val(); 
 
-                //$('#carga').show();
                 Swal.fire({
                     title: 'Cargando',
                     text: 'Por favor espere',
@@ -2102,10 +2105,13 @@
 
 
                 $.ajax({
-                    url: "{{ route('admin.detalle_establecimiento', ':id') }}".replace(':id',
-                        establecimientoId),
+                    url: showUrlTmpl.replace('__ID__', establecimientoId),
                     method: 'GET',
                     success: function(response) {
+                        const camIdEffective = getCamaraIdEffective() || response.id_camara;
+                        hydrateActividadesDisponibles(camIdEffective);
+
+
                         establecimiento_camara_selected = response;
 
                         var establecimientoId = $('#establecimiento_id');
@@ -2188,15 +2194,13 @@
                         Numero.val(response.numero);
                         Interseccion.val(response.interseccion);
                         Referencia.val(response.referencia);
-                        //Correo.val(response.correo.toLowerCase());
                         Correo.val((response.correo ?? "").toLowerCase());
                         Telefono1.val(response.telefono1);
                         Telefono2.val(response.telefono2);
                         Telefono3.val(response.telefono3);
                         NombresContacto.val(response.nombres_contacto);
                         ApellidosContacto.val(response.apellidos_contacto);
-                        TelefonoContacto.val(response
-                        .telefono_contacto); - //EmailContacto.val(response.email_contacto.toLowerCase());
+                        TelefonoContacto.val(response.telefono_contacto);
                         EmailContacto.val((response.email_contacto ?? "").toLowerCase());
 
                         // Limpia la lista visual y el array
@@ -2230,6 +2234,10 @@
                                 actividadesEstablecimiento = actividadesEstablecimiento
                                     .filter(id => actividadesDisponibles.some(actividad =>
                                         parseInt(actividad.id) === parseInt(id)));
+                                // const disponiblesIds = (actividadesDisponibles || []).map(a =>
+                                //     parseInt(a.id));
+                                // actividadesEstablecimiento = (actividadesEstablecimiento || [])
+                                //     .filter(id => disponiblesIds.includes(parseInt(id)));
                                 actividadesEstablecimiento.forEach(function(id) {
                                     id = parseInt(id);
                                     // Obtener el texto de la opción seleccionada
@@ -2285,7 +2293,6 @@
             });
 
             $('#btn-close').on('click', function() {
-                // Aquí puedes añadir la lógica para enviar el formulario modificado
                 $('#ModalModificarEstablecimiento').modal('hide'); // Cerrar el modal después de guardar
             });
 
@@ -2737,17 +2744,79 @@
                 //$('#carga').hide();
             });
 
+            // $(document).on('click', '.delete-establecimiento', async function() {
+            //     var button = $(this);
+            //     var establecimientoId = button.data('id');
+
+
+            //     const result = await Swal.fire({
+            //         title: '¿Está seguro de que desea eliminar este registro?',
+            //         text: "Esta acción no se puede deshacer.",
+            //         icon: 'warning',
+            //         showCancelButton: true,
+            //         confirmButtonColor: '#d33',
+            //         cancelButtonColor: '#3085d6',
+            //         confirmButtonText: 'Aceptar',
+            //         cancelButtonText: 'Cancelar',
+            //         allowOutsideClick: false,
+            //     });
+            //     console.log(result); // Verifica que se haya confirmado la eliminación
+
+
+            //     if (result.isConfirmed) {
+            //         Swal.fire({
+            //             title: 'Cargando',
+            //             text: 'Por favor espere',
+            //             icon: 'info',
+            //             allowOutsideClick: false,
+            //             didOpen: () => {
+            //                 Swal.showLoading()
+            //             }
+            //         });
+            //         //alert('Eliminar');
+            //         $.ajax({
+            //             url: "{{ route('admin.eliminar_establecimiento', ':id') }}".replace(
+            //                 ':id', establecimientoId),
+            //             method: 'POST',
+            //             data: {
+            //                 _token: '{{ csrf_token() }}'
+            //             },
+            //             success: function(response) {
+            //                 Swal.close();
+            //                 Swal.fire({
+            //                     icon: 'success',
+            //                     title: 'Éxito',
+            //                     text: 'Registro eliminado correctamente.',
+            //                     confirmButtonText: 'Aceptar',
+            //                     allowOutsideClick: false
+            //                 });
+            //                 location.reload();
+            //             },
+            //             error: function(xhr, status, error) {
+            //                 console.error(xhr.responseText);
+            //                 Swal.fire({
+            //                     icon: 'error',
+            //                     title: 'Error',
+            //                     text: 'Hubo un problema al eliminar el Registro.',
+            //                     confirmButtonText: 'Aceptar',
+            //                     allowOutsideClick: false
+            //                 });
+            //             }
+            //         });
+            //     } else {
+            //         // El usuario canceló la eliminación
+            //         console.log('Eliminación cancelada por el usuario.');
+            //     }
+            // });
+
+            const deleteUrlTmpl = "{{ route('admin.eliminar_establecimiento', ['id' => '__ID__']) }}";
+
             $(document).on('click', '.delete-establecimiento', async function() {
-                var button = $(this);
-                var establecimientoId = button.data('id');
-
-                // Mostrar la confirmación antes de proceder con la eliminación
-                //var confirmDelete = confirm('¿Está seguro de que desea eliminar este registro?'); 
-
+                const establecimientoId = $(this).data('id');
 
                 const result = await Swal.fire({
                     title: '¿Está seguro de que desea eliminar este registro?',
-                    text: "Esta acción no se puede deshacer.",
+                    text: 'Esta acción no se puede deshacer.',
                     icon: 'warning',
                     showCancelButton: true,
                     confirmButtonColor: '#d33',
@@ -2756,56 +2825,61 @@
                     cancelButtonText: 'Cancelar',
                     allowOutsideClick: false,
                 });
-                console.log(result); // Verifica que se haya confirmado la eliminación
 
+                if (!result.isConfirmed) return;
 
-                if (result.isConfirmed) {
-                    Swal.fire({
-                        title: 'Cargando',
-                        text: 'Por favor espere',
-                        icon: 'info',
-                        allowOutsideClick: false,
-                        didOpen: () => {
-                            Swal.showLoading()
-                        }
-                    });
-                    //alert('Eliminar');
-                    $.ajax({
-                        url: "{{ route('admin.eliminar_establecimiento', ':id') }}".replace(
-                            ':id', establecimientoId),
-                        method: 'POST',
-                        data: {
-                            _token: '{{ csrf_token() }}' // Asegúrate de incluir el token CSRF
-                        },
-                        success: function(response) {
-                            //alert('Registro eliminado correctamente.');
-                            Swal.close();
-                            //alert(res.success); // Mostrar el mensaje de éxito en un alert
-                            Swal.fire({
-                                icon: 'success', // Cambiado a 'success' para mostrar un mensaje positivo
-                                title: 'Éxito',
-                                text: 'Registro eliminado correctamente.',
-                                confirmButtonText: 'Aceptar',
-                                allowOutsideClick: false
-                            });
-                            location.reload();
-                        },
-                        error: function(xhr, status, error) {
-                            console.error(xhr.responseText);
-                            //alert('Hubo un problema al eliminar el Registro.');
+                Swal.fire({
+                    title: 'Cargando',
+                    text: 'Por favor espere',
+                    icon: 'info',
+                    allowOutsideClick: false,
+                    didOpen: () => Swal.showLoading(),
+                });
+
+                $.ajax({
+                    url: deleteUrlTmpl.replace('__ID__', establecimientoId),
+                    type: 'DELETE',
+                    headers: {
+                        'X-CSRF-TOKEN': '{{ csrf_token() }}'
+                    },
+                    success: function(res) {
+                        Swal.close();
+                        Swal.fire({
+                            icon: 'success',
+                            title: 'Éxito',
+                            text: res?.message ||
+                                'Registro eliminado correctamente.',
+                            confirmButtonText: 'Aceptar',
+                            allowOutsideClick: false
+                        }).then(() => location.reload());
+                    },
+                    error: function(xhr) {
+                        Swal.close();
+
+                        // 403 de Policy
+                        if (xhr.status === 403) {
+                            let msg = 'No tiene permisos para eliminar este registro.';
+                            try {
+                                msg = JSON.parse(xhr.responseText)?.message || msg;
+                            } catch (_) {}
                             Swal.fire({
                                 icon: 'error',
-                                title: 'Error',
-                                text: 'Hubo un problema al eliminar el Registro.',
-                                confirmButtonText: 'Aceptar',
-                                allowOutsideClick: false
+                                title: 'Acceso denegado',
+                                text: msg
                             });
+                            return;
                         }
-                    });
-                } else {
-                    // El usuario canceló la eliminación
-                    console.log('Eliminación cancelada por el usuario.');
-                }
+
+                        Swal.fire({
+                            icon: 'error',
+                            title: 'Error',
+                            text: 'Hubo un problema al eliminar el Registro.',
+                            confirmButtonText: 'Aceptar',
+                            allowOutsideClick: false
+                        });
+                        console.error(xhr.responseText || xhr);
+                    }
+                });
             });
 
             $('#pais').change(function() {

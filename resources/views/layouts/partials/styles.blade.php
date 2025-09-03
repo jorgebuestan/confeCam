@@ -1,41 +1,39 @@
-<!-- Web Fonts -->
-<link href="https://fonts.googleapis.com/css?family=Poppins:300,400,500,600,700,800|Shadows+Into+Light" rel="stylesheet"
-    type="text/css">
+<!-- Fuentes (opcional) -->
+<link href="https://fonts.googleapis.com/css2?family=Poppins:wght@300;400;500;600;700;800&family=Shadows+Into+Light&display=swap" rel="stylesheet">
 
-<!-- Vite (Tailwind + Alpine o personalizados) -->
+<!-- Tu CSS y JS con Vite (si lo necesitas en esta vista) -->
 @vite(['resources/css/app.css', 'resources/js/app.js'])
 
-<!-- Core Vendor CSS -->
+<!-- Bootstrap 5 (CSS) -->
 <link rel="stylesheet" href="{{ URL::asset('porto/vendor/bootstrap/css/bootstrap.css') }}" />
-<link rel="stylesheet" href="{{ URL::asset('porto/vendor/animate/animate.compat.css') }}">
+
+<!-- Iconografía (elige las que uses) -->
 <link rel="stylesheet" href="{{ URL::asset('porto/vendor/font-awesome/css/all.min.css') }}" />
-<link rel="stylesheet" href="{{ URL::asset('porto/vendor/boxicons/css/boxicons.min.css') }}" />
-<link rel="stylesheet" href="{{ URL::asset('porto/vendor/elusive-icons/css/elusive-icons.css') }}" />
+{{-- <link rel="stylesheet" href="{{ URL::asset('porto/vendor/boxicons/css/boxicons.min.css') }}" /> --}}
+{{-- <link rel="stylesheet" href="{{ URL::asset('porto/vendor/elusive-icons/css/elusive-icons.css') }}" /> --}}
 
-<!-- jQuery UI y Popups -->
-<link rel="stylesheet" href="{{ URL::asset('porto/vendor/jquery-ui/jquery-ui.css') }}" />
-<link rel="stylesheet" href="{{ URL::asset('porto/vendor/jquery-ui/jquery-ui.theme.css') }}" />
-<link rel="stylesheet" href="{{ URL::asset('porto/vendor/magnific-popup/magnific-popup.css') }}" />
+<!-- jQuery UI (solo si lo usas) –– elige UNA fuente, local o CDN (no ambas) -->
+{{-- LOCAL: --}}
+{{-- <link rel="stylesheet" href="{{ URL::asset('porto/vendor/jquery-ui/jquery-ui.css') }}" /> --}}
+{{-- O CDN: --}}
+<link rel="stylesheet" href="https://code.jquery.com/ui/1.13.2/themes/base/jquery-ui.css">
 
-<!-- Bootstrap plugins -->
-
-<link rel="stylesheet" href="{{ URL::asset('porto/vendor/bootstrap-multiselect/css/bootstrap-multiselect.css') }}" />
-
-<!-- Select2-->
+<!-- Select2 -->
 <link rel="stylesheet" href="{{ URL::asset('porto/vendor/select2/css/select2.css') }}" />
 <link rel="stylesheet" href="{{ URL::asset('porto/vendor/select2-bootstrap-theme/select2-bootstrap.min.css') }}" />
 
-
-<!-- DataTables -->
+<!-- DataTables Bootstrap 5 -->
 <link rel="stylesheet" href="{{ URL::asset('porto/vendor/datatables/media/css/dataTables.bootstrap5.css') }}" />
 
-<!-- Notificaciones y gráficos -->
+<!-- Plugins que NO necesitas para este módulo, mejor NO cargarlos -->
+<link rel="stylesheet" href="{{ URL::asset('porto/vendor/magnific-popup/magnific-popup.css') }}" />
 <link rel="stylesheet" href="{{ URL::asset('porto/vendor/pnotify/pnotify.custom.css') }}" />
 <link rel="stylesheet" href="{{ URL::asset('porto/vendor/morris/morris.css') }}" />
+<link rel="stylesheet" href="{{ URL::asset('porto/vendor/bootstrap-multiselect/css/bootstrap-multiselect.css') }}" />
 
-<!-- Lightbox CDN -->
-<link href="https://cdnjs.cloudflare.com/ajax/libs/lightbox2/2.11.3/css/lightbox.min.css" rel="stylesheet">
-<script src="https://cdnjs.cloudflare.com/ajax/libs/lightbox2/2.11.3/js/lightbox.min.js"></script>
+<!-- Lightbox: SOLO CSS si lo usas; el JS va en el bloque de scripts, no aquí -->
+{{-- <link href="https://cdnjs.cloudflare.com/ajax/libs/lightbox2/2.11.3/css/lightbox.min.css" rel="stylesheet"> --}}
+
 <style>
     .dashed-line {
         border-left: 1px dashed #000;

@@ -12,11 +12,12 @@ use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
+use Illuminate\Auth\Access\AuthorizationException;
 
 class DocumentoCamaraController extends Controller
 {
 
-    public function index(Camara $camara)
+    /*public function index(Camara $camara)
     {
         $tiposDocumento = TipoDocumento::orderBy('descripcion')->get();
 
@@ -24,48 +25,9 @@ class DocumentoCamaraController extends Controller
             'camara' => $camara,
             'tiposDocumento' => $tiposDocumento,
         ]);
-    }
-
-    // Endpoint JSON que la vista usa para cargar la grilla por obligación
-    /*public function listarPorTipo(Request $request, Camara $camara)
-    {
-        $tipoId = (int) $request->input('tipo_id');
-        if (!$tipoId) {
-            return response()->json(['items' => []]);
-        }
-
-        // Tipos de documentos que permiten SOLO UN archivo
-        $TIPOS_SINGLE = [1, 2, 5, 6]; // Cedula, Escritura, Nombramiento, RUC
-        $permiteMultiple = !in_array($tipoId, $TIPOS_SINGLE, true);
-
-        $docs = DocumentoCamara::where('id_camara', $camara->id)
-            ->where('id_tipo_documento', $tipoId)
-            ->where('estado', 1)
-            ->orderByDesc('created_at')
-            ->get(['id', 'titulo', 'nombre', 'url', 'created_at']);
-
-        $items = $docs->map(function ($d) {
-            $ext = strtolower(pathinfo($d->url, PATHINFO_EXTENSION));
-            return [
-                'id'    => $d->id,
-                'titulo' => $d->titulo,
-                'nombre' => $d->nombre,
-                'url'   => Storage::url($d->url), // para abrir directo
-                'ext'   => $ext,
-                'fecha' => optional($d->created_at)->format('Y-m-d H:i'),
-                'full_url'  => asset('storage/' . $d->url),
-            ];
-        });
-
-        return response()->json([
-            'items' => $items,
-            'permite_multiple' => $permiteMultiple,
-        ]);
     }*/
 
-
-    //
-    public function documentos_camara($id)
+    /*public function documentos_camara($id)
     {
         $camara = Camara::findOrFail($id);
         $camaraId = $camara->id;
@@ -83,7 +45,7 @@ class DocumentoCamaraController extends Controller
             'administrador.camaras.maestro_camaras.index',
             compact('camaraId', 'cedula', 'escrituras', 'estatutos', 'fotos', 'nombramiento', 'ruc', 'solicitud', 'varios')
         );
-    }
+    }*/
 
 
     // public function ver_doc_camara($id_file)
@@ -139,157 +101,51 @@ class DocumentoCamaraController extends Controller
     }
 
 
-    public function registrar_documento_camara(Request $request)
+    public function index(Camara $camara)
     {
-        // 1) Validación robusta
-        $request->validate([
-            'id_camara'      => 'required|integer|exists:camaras,id',
-            'tipoDoc'        => 'required|integer|exists:tipo_documento,id',
-            'nombreArchivo'  => 'required|string|min:2|max:255',
-            'file'           => 'required|file|max:10240|mimes:pdf,jpg,jpeg,png,doc,docx,xls,xlsx,csv,ppt,pptx',
-            'replace'        => 'nullable|in:0,1',
-            'replace_id'     => 'nullable|integer'
+        // ✅ Policy: acceso a archivos de esta cámara
+        $this->authorize('viewAny', [DocumentoCamara::class, $camara]);
+
+        $tiposDocumento = TipoDocumento::orderBy('descripcion')->get();
+
+        return view('administrador.camaras.maestro_camaras.documentos_index', [
+            'camara'         => $camara,
+            'tiposDocumento' => $tiposDocumento,
         ]);
-
-        $camara = Camara::findOrFail($request->id_camara);
-        $ruc    = $camara->ruc;
-        $file   = $request->file('file');
-
-        // 2) Armar nombre y ruta
-        $titulo   = trim($request->input('nombreArchivo'));
-        $slug     = Str::slug(Str::limit($titulo, 80, '')) ?: 'documento'; // evita nombres larguísimos
-        $ext      = strtolower($file->getClientOriginalExtension());
-        $ts       = now()->format('YmdHis');
-        $dir      = "documentos/camaras/{$ruc}";
-        $filename = "{$slug}_{$ts}.{$ext}";
-        $path     = "{$dir}/{$filename}";
-
-        // 3) Guardar archivo en disco 'public'
-        $stored = $file->storeAs($dir, $filename, 'public');
-
-        if (!$stored || !Storage::disk('public')->exists($path)) {
-            Log::error('Fallo al guardar archivo de cámara', ['path' => $path]);
-            throw ValidationException::withMessages([
-                'file' => 'No se pudo guardar el archivo en el almacenamiento.'
-            ]);
-        }
-
-        // Info extra para auditoría
-        $mime = $file->getMimeType();
-        $size = Storage::disk('public')->size($path);
-
-        //$isReplace = $request->boolean('replace');
-
-        /*if ($isReplace) {
-            // 4) Reemplazo: subido ya el nuevo archivo, ahora actualizamos DB y BORRAMOS el anterior al final
-            $docAnterior = DocumentoCamara::where('id', $request->input('replace_id'))
-                ->where('id_camara', $camara->id)
-                ->first();
-
-            $oldPath = $docAnterior?->url;
-
-            DB::transaction(function () use ($docAnterior, $camara, $request, $path, $file, $titulo) {
-                if ($docAnterior) {
-                    $docAnterior->url    = $path;
-                    $docAnterior->nombre = $file->getClientOriginalName();
-                    $docAnterior->titulo = $titulo;
-                    $docAnterior->estado = 1;
-                    $docAnterior->save();
-                } else {
-                    DocumentoCamara::create([
-                        'id_camara'         => $camara->id,
-                        'id_tipo_documento' => (int)$request->input('tipoDoc'),
-                        'url'               => $path,
-                        'nombre'            => $file->getClientOriginalName(),
-                        'titulo'            => $titulo,
-                        'estado'            => 1,
-                    ]);
-                }
-            });
-
-            // borrar el anterior FUERA de la transacción (ya que es filesystem)
-            if ($oldPath && Storage::disk('public')->exists($oldPath)) {
-                Storage::disk('public')->delete($oldPath);
-            }
-
-            return response()->json([
-                'success' => true,
-                'message' => 'Documento reemplazado correctamente.',
-                'doc' => [
-                    'id'     => $docAnterior?->id,
-                    'url'    => Storage::url($path), // /storage/...
-                    'nombre' => $file->getClientOriginalName(),
-                    'titulo' => $titulo,
-                    'mime'   => $mime,
-                    'size'   => $size,
-                    'path'   => $path, // interno en el disco 'public' para auditoría
-                ],
-            ], 200);
-        }*/
-
-        // 5) Alta nueva
-        $doc = DB::transaction(function () use ($camara, $request, $path, $file, $titulo) {
-            return DocumentoCamara::create([
-                'id_camara'         => $camara->id,
-                'id_tipo_documento' => (int)$request->input('tipoDoc'),
-                'url'               => $path,
-                'nombre'            => $file->getClientOriginalName(),
-                'titulo'            => $titulo,
-                'estado'            => 1,
-            ]);
-        });
-
-        return response()->json([
-            'success' => true,
-            'message' => 'Documento guardado correctamente.',
-            'doc'     => [
-                'id'     => $doc->id,
-                'tipo_id'    => (int) $doc->id_tipo_documento,
-                'url'    => $doc->url,
-                'public_url' => Storage::url($doc->url),
-                'nombre' => $doc->nombre,
-                'titulo' => $doc->titulo,
-                'mime'   => $mime,
-                'size'   => $size,
-                'path'   => $path,
-            ],
-        ], 201);
     }
 
-
-    /*public function ver_doc_camara($id)
+    // Vista que "pinta" los documentos por tipo (tu flujo actual)
+    public function documentos_camara($id)
     {
-        $doc  = DocumentoCamara::findOrFail($id);
-        $path = ltrim($doc->url, '/'); // ej: "documentos/camaras/0922.../archivo.pdf"
+        $camara = Camara::findOrFail($id);
 
-        // 1) Intenta servir desde el disk('public') -> storage/app/public
-        if (Storage::disk('public')->exists($path)) {
-            // inline (ver en el navegador si el mime lo permite)
-            $fullPath = storage_path('app/public/' . $path);
-            return response()->file($fullPath, [
-                'Content-Disposition' => 'inline; filename="' . basename($path) . '"',
-            ]);
-            // Si prefieres descarga forzada:
-            // return response()->download($fullPath, basename($path));
-        }
+        // ✅ Policy: acceso a archivos de esta cámara
+        $this->authorize('viewAny', [DocumentoCamara::class, $camara]);
 
-        // 2) Fallback para archivos “viejos” en public/storage (por si no están en app/public)
-        $publicPath = public_path('storage/' . $path);
-        if (file_exists($publicPath)) {
-            return response()->file($publicPath, [
-                'Content-Disposition' => 'inline; filename="' . basename($path) . '"',
-            ]);
-            // Para descarga:
-            // return response()->download($publicPath, basename($path));
-        }
+        $camaraId = $camara->id;
 
-        abort(404, 'Archivo no encontrado.');
-    }*/
+        // 👇 Se mantiene tu lógica y nombres de variables
+        $cedula       = DocumentoCamara::where('id_camara', $camaraId)->where('id_tipo_documento', '1')->where('estado', '1')->get();
+        $escrituras   = DocumentoCamara::where('id_camara', $camaraId)->where('id_tipo_documento', '2')->where('estado', '1')->get();
+        $estatutos    = DocumentoCamara::where('id_camara', $camaraId)->where('id_tipo_documento', '3')->where('estado', '1')->get();
+        $fotos        = DocumentoCamara::where('id_camara', $camaraId)->where('id_tipo_documento', '4')->where('estado', '1')->get();
+        $nombramiento = DocumentoCamara::where('id_camara', $camaraId)->where('id_tipo_documento', '5')->where('estado', '1')->get();
+        $ruc          = DocumentoCamara::where('id_camara', $camaraId)->where('id_tipo_documento', '6')->where('estado', '1')->get();
+        $solicitud    = DocumentoCamara::where('id_camara', $camaraId)->where('id_tipo_documento', '7')->where('estado', '1')->get();
+        $varios       = DocumentoCamara::where('id_camara', $camaraId)->where('id_tipo_documento', '8')->where('estado', '1')->get();
 
+        return view(
+            'administrador.camaras.maestro_camaras.index',
+            compact('camaraId', 'cedula', 'escrituras', 'estatutos', 'fotos', 'nombramiento', 'ruc', 'solicitud', 'varios')
+        );
+    }
 
-    // Método que lista documentos por tipo:
+    // Endpoint que devuelve JSON de documentos por tipo (tu método actual)
     public function docsPorTipo(Request $request, Camara $camara)
     {
+        // ✅ Policy: acceso a archivos de esta cámara
+        $this->authorize('viewAny', [DocumentoCamara::class, $camara]);
+
         $tipoId = (int) $request->query('tipo_id');
 
         $items = DocumentoCamara::where('id_camara', $camara->id)
@@ -306,43 +162,179 @@ class DocumentoCamaraController extends Controller
                     'nombre'     => $d->nombre,
                     'titulo'     => $d->titulo,
                     'ext'        => strtolower($ext),
-                    'url'        => $d->url,                          // ruta interna guardada en BD
-                    'public_url' => Storage::url($d->url ?? ''),      // <-- /storage/...
+                    'url'        => $d->url,
+                    'public_url' => Storage::url($d->url ?? ''), // /storage/...
                 ];
-            })->values(); // reindexa a [0,1,2,...]
+            })->values();
 
         return response()->json(['items' => $items]);
     }
 
 
-    public function eliminar_documento_camara($id)
+
+    public function registrar_documento_camara(Request $request)
     {
+        // Validación (usa el nombre real de tu tabla: tipo_documento o tipo_documentos)
+        $request->validate([
+            'id_camara'      => ['required', 'integer', 'exists:camaras,id'],
+            'tipoDoc'        => ['required', 'integer', 'exists:tipo_documento,id'],
+            'nombreArchivo'  => ['required', 'string', 'min:2', 'max:255'],
+            'file'           => ['required', 'file', 'max:10240', 'mimes:pdf,jpg,jpeg,png,doc,docx,xls,xlsx,csv,ppt,pptx'],
+            'replace'        => ['nullable', 'in:0,1'],
+            'replace_id'     => ['nullable', 'integer'],
+        ]);
+
+        $camara = Camara::findOrFail($request->id_camara);
+
+        // ✅ Autorizar con DocumentoCamaraPolicy (no con CamaraPolicy)
+        $this->authorize('create', [DocumentoCamara::class, $camara]);
+
+        $ruc  = $camara->ruc;
+        $file = $request->file('file');
+
+        // Armar nombre y ruta
+        $titulo   = trim($request->input('nombreArchivo'));
+        $slug     = Str::slug(Str::limit($titulo, 80, '')) ?: 'documento';
+        $ext      = strtolower($file->getClientOriginalExtension());
+        $ts       = now()->format('YmdHis');
+        $dir      = "documentos/camaras/{$ruc}";
+        $filename = "{$slug}_{$ts}.{$ext}";
+        $path     = "{$dir}/{$filename}";
+
+        // Guardar archivo
+        $stored = $file->storeAs($dir, $filename, 'public');
+        if (!$stored || !Storage::disk('public')->exists($path)) {
+            Log::error('Fallo al guardar archivo de cámara', ['path' => $path]);
+            throw ValidationException::withMessages([
+                'file' => 'No se pudo guardar el archivo en el almacenamiento.'
+            ]);
+        }
+
+        // Info para respuesta
+        $mime = $file->getMimeType();
+        $size = Storage::disk('public')->size($path);
+
         try {
-            $doc = DocumentoCamara::findOrFail($id);
+            $doc = DB::transaction(function () use ($camara, $request, $path, $file, $titulo) {
+                $tipoId    = (int) $request->input('tipoDoc');
+                $replace   = (int) $request->input('replace', 0) === 1;
+                $replaceId = (int) $request->input('replace_id', 0);
 
-            // El campo "url" debería guardar algo como:
-            // "documentos/camaras/0992543515001/0992543515001_20250221175142.pdf"
-            $relativePath = $doc->url;
+                // Si reemplaza, desactivar el anterior (y autorizar delete sobre él)
+                if ($replace && $replaceId > 0) {
+                    $prev = DocumentoCamara::where('id', $replaceId)
+                        ->where('id_camara', $camara->id)
+                        ->lockForUpdate()
+                        ->first();
 
-            // Ruta absoluta al archivo en storage
-            $fullPath = storage_path('app/public/' . $relativePath);
+                    if ($prev) {
+                        // ✅ Autorizar el "delete" del documento previo según DocumentoCamaraPolicy
+                        $this->authorize('delete', $prev);
 
-            // Eliminar archivo físico si existe
-            if (file_exists($fullPath)) {
-                unlink($fullPath);
-            }
+                        $prev->estado = 0;
+                        $prev->save();
 
-            // Eliminar registro en BD
-            $doc->delete();
+                        // (Opcional) Borrar archivo físico del anterior:
+                        Storage::disk('public')->delete($prev->url);
+                    }
+                }
+
+                return DocumentoCamara::create([
+                    'id_camara'         => $camara->id,
+                    'id_tipo_documento' => $tipoId,
+                    'url'               => $path,
+                    'nombre'            => $file->getClientOriginalName(),
+                    'titulo'            => $titulo,
+                    'estado'            => 1,
+                ]);
+            });
 
             return response()->json([
                 'success' => true,
-                'message' => 'Documento eliminado correctamente.'
-            ]);
-        } catch (\Exception $e) {
+                'message' => 'Documento guardado correctamente.',
+                'doc'     => [
+                    'id'         => $doc->id,
+                    'tipo_id'    => (int) $doc->id_tipo_documento,
+                    'url'        => $doc->url,
+                    'public_url' => Storage::url($doc->url),
+                    'nombre'     => $doc->nombre,
+                    'titulo'     => $doc->titulo,
+                    'mime'       => $mime,
+                    'size'       => $size,
+                    'path'       => $path,
+                ],
+            ], 201);
+        } catch (\Throwable $e) {
+            // Si falla la transacción, limpia el archivo recién subido
+            try {
+                Storage::disk('public')->delete($path);
+            } catch (\Throwable $ignored) {
+            }
+            Log::error('Error en registrar_documento_camara', ['ex' => $e]);
             return response()->json([
                 'success' => false,
-                'message' => 'Error al eliminar el documento: ' . $e->getMessage()
+                'message' => 'No se pudo guardar el documento.',
+                'error'   => config('app.debug') ? $e->getMessage() : null,
+            ], 500);
+        }
+    }
+
+
+
+
+    public function eliminar_documento_camara($id)
+    {
+        try {
+            // 1) Buscar documento
+            $doc = DocumentoCamara::findOrFail($id);
+
+            // 2) Autorización via DocumentoCamaraPolicy@delete
+            //    (Superadmin, o "Ver Todas", o misma cámara + permiso "Camaras - Archivos Camaras - Eliminar")
+            $this->authorize('delete', $doc);
+
+            // 3) Guardar ruta antes de eliminar el registro
+            $relativePath = $doc->url; // p.ej: documentos/camaras/{ruc}/archivo.pdf
+
+            // 4) Eliminar registro en BD
+            $doc->delete();
+
+            // 5) Intentar eliminar archivo físico (no crítico si falla)
+            if (!empty($relativePath)) {
+                try {
+                    Storage::disk('public')->delete($relativePath);
+                } catch (\Throwable $delEx) {
+                    // No rompemos el flujo; dejamos log para revisión
+                    Log::warning('No se pudo eliminar el archivo físico del documento', [
+                        'path' => $relativePath,
+                        'error' => $delEx->getMessage(),
+                    ]);
+                }
+            }
+
+            return response()->json([
+                'success' => true,
+                'message' => 'Documento eliminado correctamente.',
+            ]);
+        } catch (AuthorizationException $e) {
+            return response()->json([
+                'success' => false,
+                'message' => 'No tiene permisos para eliminar este documento.',
+            ], 403);
+        } catch (\Illuminate\Database\Eloquent\ModelNotFoundException $e) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Documento no encontrado.',
+            ], 404);
+        } catch (\Throwable $e) {
+            Log::error('Error al eliminar documento de cámara', [
+                'doc_id' => $id,
+                'error'  => $e->getMessage(),
+            ]);
+
+            return response()->json([
+                'success' => false,
+                'message' => 'Error al eliminar el documento.',
+                'error'   => config('app.debug') ? $e->getMessage() : null,
             ], 500);
         }
     }

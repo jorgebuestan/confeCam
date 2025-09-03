@@ -9,7 +9,7 @@ use App\Traits\LogsActivity;
 class Establecimiento extends Model
 {
     use HasFactory, LogsActivity;
-    protected $table = 'establecimientos'; 
+    protected $table = 'establecimientos';
     protected $fillable = [
         'secuencial',
         'nombre_comercial',
@@ -36,5 +36,10 @@ class Establecimiento extends Model
         'telefono_contacto',
         'email_contacto',
         'estado'
-    ]; 
+    ];
+
+    public function camara()
+    {
+        return $this->belongsTo(Camara::class, 'id_camara');
+    }
 }

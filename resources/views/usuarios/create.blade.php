@@ -27,9 +27,9 @@
                         <div class="col-12 col-md-6">
                             <label for="createUsername" class="form-label">Usuario</label>
                             <input type="text" class="form-control" id="createUsername" name="username"
-                                maxlength="13" inputmode="numeric" pattern="\d{13}" autocomplete="off" required>
+                                maxlength="10" inputmode="numeric" pattern="\d{10}" autocomplete="off" required>
                             <div id="createUsernameError" class="text-danger mt-1" style="display:none;">
-                                El usuario debe ser el RUC de la empresa
+                                El usuario debe ser el número de cédula.
                             </div>
 
                         </div>

@@ -11,6 +11,8 @@ use Illuminate\Notifications\Notifiable;
 use Laravel\Sanctum\HasApiTokens;
 use Spatie\Permission\Traits\HasRoles; // Importa correctamente el trait
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Spatie\Permission\PermissionRegistrar;
+use App\Models\Concerns\ScopesByCamara;
 
 
 class User extends Authenticatable implements AuthorizableContract
@@ -18,6 +20,7 @@ class User extends Authenticatable implements AuthorizableContract
     use HasApiTokens, HasFactory, Notifiable;
     use HasRoles;
     use Authorizable;
+    use ScopesByCamara;
 
     /**
      * The attributes that are mass assignable.
@@ -30,6 +33,7 @@ class User extends Authenticatable implements AuthorizableContract
         'password',
         'username',
         'estado',
+        'camara_id',
     ];
 
     /**
@@ -52,13 +56,22 @@ class User extends Authenticatable implements AuthorizableContract
         'password' => 'hashed',
     ];
 
-     public function camara(): BelongsTo
+    public function camara(): BelongsTo
     {
-        // Si tus nombres siguen la convención (camara_id, tabla camaras), esto basta:
-        return $this->belongsTo(Camara::class, 'camara_id', 'id');
+        // segundo param = FK en users  (camara_id)
+        // tercer param = PK en camaras (por defecto 'id', así que puedes omitirlo)
+        return $this->belongsTo(Camara::class, 'camara_id','id');
     }
 
+    public function getDisplayRolesAttribute()
+    {
+        $pr = app(PermissionRegistrar::class);
+        $prev = $pr->getPermissionsTeamId();
 
+        $pr->setPermissionsTeamId($this->camara_id);
+        $names = $this->getRoleNames()->values(); // Collection
+        $pr->setPermissionsTeamId($prev);
 
-
+        return $names;
+    }
 }

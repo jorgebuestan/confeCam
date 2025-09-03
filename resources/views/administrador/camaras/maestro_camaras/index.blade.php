@@ -30,13 +30,10 @@
 @push('scripts')
     @include('administrador.camaras.maestro_camaras.scripts.utils')
     @include('administrador.camaras.maestro_camaras.scripts')
-    @include('administrador.camaras.maestro_camaras.scripts.datepicker_y_select2')
-    @include('administrador.camaras.maestro_camaras.scripts.tabla')
     @include('administrador.camaras.maestro_camaras.scripts.validaciones')
     @include('administrador.camaras.maestro_camaras.scripts.registro_validaciones')
     @include('administrador.camaras.maestro_camaras.scripts.registro_submit')
     @include('administrador.camaras.maestro_camaras.scripts.ajax_edicion_camara')
     @include('administrador.camaras.maestro_camaras.scripts.ajax_desafiliacion_reafiliacion')
     @include('administrador.camaras.maestro_camaras.scripts.ajax_ubicacion_dinamica')
-    @include('administrador.camaras.maestro_camaras.scripts.ajax_eliminar_camara')
 @endpush

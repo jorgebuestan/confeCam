@@ -29,4 +29,21 @@ class Camara extends Model
     {
         return $this->hasOne(DatoTributario::class, 'id_camara', 'id');
     }
+
+    public function users()
+    {
+        return $this->hasMany(User::class, 'camara_id');
+    }
+
+    // OJO: Establecimientos usa id_camara (no camara_id)
+    public function establecimientos()
+    {
+        return $this->hasMany(Establecimiento::class, 'id_camara');
+    }
+
+    public function documentos()
+    {
+        // DocumentoCamara también usa id_camara
+        return $this->hasMany(DocumentoCamara::class, 'id_camara', 'id');
+    }
 }

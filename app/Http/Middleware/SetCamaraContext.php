@@ -11,22 +11,38 @@ class SetCamaraContext
     public function handle(Request $request, Closure $next)
     {
         $user = $request->user();
+        $reg  = app(PermissionRegistrar::class);
 
-        // Superadmin: acceso global (sin team scope)
-        if ($user && $user->hasRole('Superadministrador')) {
-            app(PermissionRegistrar::class)->setPermissionsTeamId(null);
+        // Invitado: no fijamos team y seguimos (evita 403 en login/assets)
+        if (!$user) {
+            $reg->setPermissionsTeamId(null);
             return $next($request);
         }
 
-        // Admin/Operador/etc.: fijar cámara desde users.id_camara
-        $camaraId = $user?->camara_id;
+        // Superadmin => team global (null)
+        if ($user->hasRole('Superadministrador')) {
+            $reg->setPermissionsTeamId(null);
 
-        if (!$camaraId) {
-            // Seguridad: nadie debería operar sin cámara asignada
+            // ⚠️ muy importante: resetear roles precargados fuera de scope
+            $user->unsetRelation('roles');
+            // (opcional) precargar en scope global si te sirve:
+            // $user->load('roles.permissions');
+
+            return $next($request);
+        }
+
+        // Resto: requiere camara_id
+        if (!$user->camara_id) {
             abort(403, 'Usuario sin cámara asignada.');
         }
 
-        app(PermissionRegistrar::class)->setPermissionsTeamId($camaraId);
+        // Fija el team = cámara activa
+        $reg->setPermissionsTeamId($user->camara_id);
+
+        // ⚠️ resetear cualquier relación 'roles' cargada en otro scope
+        $user->unsetRelation('roles');
+        // (opcional) precargar en el scope correcto para que ya quede listo:
+        $user->load('roles.permissions');
 
         return $next($request);
     }

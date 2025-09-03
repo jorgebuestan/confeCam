@@ -17,62 +17,61 @@
                 </a>
             </li>
 
-            @can('Usuarios - Ver Modulo')
-                    <li>
-                        <details class="group">
-                            <summary
-                                class="flex items-center justify-between text-white hover:bg-gray-700 p-2 rounded-md cursor-pointer">
-                                <span class="flex items-center gap-3">
-                                    <i class="fas fa-users-cog"></i>
-                                    <span>Administrar Usuarios</span>
-                                </span>
-                                <i class="fas fa-chevron-down group-open:rotate-180 transition-transform"></i>
-                            </summary>
-                            <ul class="ml-4 mt-2 space-y-2">
-                                @can('Usuarios - Ver')
-                                    <li>
-                                        <a href="{{ route('usuarios.index') }}" class="block text-gray-300 hover:text-white">
-                                            Usuarios
-                                        </a>
-                                    </li>
-                                @endcan
-                                @can('Roles y Permisos - Ver')
-                                    <li>
-                                        <a href="{{ route('roles.index') }}" class="block text-gray-300 hover:text-white">
-                                            Roles y Permisos
-                                        </a>
-                                    </li>
-                                @endcan
-                            </ul>
-                        </details>
-                    </li>
-            @endcan
-
-            @can('Camaras - Ver Modulo')
+            @can('Administrar Usuarios - Modulo - Ver')
                 <li>
                     <details class="group">
                         <summary
                             class="flex items-center justify-between text-white hover:bg-gray-700 p-2 rounded-md cursor-pointer">
                             <span class="flex items-center gap-3">
-                                <i class="bx bxs-building"></i>
+                                <i class="fas fa-users-cog"></i>
+                                <span>Administrar Usuarios</span>
+                            </span>
+                            <i class="fas fa-chevron-down group-open:rotate-180 transition-transform"></i>
+                        </summary>
+                        <ul class="ml-4 mt-2 space-y-2">
+                            @can('Administrar Usuarios - Usuarios - Ver')
+                                <li>
+                                    <a href="{{ route('usuarios.index') }}"
+                                        class="flex items-center text-gray-300 hover:text-white">
+                                        <i class="fas fa-user mr-2"></i>
+                                        Usuarios
+                                    </a>
+                                </li>
+                            @endcan
+                            @can('Administrar Usuarios - Roles y Permisos - Ver')
+                                <li>
+                                    <a href="{{ route('roles.index') }}" class="block text-gray-300 hover:text-white">
+                                        <i class="fas fa-user-shield mr-2"></i>
+                                        Roles y Permisos
+                                    </a>
+                                </li>
+                            @endcan
+                        </ul>
+                    </details>
+                </li>
+            @endcan
+
+            @can('Camaras - Modulo - Ver')
+                <li>
+                    <details class="group">
+                        <summary
+                            class="flex items-center justify-between text-white hover:bg-gray-700 p-2 rounded-md cursor-pointer">
+                            <span class="flex items-center gap-3">
+                                <i class= "fas fa-building"></i>
                                 <span>Cámaras</span>
                             </span>
                             <i class="fas fa-chevron-down group-open:rotate-180 transition-transform"></i>
                         </summary>
                         <ul class="ml-1 mt-2 space-y-2">
-                            @can('Camaras - Ver Mantenimiento')
+                            @can('Camaras - Mantenimientos - Ver')
                                 <li><a href="{{ route('admin.maestro_camaras') }}"
                                         class="block text-gray-300 hover:text-white">Mantenimiento de Cámaras</a></li>
                             @endcan
-                            @can('Camaras - Ver Establecimientos')
+                            @can('Camaras - Establecimientos - Ver')
                                 <li><a href="{{ route('admin.establecimientos_camara') }}"
                                         class="block text-gray-300 hover:text-white">Establecimientos por Cámara</a></li>
                             @endcan
-                            @can('Camaras - Ver Socios')
-                                <li><a href="{{ route('admin.socios_camara') }}"
-                                        class="block text-gray-300 hover:text-white">Socios por Cámara</a></li>
-                            @endcan
-                            @can('Camaras - Ver Obligaciones')
+                            @can('Camaras - Obligaciones - Ver')
                                 <li><a href="{{ route('admin.obligaciones_establecimientos') }}"
                                         class="block text-gray-300 hover:text-white">Obligaciones por Cámara</a></li>
                             @endcan

@@ -9,103 +9,91 @@ use Spatie\Permission\PermissionRegistrar;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 use App\Http\Requests\UserStoreRequest;
+use App\Http\Requests\UserUpdateRequest;
 use App\Models\Camara;
 
 class UsuarioController extends Controller
 {
-    /*public function index()
-    {
-        $usuarios = User::whereDoesntHave('roles', function ($query) {
-            $query->whereIn('name', ['Superadministrador', 'Administrador']);
-        })->with('roles')->get();
-        // Obtener roles excluyendo Superadministrador y Administrador
-        $roles = Role::whereNotIn('name', ['Superadministrador', 'Administrador'])->pluck('name', 'name');
-
-        //$roles = Role::all();
-
-        return view('usuarios.index', compact('usuarios', 'roles'));
-    }*/
-
-
-    /*public function store(Request $request)
-    {
-        $request->validate([
-            'name'     => 'required|string|max:255',
-            'email'    => 'required|email|unique:users,email',
-            'username' => [
-                'required',
-                'unique:users,username',
-                'regex:/^\d{13}$/', // ← EXACTAMENTE 13 dígitos
-            ],
-            'password' => 'required|min:6|confirmed',
-            'rol'      => 'required|exists:roles,name',
-        ], [
-            'username.regex'   => 'El usuario debe ser el RUC: exactamente 13 dígitos numéricos.',
-            'username.unique'  => 'Este RUC ya está registrado como usuario.',
-            'username.required' => 'El RUC es obligatorio.',
-        ]);
-
-        $user = User::create([
-            'name'     => $request->name,
-            'email'    => $request->email,
-            'username' => $request->username, // ya validado
-            'estado'   => 1,
-            'password' => bcrypt($request->password),
-        ]);
-
-        $user->assignRole($request->rol);
-
-        return response()->json(['success' => true, 'message' => 'Usuario creado correctamente.']);
-    }*/
 
     public function index()
     {
-        $actor   = request()->user();
-        $isSuper = $actor->hasRole('Superadministrador');
+        // Policy (UserPolicy@viewAny)
+        $this->authorize('viewAny', \App\Models\User::class);
 
-        // 1) Listado de usuarios EXCLUYENDO Superadmin/Admin
-        $usuariosQuery = User::query()
+        $actor      = request()->user();
+        $isSuper    = $actor->hasRole('Superadministrador');
+        $canSeeAll  = $isSuper || $actor->hasPermissionTo('Camaras - Modulo - Ver Todas');
+
+        // Cámara seleccionada desde el select (solo si puede ver todas)
+        $selectedCamaraId = $canSeeAll ? (int) request('camara_id', 0) : (int) ($actor->camara_id ?? 0);
+
+        // 1) Usuarios (excluye Superadmin). OJO: NO precargar 'roles' aquí.
+        $usuariosQuery = \App\Models\User::query()
             ->whereDoesntHave('roles', function ($q) {
-                $q->whereIn('name', ['Superadministrador', 'Administrador']);
-            })
-            ->with('roles');
+                $q->whereIn('name', ['Superadministrador']);
+            });
 
-        // Si no tienes aún scope global por cámara, filtra aquí para Admin
-        if (!$isSuper) {
+        if ($canSeeAll) {
+            // Si puede ver todas, aplica filtro si seleccionó una cámara específica (>0)
+            if ($selectedCamaraId > 0) {
+                $usuariosQuery->where('camara_id', $selectedCamaraId);
+            }
+        } else {
+            // Si NO puede ver todas, siempre su cámara
             $usuariosQuery->where('camara_id', $actor->camara_id);
         }
 
         $usuarios = $usuariosQuery->get();
 
-        // 2) Roles para el selector (EXCLUYENDO Superadmin/Admin)
-        $rolesQuery = Role::query()
-            ->whereNotIn('name', ['Superadministrador']);
+        // 2) Calcular roles visibles por usuario según SU cámara (para los badges)
+        $pr = app(\Spatie\Permission\PermissionRegistrar::class);
+        $originalTeam = $pr->getPermissionsTeamId();
 
-        // Para Admin: solo roles con level > su nivel (jerarquía opción C)
-        if (!$isSuper) {
-            $actorMinLevel = Role::whereIn('name', $actor->getRoleNames())->min('level') ?? 100;
-            $rolesQuery->where('level', '>', $actorMinLevel);
+        foreach ($usuarios as $u) {
+            $pr->setPermissionsTeamId($u->camara_id); // team = camara del usuario listado
+            $u->unsetRelation('roles');               // reset por si acaso
+            $u->setAttribute('display_roles', $u->getRoleNames());
         }
 
-        // Si prefieres clave=>valor, usa pluck('name','name') y ajusta el Blade
+        // Restaurar team del request
+        $pr->setPermissionsTeamId($originalTeam);
+
+        // 3) Roles para el selector (excluye Superadmin)
+        $rolesQuery = \Spatie\Permission\Models\Role::query()->whereNotIn('name', ['Superadministrador']);
+        if (!$isSuper) {
+            $actorMinLevel = $actor->roles()->min('level') ?? 100;
+            $rolesQuery->where('level', '>', $actorMinLevel);
+        }
         $roles = $rolesQuery->orderBy('level')->pluck('name');
 
-        // 3) Variables para el modal
-        $camaras = $isSuper
-            ? Camara::select('id', 'razon_social')->orderBy('razon_social')->get()
-            : collect(); // Admin no ve selector de cámara
+        // 4) Cámaras para el select (solo si puede ver todas)
+        $camaras = $canSeeAll
+            ? \App\Models\Camara::select('id', 'razon_social')->orderBy('razon_social')->get()
+            : collect();
 
-        $camara = $actor->camara; // relación en User: camara()
+        // Cámara del actor (para mostrar info adicional si quieres)
+        $camara = $actor->camara;
 
-        return view('usuarios.index', compact('usuarios', 'roles', 'camaras', 'camara'));
+        return view('usuarios.index', [
+            'usuarios'          => $usuarios,
+            'roles'             => $roles,
+            'camaras'           => $camaras,
+            'camara'            => $camara,
+            'canSeeAll'         => $canSeeAll,
+            'selectedCamaraId'  => $selectedCamaraId,
+        ]);
     }
+
 
     public function store(UserStoreRequest $request)
     {
+        // Policy (UserPolicy@create)
+        $this->authorize('create', User::class);
+
         $actor   = $request->user();
         $isSuper = $actor->hasRole('Superadministrador');
 
-        // Cámara destino: Superadmin la elige, Admin usa la suya (no hay selector)
+        // Cámara destino: Superadmin la elige, resto usan la suya
         $camaraId = $isSuper
             ? (int) $request->input('camara_id')
             : (int) $actor->camara_id;
@@ -122,7 +110,7 @@ class UsuarioController extends Controller
                 $user = User::create([
                     'name'      => $request->name,
                     'email'     => $request->email,
-                    'username'  => $request->username,  // RUC: ya validado
+                    'username'  => $request->username,   // cédula (validada en el FormRequest)
                     'estado'    => 1,
                     'password'  => Hash::make($request->password),
                     'camara_id' => $camaraId,
@@ -152,62 +140,46 @@ class UsuarioController extends Controller
         }
     }
 
-
-    public function update(Request $request, $id)
+    public function update(UserUpdateRequest $request, User $user)
     {
-        // Reglas base
-        $rules = [
-            'name'     => 'required|string|max:255',
-            'email'    => 'required|email|unique:users,email,' . $id,
-            'username' => [
-                'required',
-                'regex:/^\d{13}$/',          // ← exactamente 13 dígitos
-                'unique:users,username,' . $id,
-            ],
-            'rol'      => 'required|exists:roles,name',
-        ];
+        // Policy (UserPolicy@update) — valida permiso + pertenencia a la misma cámara
+        $this->authorize('update', $user);
 
-        $messages = [
-            'username.regex'  => 'El usuario debe ser el RUC: exactamente 13 dígitos.',
-            'username.unique' => 'Este RUC ya está registrado.',
-        ];
+        $actor   = $request->user();
+        $isSuper = $actor->hasRole('Superadministrador');
 
-        // Si viene password, agrega validación de password
+        // Solo Superadmin mueve de cámara
+        $destCamaraId = $isSuper ? (int) $request->camara_id : (int) ($user->camara_id ?? 0);
+
+        $user->fill([
+            'name'       => $request->name,
+            'email'      => $request->email,
+            'username'   => $request->username, // cédula
+            'camara_id'  => $destCamaraId,
+        ]);
+
         if ($request->filled('password')) {
-            $rules['password'] = 'min:6|confirmed';
-        }
-
-        $validated = $request->validate($rules, $messages);
-
-        $user = User::findOrFail($id);
-
-        // Actualiza campos
-        $user->name     = $validated['name'];
-        $user->email    = $validated['email'];
-        $user->username = $validated['username'];
-
-        if (!empty($validated['password'])) {
-            $user->password = bcrypt($validated['password']);
+            $user->password = Hash::make($request->password);
         }
 
         $user->save();
 
-        // Asignar/sincronizar rol
-        $user->syncRoles([$validated['rol']]);
+        if ($request->filled('rol')) {
+            app(PermissionRegistrar::class)->setPermissionsTeamId($destCamaraId);
+            $user->syncRoles([$request->rol]);
+        }
 
-        return response()->json([
-            'success' => true,
-            'message' => 'Usuario actualizado correctamente.'
-        ]);
+        return response()->json(['ok' => true]);
     }
-
-
 
     public function destroy($id)
     {
         $usuario = User::findOrFail($id);
 
-        // Opción: impedir autoeliminación (si aún deseas mantener eso)
+        // Policy (UserPolicy@delete) — permiso + pertenencia / Superadmin
+        $this->authorize('delete', $usuario);
+
+        // (opcional) impedir auto-eliminación
         if (auth()->id() === $usuario->id) {
             return response()->json([
                 'success' => false,

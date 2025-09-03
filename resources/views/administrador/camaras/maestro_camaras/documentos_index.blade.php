@@ -11,233 +11,230 @@
                 <i class="fas fa-arrow-left"></i>&nbsp;Regresar
             </button>
         </div>
+        @can('Camaras - Archivos Camaras - Ver')
+            <div class="doc-table">
+                <div class="doc-table-header">
+                    Adjunta los siguientes Documentos para el Socio
+                </div>
 
-        <div class="doc-table">
-            <div class="doc-table-header">
-                Adjunta los siguientes Documentos para el Socio
-            </div>
+                <div class="doc-table-body">
+                    <div class="row gy-4">
+                        @foreach ($tiposDocumento as $tipo)
+                            <div class="col-lg-6">
+                                <div class="doc-group">
+                                    <div class="doc-label text-uppercase">{{ $tipo->descripcion }}</div>
+                                    <div class="doc-panel">
+                                        <div class="doc-panel-header">
+                                            @can('Camaras - Archivos Camaras - Agregar')
+                                                <button type="button" class="btn btn-primary btn-sm btn-agregar-archivo-grid"
+                                                    data-id="{{ $tipo->id }}" data-nombre="{{ $tipo->descripcion }}">
+                                                    Agregar
+                                                </button>
+                                            @endcan
+                                            <span class="doc-counter">
+                                                <span id="counter-{{ $tipo->id }}">0</span> Documento(s) cargado(s)
+                                            </span>
+                                        </div>
 
-            <div class="doc-table-body">
-                {{-- GRID 2 columnas (tu loop actual) --}}
-                <div class="row gy-4">
-                    @foreach ($tiposDocumento as $tipo)
-                        <div class="col-lg-6">
-                            <div class="doc-group">
-                                <div class="doc-label text-uppercase">{{ $tipo->descripcion }}</div>
-
-                                <div class="doc-panel">
-                                    <div class="doc-panel-header">
-                                        <button type="button" class="btn btn-primary btn-sm btn-agregar-archivo-grid"
-                                            data-id="{{ $tipo->id }}" data-nombre="{{ $tipo->descripcion }}">
-                                            Agregar
-                                        </button>
-
-                                        <span class="doc-counter">
-                                            <span id="counter-{{ $tipo->id }}">0</span> Documento(s) cargado(s)
-                                        </span>
-                                    </div>
-
-                                    <div class="doc-panel-body">
-                                        <div class="doc-list" id="list-{{ $tipo->id }}" data-tipo="{{ $tipo->id }}">
-                                            <div class="doc-empty">Sin documentos cargados.</div>
+                                        <div class="doc-panel-body">
+                                            <div class="doc-list" id="list-{{ $tipo->id }}" data-tipo="{{ $tipo->id }}">
+                                                <div class="doc-empty">Sin documentos cargados.</div>
+                                            </div>
                                         </div>
                                     </div>
                                 </div>
                             </div>
-                        </div>
-                    @endforeach
+                        @endforeach
+                    </div>
                 </div>
             </div>
-        </div>
-
-
-
+        @endcan
     </div>
 
     {{-- Modal único para subir documento de cámara --}}
     @include('administrador.camaras.documentos_camaras', [
         'camaraId' => $camara->id ?? ($camaraId ?? null),
     ])
+@endsection
 
 
-    @push('scripts')
-        <script>
-            console.log('[docs/page] scripts cargados (vista que guarda)');
+@push('scripts')
+    <script>
+        console.log('[docs/page] scripts cargados (vista que guarda)');
 
-            $('#ModalDocumentoCamara').attr('data-save-mode', 'ajax'); // flag modo AJAX SOLO en esta vista
-            window.CAMARA_ID = {{ $camara->id }}; // id de la cámara para el POST
-            console.log('[docs/page] CAMARA_ID =', window.CAMARA_ID);
+        $('#ModalDocumentoCamara').attr('data-save-mode', 'ajax'); // flag modo AJAX SOLO en esta vista
+        window.CAMARA_ID = {{ $camara->id }}; // id de la cámara para el POST
+        console.log('[docs/page] CAMARA_ID =', window.CAMARA_ID);
 
-            // Diagnóstico: cuando se abra el modal, confirma que el botón existe
-            $(document).on('shown.bs.modal', '#ModalDocumentoCamara', function() {
-                console.log('[docs/page] modal shown, #md_btn_guardar length =', $('#md_btn_guardar').length);
-            });
+        // Diagnóstico: cuando se abra el modal, confirma que el botón existe
+        $(document).on('shown.bs.modal', '#ModalDocumentoCamara', function() {
+            console.log('[docs/page] modal shown, #md_btn_guardar length =', $('#md_btn_guardar').length);
+        });
 
-            // Handler único (con namespace)
-            $(document).off('click.docModalGuardarPage', '#md_btn_guardar');
-            $(document).on('click.docModalGuardarPage', '#md_btn_guardar', function() {
-                const $btn = $('#md_btn_guardar');
-                const oldHtml = $btn.html();
-                const modalEl = document.getElementById('ModalDocumentoCamara');
-                const modal = bootstrap.Modal.getInstance(modalEl) || new bootstrap.Modal(modalEl);
+        // Handler único (con namespace)
+        $(document).off('click.docModalGuardarPage', '#md_btn_guardar');
+        $(document).on('click.docModalGuardarPage', '#md_btn_guardar', function() {
+            const $btn = $('#md_btn_guardar');
+            const oldHtml = $btn.html();
+            const modalEl = document.getElementById('ModalDocumentoCamara');
+            const modal = bootstrap.Modal.getInstance(modalEl) || new bootstrap.Modal(modalEl);
 
-                try {
-                    console.log('[docs/page] click Guardar');
+            try {
+                console.log('[docs/page] click Guardar');
 
-                    // 1) Datos
-                    const camaraId = String(window.CAMARA_ID || '');
-                    const tipoDoc = $('#md_tipoDoc').val();
-                    const nombre = ($('#md_nombreArchivo').val() || '').trim();
-                    const file = ($('#md_file')[0]?.files || [])[0] || null;
+                // 1) Datos
+                const camaraId = String(window.CAMARA_ID || '');
+                const tipoDoc = $('#md_tipoDoc').val();
+                const nombre = ($('#md_nombreArchivo').val() || '').trim();
+                const file = ($('#md_file')[0]?.files || [])[0] || null;
 
-                    console.log('[docs/page] datos => camaraId=', camaraId, 'tipoDoc=', tipoDoc, 'nombre=', nombre,
-                        'file?', !!file);
+                console.log('[docs/page] datos => camaraId=', camaraId, 'tipoDoc=', tipoDoc, 'nombre=', nombre,
+                    'file?', !!file);
 
-                    if (!nombre) {
-                        return Swal.fire({
-                            icon: 'warning',
-                            title: 'Falta el nombre',
-                            text: 'Ingrese el nombre del archivo.'
-                        });
-                    }
-                    if (!file) {
-                        return Swal.fire({
-                            icon: 'warning',
-                            title: 'Falta el archivo',
-                            text: 'Seleccione un archivo.'
-                        });
-                    }
-
-                    // 2) URL & CSRF
-                    const urlGuardar =
-                        $('#ModalDocumentoCamara').data('urlGuardar') ||
-                        $('#ModalDocumentoCamara').attr('data-url-guardar') || '';
-                    const csrf = $('meta[name="csrf-token"]').attr('content') || $('input[name="_token"]').val() || '';
-
-                    console.log('[docs/page] urlGuardar =', urlGuardar);
-                    console.log('[docs/page] csrf =', csrf ? '(ok)' : '(VACÍO)');
-
-                    if (!urlGuardar) {
-                        Swal.fire({
-                            icon: 'error',
-                            title: 'Config faltante',
-                            text: 'No hay URL de guardado configurada.'
-                        });
-                        return;
-                    }
-                    if (!csrf) {
-                        Swal.fire({
-                            icon: 'error',
-                            title: 'CSRF faltante',
-                            text: 'Token CSRF no encontrado.'
-                        });
-                        return;
-                    }
-
-                    // 3) FormData
-                    const fd = new FormData();
-                    fd.append('_token', csrf);
-                    fd.append('id_camara', camaraId);
-                    fd.append('tipoDoc', tipoDoc);
-                    fd.append('nombreArchivo', nombre);
-                    fd.append('file', file);
-
-                    const replace = $('#md_replace').val() || '0';
-                    const replaceId = $('#md_replace_id').val();
-                    fd.append('replace', replace);
-                    if (replace === '1' && replaceId) fd.append('replace_id', replaceId);
-
-                    console.log('[docs/page] FD keys:', Array.from(fd.keys()));
-
-                    // 4) UI bloquea botón
-                    $btn.prop('disabled', true).html('<i class="fas fa-spinner fa-spin"></i> Guardando…');
-                    Swal.fire({
-                        title: 'Subiendo archivo',
-                        text: 'Por favor espere',
-                        icon: 'info',
-                        allowOutsideClick: false,
-                        didOpen: () => Swal.showLoading()
+                if (!nombre) {
+                    return Swal.fire({
+                        icon: 'warning',
+                        title: 'Falta el nombre',
+                        text: 'Ingrese el nombre del archivo.'
                     });
-
-                    // 5) AJAX
-                    $.ajax({
-                        url: urlGuardar,
-                        type: 'POST',
-                        data: fd,
-                        processData: false,
-                        contentType: false,
-                        headers: {
-                            'X-CSRF-TOKEN': csrf
-                        },
-                        success: function(data, textStatus, xhr) {
-                            Swal.close();
-                            console.log('[docs/page] ajax status =', xhr.status);
-                            console.log('[docs/page] ajax body =', data);
-
-                            // refrescar grilla si existe
-                            if (typeof cargarGrupo === 'function') {
-                                try {
-                                    cargarGrupo(Number(tipoDoc));
-                                } catch (e) {
-                                    console.warn('[docs/page] cargarGrupo falló:', e);
-                                }
-                            }
-
-                            // Cierra modal ANTES del toast de éxito
-                            modal.hide();
-
-                            // Limpia inputs
-                            $('#md_nombreArchivo').val('');
-                            $('#md_file').val('');
-                            $('#md_replace').val('0');
-                            $('#md_replace_id').val('');
-
-                            Swal.fire({
-                                icon: 'success',
-                                title: '¡Éxito!',
-                                text: data?.message || 'Documento guardado correctamente.'
-                            });
-                        },
-                        error: function(xhr) {
-                            Swal.close();
-                            console.error('[docs/page] AJAX error:', xhr);
-                            let msg = 'No se pudo guardar el documento.';
-                            if (xhr.responseJSON?.message) msg = xhr.responseJSON.message;
-                            Swal.fire({
-                                icon: 'error',
-                                title: 'Error',
-                                text: msg
-                            });
-                        },
-                        complete: function() {
-                            console.log('[docs/page] ajax complete -> reset botón');
-                            $btn.prop('disabled', false).html(oldHtml);
-                        }
+                }
+                if (!file) {
+                    return Swal.fire({
+                        icon: 'warning',
+                        title: 'Falta el archivo',
+                        text: 'Seleccione un archivo.'
                     });
+                }
 
-                } catch (err) {
-                    console.error('[docs/page] Error general:', err);
+                // 2) URL & CSRF
+                const urlGuardar =
+                    $('#ModalDocumentoCamara').data('urlGuardar') ||
+                    $('#ModalDocumentoCamara').attr('data-url-guardar') || '';
+                const csrf = $('meta[name="csrf-token"]').attr('content') || $('input[name="_token"]').val() || '';
+
+                console.log('[docs/page] urlGuardar =', urlGuardar);
+                console.log('[docs/page] csrf =', csrf ? '(ok)' : '(VACÍO)');
+
+                if (!urlGuardar) {
                     Swal.fire({
                         icon: 'error',
-                        title: 'Error',
-                        text: err?.message || 'Error inesperado.'
+                        title: 'Config faltante',
+                        text: 'No hay URL de guardado configurada.'
                     });
-                    $btn.prop('disabled', false).html(oldHtml);
+                    return;
                 }
-            });
+                if (!csrf) {
+                    Swal.fire({
+                        icon: 'error',
+                        title: 'CSRF faltante',
+                        text: 'Token CSRF no encontrado.'
+                    });
+                    return;
+                }
 
-            // Reset de seguridad al cerrar modal
-            $('#ModalDocumentoCamara').on('hidden.bs.modal', function() {
-                console.log('[docs/page] modal hidden -> reset form');
-                $('#md_nombreArchivo').val('');
-                $('#md_file').val('');
-                $('#md_replace').val('0');
-                $('#md_replace_id').val('');
-                $('#md_btn_guardar').prop('disabled', false).html('Guardar');
-            });
-        </script>
-    @endpush
-@endsection
+                // 3) FormData
+                const fd = new FormData();
+                fd.append('_token', csrf);
+                fd.append('id_camara', camaraId);
+                fd.append('tipoDoc', tipoDoc);
+                fd.append('nombreArchivo', nombre);
+                fd.append('file', file);
+
+                const replace = $('#md_replace').val() || '0';
+                const replaceId = $('#md_replace_id').val();
+                fd.append('replace', replace);
+                if (replace === '1' && replaceId) fd.append('replace_id', replaceId);
+
+                console.log('[docs/page] FD keys:', Array.from(fd.keys()));
+
+                // 4) UI bloquea botón
+                $btn.prop('disabled', true).html('<i class="fas fa-spinner fa-spin"></i> Guardando…');
+                Swal.fire({
+                    title: 'Subiendo archivo',
+                    text: 'Por favor espere',
+                    icon: 'info',
+                    allowOutsideClick: false,
+                    didOpen: () => Swal.showLoading()
+                });
+
+                // 5) AJAX
+                $.ajax({
+                    url: urlGuardar,
+                    type: 'POST',
+                    data: fd,
+                    processData: false,
+                    contentType: false,
+                    headers: {
+                        'X-CSRF-TOKEN': csrf
+                    },
+                    success: function(data, textStatus, xhr) {
+                        Swal.close();
+                        console.log('[docs/page] ajax status =', xhr.status);
+                        console.log('[docs/page] ajax body =', data);
+
+                        // refrescar grilla si existe
+                        if (typeof cargarGrupo === 'function') {
+                            try {
+                                cargarGrupo(Number(tipoDoc));
+                            } catch (e) {
+                                console.warn('[docs/page] cargarGrupo falló:', e);
+                            }
+                        }
+
+                        // Cierra modal ANTES del toast de éxito
+                        modal.hide();
+
+                        // Limpia inputs
+                        $('#md_nombreArchivo').val('');
+                        $('#md_file').val('');
+                        $('#md_replace').val('0');
+                        $('#md_replace_id').val('');
+
+                        Swal.fire({
+                            icon: 'success',
+                            title: '¡Éxito!',
+                            text: data?.message || 'Documento guardado correctamente.'
+                        });
+                    },
+                    error: function(xhr) {
+                        Swal.close();
+                        console.error('[docs/page] AJAX error:', xhr);
+                        let msg = 'No se pudo guardar el documento.';
+                        if (xhr.responseJSON?.message) msg = xhr.responseJSON.message;
+                        Swal.fire({
+                            icon: 'error',
+                            title: 'Error',
+                            text: msg
+                        });
+                    },
+                    complete: function() {
+                        console.log('[docs/page] ajax complete -> reset botón');
+                        $btn.prop('disabled', false).html(oldHtml);
+                    }
+                });
+
+            } catch (err) {
+                console.error('[docs/page] Error general:', err);
+                Swal.fire({
+                    icon: 'error',
+                    title: 'Error',
+                    text: err?.message || 'Error inesperado.'
+                });
+                $btn.prop('disabled', false).html(oldHtml);
+            }
+        });
+
+        // Reset de seguridad al cerrar modal
+        $('#ModalDocumentoCamara').on('hidden.bs.modal', function() {
+            console.log('[docs/page] modal hidden -> reset form');
+            $('#md_nombreArchivo').val('');
+            $('#md_file').val('');
+            $('#md_replace').val('0');
+            $('#md_replace_id').val('');
+            $('#md_btn_guardar').prop('disabled', false).html('Guardar');
+        });
+    </script>
+@endpush
 
 @push('styles')
     <style>
@@ -398,6 +395,11 @@
             /* evita que "Ver" y "Eliminar" salten línea */
         }
 
+        /* Si no hay acciones, oculta el contenedor para que no ocupe espacio */
+        .doc-card.no-actions .doc-file-actions {
+            display: none;
+        }
+
 
         /* Responsive: en pantallas chicas*/
         @media (max-width: 992px) {
@@ -426,6 +428,23 @@
 
 @push('scripts')
     <script>
+        // Permisos hacia el front (los mismos nombres que usas en Blade)
+        window.PERMISOS_DOCS = {
+            ver: @json(Auth::user()->can('Camaras - Archivos Camaras - Ver')),
+            eliminar: @json(Auth::user()->can('Camaras - Archivos Camaras - Eliminar')),
+        };
+
+        // Endpoint para eliminar (ajusta si tu ruta tiene otro nombre/path)
+        // Si no tienes nombre de ruta, puedes usar url('/administrador/camara/documentos/eliminar/__ID__')
+        window.DOCS_ENDPOINTS = {
+            destroy: "{{ route('admin.documentos_eliminar', ['id' => '__ID__']) }}"
+        };
+        console.log('[docs/page] DOCS_ENDPOINTS =', window.DOCS_ENDPOINTS);
+    </script>
+@endpush
+
+@push('scripts')
+    <script>
         // Variables de contexto
         window.CAMARA_ID = {{ $camara->id }};
         window.TIPOS_SINGLE = {!! json_encode($tiposSingle ?? [1, 2, 5, 6]) !!};
@@ -445,24 +464,50 @@
             return 'far fa-file';
         }
 
-        // NUEVA tarjeta acorde al diseño
+        function escapeHtml(str) {
+            return String(str ?? '').replace(/[&<>"'`=\/]/g, s => ({
+            '&': '&amp;',
+            '<': '&lt;',
+            '>': '&gt;',
+            '"': '&quot;',
+            "'": '&#39;',
+            '`': '&#96;',
+                '=': '&#61;',
+                '/': '&#47;'
+            } [s]));
+        }
+
+        // Genera la tarjeta HTML de un documento
         function tarjetaDoc(doc) {
             const icono = iconoPorExtension(doc.ext);
-            const hrefVer = doc.public_url || doc.url;
+            const hrefVer = doc.public_url || doc.url || '';
             const tipoId = Number(doc.tipo_id);
+            const nombre = escapeHtml(doc.nombre || 'Documento');
+            const perms = window.PERMISOS_DOCS || {};
+
+            const actions = [];
+            if (perms.ver && hrefVer) {
+                actions.push(
+                    `<a href="${hrefVer}" target="_blank" rel="noopener noreferrer" class="btn btn-sm btn-info">Ver</a>`
+                );
+            }
+            if (perms.eliminar) {
+                actions.push(
+                    `<button type="button" class="btn btn-sm btn-danger js-doc-delete" data-id="${doc.id}" data-tipo="${tipoId}">Eliminar</button>`
+                );
+            }
+
+            const actionsHtml = actions.length ? actions.join(' ') : '<span class="text-muted">—</span>';
+            const noActionsClass = actions.length ? '' : ' no-actions';
 
             return `
-    <div class="doc-card" data-doc-id="${doc.id}">
+    <div class="doc-card${noActionsClass}" data-doc-id="${doc.id}">
       <div class="doc-file-left">
         <i class="${icono} doc-icon"></i>
-        <div class="doc-name" title="${doc.nombre}">${doc.nombre}</div>
+        <div class="doc-name" title="${nombre}">${nombre}</div>
       </div>
       <div class="doc-file-actions">
-        <a href="${hrefVer}" target="_blank" class="btn btn-sm btn-info">Ver</a>
-        <button type="button" class="btn btn-sm btn-danger js-doc-delete"
-                data-id="${doc.id}" data-tipo="${tipoId}">
-          Eliminar
-        </button>
+        ${actionsHtml}
       </div>
     </div>
   `;
@@ -554,13 +599,24 @@
 
 @push('scripts')
     <script>
-        // Handler único para eliminar (con logs)
+        // Handler único para eliminar (con permisos y endpoint dinámico)
         $(document).off('click.docsDelete', '.js-doc-delete');
         $(document).on('click.docsDelete', '.js-doc-delete', function() {
             const $btn = $(this);
             const id = $btn.data('id');
-            const tipoId = ($btn.data('tipo'));
-            const url = `/administrador/camara/documentos/eliminar/${id}`;
+            const tipoId = $btn.data('tipo');
+
+            if (!window.PERMISOS_DOCS?.eliminar) {
+                return Swal.fire({
+                    icon: 'warning',
+                    title: 'Sin permiso',
+                    text: 'No tienes permisos para eliminar documentos.',
+                    confirmButtonText: 'Entendido'
+                });
+            }
+
+            const urlTpl = window.DOCS_ENDPOINTS?.destroy || '';
+            const url = urlTpl.replace('__ID__', id);
             const oldTxt = $btn.html();
 
             console.log('[docs/del] click -> id=', id, 'tipoId=', tipoId, 'url=', url);
@@ -591,6 +647,7 @@
                             icon: res?.success === false ? 'warning' : 'success',
                             title: res?.success === false ? 'Atención' : 'Eliminado',
                             text: res?.message || 'Documento eliminado correctamente.',
+                            confirmButtonText: 'OK'
                         });
 
                         // Refrescar SOLO el grupo afectado
@@ -610,10 +667,14 @@
                         let msg = 'No se pudo eliminar el documento.';
                         if (xhr.responseJSON?.message) msg = xhr.responseJSON.message;
                         else if (xhr.responseJSON?.error) msg = xhr.responseJSON.error;
+
+                        const icon = xhr?.status === 403 ? 'error' : 'error';
+                        const title = xhr?.status === 403 ? 'Acceso denegado' : 'Error';
                         Swal.fire({
-                            icon: 'error',
-                            title: 'Error',
-                            text: msg
+                            icon,
+                            title,
+                            text: msg,
+                            confirmButtonText: 'OK'
                         });
                     },
                     complete: function() {

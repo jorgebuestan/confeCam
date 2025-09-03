@@ -1,20 +1,10 @@
 <!-- Core Libraries -->
 <script src="https://code.jquery.com/jquery-3.7.1.min.js"></script>
-<script src="{{ URL::asset('porto/vendor/jquery/jquery.js') }}"></script>
-<script src="{{ URL::asset('porto/vendor/popper/umd/popper.min.js') }}"></script>
+
+<!-- Bootstrap 5 (bundle incluye Popper) -->
 <script src="{{ URL::asset('porto/vendor/bootstrap/js/bootstrap.bundle.min.js') }}"></script>
 
-
-
-<!-- jQuery UI y dependencias -->
-<script src="{{ URL::asset('porto/vendor/jquery-ui/jquery-ui.js') }}"></script>
-<script src="{{ URL::asset('porto/vendor/jqueryui-touch-punch/jquery.ui.touch-punch.js') }}"></script>
-
-<!-- Componentes de Bootstrap y utilitarios -->
-{{-- <link rel="stylesheet" href="{{ URL::asset('porto/vendor/bootstrap-datepicker/css/bootstrap-datepicker3.css') }}" /> --}}
-{{-- <script src="{{ URL::asset('porto/vendor/bootstrap-datepicker/js/bootstrap-datepicker.js') }}"></script>
-<script src="{{ URL::asset('porto/vendor/bootstrap-datepicker/locales/bootstrap-datepicker.es.min.js') }}"></script> --}}
-<link rel="stylesheet" href="https://code.jquery.com/ui/1.13.2/themes/base/jquery-ui.css">
+<!-- jQuery UI (para datepicker) -->
 <script src="https://code.jquery.com/ui/1.13.2/jquery-ui.min.js"></script>
 <script src="https://code.jquery.com/ui/1.13.2/i18n/datepicker-es.js"></script>
 <script src="{{ URL::asset('porto/vendor/bootstrapv5-multiselect/js/bootstrap-multiselect.js') }}"></script>
@@ -29,20 +19,17 @@
 <script src="{{ URL::asset('porto/vendor/jquery.easy-pie-chart/jquery.easypiechart.js') }}"></script>
 <script src="{{ URL::asset('porto/vendor/jquery-sparkline/jquery.sparkline.js') }}"></script>
 
-<!-- DataTables -->
+<!-- DataTables núcleo + Bootstrap5 -->
 <script src="{{ URL::asset('porto/vendor/datatables/media/js/jquery.dataTables.min.js') }}"></script>
 <script src="{{ URL::asset('porto/vendor/datatables/media/js/dataTables.bootstrap5.min.js') }}"></script>
-<script src="{{ URL::asset('porto/vendor/datatables/extras/TableTools/Buttons-1.4.2/js/dataTables.buttons.min.js') }}">
-</script>
-<script src="{{ URL::asset('porto/vendor/datatables/extras/TableTools/Buttons-1.4.2/js/buttons.bootstrap4.min.js') }}">
-</script>
-<script src="{{ URL::asset('porto/vendor/datatables/extras/TableTools/Buttons-1.4.2/js/buttons.html5.min.js') }}">
-</script>
-<script src="{{ URL::asset('porto/vendor/datatables/extras/TableTools/Buttons-1.4.2/js/buttons.print.min.js') }}">
-</script>
+<script src="{{ URL::asset('porto/vendor/datatables/extras/TableTools/Buttons-1.4.2/js/dataTables.buttons.min.js') }}"></script>
+<script src="{{ URL::asset('porto/vendor/datatables/extras/TableTools/Buttons-1.4.2/js/buttons.bootstrap5.min.js') }}"></script>
+<script src="{{ URL::asset('porto/vendor/datatables/extras/TableTools/Buttons-1.4.2/js/buttons.html5.min.js') }}"></script>
+<script src="{{ URL::asset('porto/vendor/datatables/extras/TableTools/Buttons-1.4.2/js/buttons.print.min.js') }}"></script>
 <script src="{{ URL::asset('porto/vendor/datatables/extras/TableTools/JSZip-2.5.0/jszip.min.js') }}"></script>
 <script src="{{ URL::asset('porto/vendor/datatables/extras/TableTools/pdfmake-0.1.32/pdfmake.min.js') }}"></script>
 <script src="{{ URL::asset('porto/vendor/datatables/extras/TableTools/pdfmake-0.1.32/vfs_fonts.js') }}"></script>
+
 
 <!--Validación -->
 <script src="{{ URL::asset('porto/vendor/jquery-validation/jquery.validate.js') }}"></script>
@@ -75,9 +62,6 @@
 
 <!-- PNotify (alertas) -->
 <script src="{{ URL::asset('porto/vendor/pnotify/pnotify.custom.js') }}"></script>
-
-<!-- Wizard -->
-<script src="{{ URL::asset('porto/vendor/bootstrapv5-wizard/jquery.bootstrap.wizard.js') }}"></script>
 
 <!-- Theme Base y Custom -->
 <script src="{{ URL::asset('porto/js/theme.js') }}"></script>

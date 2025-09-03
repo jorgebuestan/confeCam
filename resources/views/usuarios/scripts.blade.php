@@ -194,14 +194,15 @@
             responsive: true,
             order: [
                 [0, 'asc']
-            ], // Ordenar por la primera columna
+            ],
             columnDefs: [{
-                    orderable: false,
-                    targets: -1
-                } // Desactiva orden en la última columna (Acciones)
-            ]
+                orderable: false,
+                targets: -1
+            }],
+            stateSave: true, // ← recuerda estado
+            stateDuration: 60 * 60 // ← (segundos) 1 hora; ajusta si quieres
         });
-    })
+    });
 
 
     // Validación del RUC en el campo de username
@@ -217,10 +218,10 @@
     $(document).on('input', '#createUsername', function() {
         console.log('[createUsername] input:', this.value);
 
-        const limpio = this.value.replace(/\D/g, '').slice(0, 13);
+        const limpio = this.value.replace(/\D/g, '').slice(0, 10);
         if (this.value !== limpio) this.value = limpio;
 
-        const ok = /^\d{13}$/.test(this.value);
+        const ok = /^\d{10}$/.test(this.value);
         $('#createUsernameError').toggle(!ok);
         this.classList.toggle('is-invalid', !ok && this.value.length > 0);
     });
@@ -235,10 +236,10 @@
 
     // Mientras escribe en el username (editar)
     $(document).on('input', '#editUsername', function() {
-        const limpio = this.value.replace(/\D/g, '').slice(0, 13);
+        const limpio = this.value.replace(/\D/g, '').slice(0, 10);
         if (this.value !== limpio) this.value = limpio;
 
-        const ok = /^\d{13}$/.test(this.value);
+        const ok = /^\d{10}$/.test(this.value);
         $('#editUsernameError').toggleClass('d-none', ok);
         this.classList.toggle('is-invalid', !ok && this.value.length > 0);
     });

@@ -24,32 +24,35 @@
             id="user-dropdown">
             <div class="px-4 py-3 flex flex-col gap-2">
                 <span class="block text-xs text-gray-900">{{ Auth::user()->name }}</span>
-                <span class="block text-xs text-gray-500 truncate">
-                    @php
-                        $role = Auth::user()->getRoleNames()->first();
-                    @endphp
+                <small>team:
+                    {{ app(\Spatie\Permission\PermissionRegistrar::class)->getPermissionsTeamId() ?? 'null' }}</small>
 
-                    @switch($role)
-                        @case('Superadministrador')
-                            Superadministrador
-                        @break
+                @php
+                    use Spatie\Permission\PermissionRegistrar;
 
-                        @case('Administrador')
-                            Administrador
-                        @break
+                    $u = Auth::user();
+                    $txt = 'Usuario';
 
-                        @case('Operador')
-                            Operador
-                        @break
+                    if ($u) {
+                        $pr = app(PermissionRegistrar::class);
+                        $prev = $pr->getPermissionsTeamId();
 
-                        @case('Consultor')
-                            Consultor
-                        @break
+                        // Superadmin global; otros usan su camara_id
+                        $teamId = $u->hasRole('Superadministrador') ? null : $u->camara_id;
+                        $pr->setPermissionsTeamId($teamId);
 
-                        @default
-                            Usuario
-                    @endswitch
-                </span>
+                        // ⚠️ muy importante: limpiar la relación roles para que se recargue en este team
+                        $u->unsetRelation('roles');
+
+                        $txt = $u->getRoleNames()->first() ?: 'Usuario';
+
+                        // restaurar el team del request
+                        $pr->setPermissionsTeamId($prev);
+                    }
+                @endphp
+
+                <span class="block text-xs text-gray-500 truncate">{{ $txt }}</span>
+
             </div>
 
             <ul class="list-unstyled py-2" aria-labelledby="user-menu-button">

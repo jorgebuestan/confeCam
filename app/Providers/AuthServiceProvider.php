@@ -13,7 +13,10 @@ class AuthServiceProvider extends ServiceProvider
      * @var array<class-string, class-string>
      */
     protected $policies = [
-        //
+        \App\Models\User::class => \App\Policies\UserPolicy::class,
+        \App\Models\Camara::class => \App\Policies\CamaraPolicy::class,
+        \App\Models\DocumentoCamara::class => \App\Policies\DocumentoCamaraPolicy::class,
+        \App\Models\Establecimiento::class => \App\Policies\EstablecimientoPolicy::class,
     ];
 
     /**

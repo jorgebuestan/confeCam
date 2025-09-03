@@ -28,10 +28,13 @@
                 target: document.getElementById('ModalCamara'),
                 icon: 'success',
                 title: 'Éxito',
-                text: res.success,
-                confirmButtonText: 'Aceptar',
-                allowOutsideClick: false
-            });
+                text: res.message,
+                confirmButtonText: 'Aceptar'
+            }).then(() => {
+                            $('#ModalCamara').modal('hide');
+                            $('#ModalCamara form')[0].reset();  // Resetea el formulario dentro del modal
+                            location.reload(); // si quieres refrescar la página
+                        });
 
             // Recarga con timestamp para evitar cache
             window.location.href = window.location.href.split('?')[0] + '?noCache=' + new Date().getTime();

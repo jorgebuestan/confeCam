@@ -2,124 +2,325 @@
 
 namespace Database\Seeders;
 
+use Illuminate\Support\Facades\DB;
 use Illuminate\Database\Seeder;
 use Spatie\Permission\Models\Role;
 use Spatie\Permission\Models\Permission;
+use Spatie\Permission\PermissionRegistrar;
 
 class RolesAndPermissionsSeeder extends Seeder
 {
     public function run(): void
     {
-        // Definir permisos con formato estandarizado: Módulo - Acción
-        $permissions = [
-            // Usuarios
-            'Usuarios - Ver Modulo',
-            'Usuarios - Ver',
-            'Usuarios - Crear',
-            'Usuarios - Editar',
-            'Usuarios - Eliminar',
+        // 1) Resetear caché de Spatie
+        app(PermissionRegistrar::class)->forgetCachedPermissions();
 
-            // Roles y Permisos
-            'Roles y Permisos - Ver',
-            'Roles y Permisos - Crear',
-            'Roles y Permisos - Editar',
-            'Roles y Permisos - Eliminar',
+        DB::transaction(function () {
+            $guard = 'web';
 
-            // Cámaras
-            'Camaras - Ver Modulo',
-            'Camaras - Ver Mantenimiento',
-            'Camaras - Ver Establecimientos',
-            'Camaras - Ver Socios',
-            'Camaras - Ver Obligaciones',
-            'Camaras - Ver Archivos Obligaciones',
+            // 2) Matriz declarativa de permisos (Módulo -> Submódulo -> Acciones)
+            $map = [
 
-            // Socios
-            'Socios - Ver Modulo',
-            'Socios - Ver Mantenimiento',
-            'Socios - Ver Solicitudes',
-            'Socios - Ver Establecimientos',
-            'Socios - Ver Adherentes',
-            'Socios - Ver Obligaciones',
-            'Socios - Ver Archivos Obligaciones',
+                'Administrar Usuarios' => [
+                    'Modulo' => ['Ver'],
+                    'Usuarios' => ['Ver', 'Crear', 'Editar', 'Eliminar'],
+                    'Roles y Permisos' => ['Ver', 'Crear', 'Editar', 'Eliminar', 'Asignar Permisos'],
+                ],
 
-            // Obligaciones Legales
-            'Obligaciones Legales - Ver Modulo',
-            'Obligaciones Legales - Ver Mantenimiento de Entidades',
-            'Obligaciones Legales - Ver Mantenimiento de Obligaciones',
-            'Obligaciones Legales - Ver Obligaciones por Entidad',
 
-            // Reportes
-            'Reportes - Ver Modulo',
-            'Reportes - Ver Socios por Camara',
-        ];
+                'Camaras' => [
+                    'Modulo' => ['Ver', 'Ver Todas'],  // ← AÑADIDO “Ver Todas”
+                    'Mantenimientos' => ['Ver', 'Crear', 'Editar', 'Afiliar_Desafiliar', 'Acceder_Archivos'],
+                    'Archivos Camaras' => ['Ver', 'Agregar', 'Eliminar'],
+                    'Establecimientos' => ['Ver', 'Crear', 'Editar', 'Eliminar'],
+                    'Obligaciones' => ['Ver', 'Crear', 'Editar', 'Eliminar'],
+                    'Archivos Obligaciones' => ['Ver', 'Subir', 'Reemplazar', 'Guardar', 'Eliminar'],
+                ],
 
-        //Crear los permisos si no existen
-        foreach ($permissions as $perm) {
-            Permission::firstOrCreate(['name' => $perm]);
-        }
+                'Socios' => [
+                    'Modulo' => ['Ver'],
+                    'Mantenimiento' => ['Ver', 'Crear', 'Editar', 'Eliminar', 'Acceder_Archivos'],
+                    'Archivos Socios' => ['Ver', 'Agregar', 'Eliminar'],
+                    'Solicitudes' => ['Ver', 'Agregar', 'Aprobar', 'Rechazar', 'Eliminar'],
+                    'Establecimientos' => ['Ver', 'Crear', 'Editar', 'Eliminar'],
+                    'Adherentes' => ['Ver', 'Crear', 'Editar', 'Eliminar'],
+                    'Obligaciones' => ['Ver', 'Crear', 'Editar', 'Eliminar'],
+                    'Archivos Obligaciones' => ['Ver', 'Subir', 'Reemplazar', 'Guardar', 'Eliminar'],
+                ],
 
-        //Crear roles y asignar permisos
+                'Obligaciones Legales' => [
+                    'Modulo' => ['Ver'],
+                    'Entidades' => ['Ver', 'Crear', 'Editar', 'Eliminar'],
+                    'Obligaciones' => ['Ver', 'Crear', 'Editar', 'Eliminar'],
+                    'Obligaciones por Entidad' => ['Ver', 'Crear', 'Editar', 'Eliminar'],
+                ],
 
-        // SUPERADMIN: Acceso total
-        $superadmin = Role::firstOrCreate(['name' => 'Superadministrador']);
-        $superadmin->syncPermissions(Permission::all());
+                'Reportes' => [
+                    'Modulo' => ['Ver'],
+                    'Socios por Camara' => ['Ver', 'Exportar PDF', 'Exportar Excel'],
+                ],
+            ];
 
-        // ADMINISTRADOR
-        $administrador = Role::firstOrCreate(['name' => 'Administrador']);
-        $administrador->syncPermissions([
-            // Usuarios
-            'Usuarios - Ver Modulo',
-            'Usuarios - Ver',
-            'Usuarios - Crear',
-            'Usuarios - Editar',
-            'Usuarios - Eliminar',
+            // 3) Crear permisos a partir del mapa
+            $allPermissionNames = [];
 
-            // Roles y Permisos
-            'Roles y Permisos - Ver',
-            'Roles y Permisos - Crear',
-            'Roles y Permisos - Editar',
-            'Roles y Permisos - Eliminar',
+            foreach ($map as $modulo => $submodulos) {
+                foreach ($submodulos as $submodulo => $acciones) {
+                    foreach ($acciones as $accion) {
+                        $name = "{$modulo} - {$submodulo} - {$accion}";
+                        $allPermissionNames[] = $name;
 
-            // Cámaras
-            'Camaras - Ver Modulo',
-            'Camaras - Ver Mantenimiento',
-            'Camaras - Ver Establecimientos',
-            'Camaras - Ver Socios',
-            'Camaras - Ver Obligaciones',
-            'Camaras - Ver Archivos Obligaciones',
+                        Permission::firstOrCreate(
+                            ['name' => $name, 'guard_name' => $guard],
+                            ['name' => $name, 'guard_name' => $guard]
+                        );
+                    }
+                }
+            }
 
-            // Socios
-            'Socios - Ver Modulo',
-            'Socios - Ver Mantenimiento',
-            'Socios - Ver Solicitudes',
-            'Socios - Ver Establecimientos',
-            'Socios - Ver Adherentes',
-            'Socios - Ver Obligaciones',
-            'Socios - Ver Archivos Obligaciones',
-        ]);
+            // 4) BORRAR permisos obsoletos (mismo guard) que NO estén en la lista
+            Permission::where('guard_name', $guard)
+                ->whereNotIn('name', $allPermissionNames)
+                ->delete();
 
-        // OPERADOR: Acceso limitado
-        $operador = Role::firstOrCreate(['name' => 'Operador']);
-        $operador->syncPermissions([
-            'Camaras - Ver Modulo',
-            'Camaras - Ver Mantenimiento',
-            'Camaras - Ver Establecimientos',
-            'Camaras - Ver Socios',
-            'Camaras - Ver Obligaciones',
-            'Camaras - Ver Archivos Obligaciones',
-        ]);
+            // 5) Crear/asegurar permisos deseados
+            foreach ($allPermissionNames as $name) {
+                Permission::firstOrCreate(
+                    ['name' => $name, 'guard_name' => $guard],
+                    ['name' => $name, 'guard_name' => $guard]
+                );
+            }
 
-        // CONSULTOR: Solo lectura general
-        $consultor = Role::firstOrCreate(['name' => 'Consultor']);
-        $consultor->syncPermissions([
-            // Cámaras
-            'Camaras - Ver Modulo',
-            'Camaras - Ver Socios',
-            'Camaras - Ver Archivos Obligaciones',
+            // 5) Roles deseados (solo estos van a existir)
+            $rolesDeseados = ['Superadministrador', 'Administrador', 'Operador', 'Consultor'];
 
-            // Reportes
-            'Reportes - Ver Modulo',
-            'Reportes - Ver Socios por Camara',
-        ]);
+            // 6) BORRAR roles obsoletos (mismo guard) que NO estén en la lista
+            Role::where('guard_name', $guard)
+                ->whereNotIn('name', $rolesDeseados)
+                ->delete();
+
+
+            // 7) Crear roles
+            $superadmin = Role::firstOrCreate(['name' => 'Superadministrador', 'guard_name' => $guard]);
+            $administrador = Role::firstOrCreate(['name' => 'Administrador', 'guard_name' => $guard]);
+            $operador = Role::firstOrCreate(['name' => 'Operador', 'guard_name' => $guard]);
+            $consultor = Role::firstOrCreate(['name' => 'Consultor', 'guard_name' => $guard]);
+
+            // 8) Asignación de permisos por rol
+            $superadmin->syncPermissions(Permission::where('guard_name', $guard)->pluck('name'));
+
+            // Admin: CRUD general en la mayoría de submódulos + reportes
+            $adminAllows = [
+                // Usuarios
+                'Administrar Usuarios - Modulo - Ver',
+                'Administrar Usuarios - Usuarios - Ver',
+                'Administrar Usuarios - Usuarios - Crear',
+                'Administrar Usuarios - Usuarios - Editar',
+                'Administrar Usuarios - Usuarios - Eliminar',
+                'Administrar Usuarios - Roles y Permisos - Ver',
+                'Administrar Usuarios - Roles y Permisos - Crear',
+                'Administrar Usuarios - Roles y Permisos - Editar',
+                'Administrar Usuarios - Roles y Permisos - Asignar Permisos',
+                'Administrar Usuarios - Roles y Permisos - Eliminar',
+
+                // Cámaras
+                'Camaras - Modulo - Ver',
+                'Camaras - Mantenimientos - Ver',
+                'Camaras - Mantenimientos - Crear',
+                'Camaras - Mantenimientos - Editar',
+                'Camaras - Mantenimientos - Afiliar_Desafiliar',
+                'Camaras - Mantenimientos - Acceder_Archivos',
+                'Camaras - Archivos Camaras - Ver',
+                'Camaras - Archivos Camaras - Agregar',
+                'Camaras - Archivos Camaras - Eliminar',
+                'Camaras - Establecimientos - Ver',
+                'Camaras - Establecimientos - Crear',
+                'Camaras - Establecimientos - Editar',
+                'Camaras - Establecimientos - Eliminar',
+                'Camaras - Obligaciones - Ver',
+                'Camaras - Obligaciones - Crear',
+                'Camaras - Obligaciones - Editar',
+                'Camaras - Obligaciones - Eliminar',
+                'Camaras - Archivos Obligaciones - Ver',
+                'Camaras - Archivos Obligaciones - Subir',
+                'Camaras - Archivos Obligaciones - Reemplazar',
+                'Camaras - Archivos Obligaciones - Guardar',
+                'Camaras - Archivos Obligaciones - Eliminar',
+
+                // Socios
+                'Socios - Modulo - Ver',
+                'Socios - Mantenimiento - Ver',
+                'Socios - Mantenimiento - Crear',
+                'Socios - Mantenimiento - Editar',
+                'Socios - Mantenimiento - Eliminar',
+                'Socios - Mantenimiento - Acceder_Archivos',
+                'Socios - Archivos Socios - Ver',
+                'Socios - Archivos Socios - Agregar',
+                'Socios - Archivos Socios - Eliminar',
+                'Socios - Solicitudes - Ver',
+                'Socios - Solicitudes - Agregar',
+                'Socios - Solicitudes - Aprobar',
+                'Socios - Solicitudes - Rechazar',
+                'Socios - Solicitudes - Eliminar',
+                'Socios - Establecimientos - Ver',
+                'Socios - Establecimientos - Crear',
+                'Socios - Establecimientos - Editar',
+                'Socios - Establecimientos - Eliminar',
+                'Socios - Adherentes - Ver',
+                'Socios - Adherentes - Crear',
+                'Socios - Adherentes - Editar',
+                'Socios - Adherentes - Eliminar',
+                'Socios - Obligaciones - Ver',
+                'Socios - Obligaciones - Crear',
+                'Socios - Obligaciones - Editar',
+                'Socios - Obligaciones - Eliminar',
+                'Socios - Archivos Obligaciones - Ver',
+                'Socios - Archivos Obligaciones - Subir',
+                'Socios - Archivos Obligaciones - Reemplazar',
+                'Socios - Archivos Obligaciones - Guardar',
+                'Socios - Archivos Obligaciones - Eliminar',
+
+                // Obligaciones Legales
+                'Obligaciones Legales - Modulo - Ver',
+                'Obligaciones Legales - Entidades - Ver',
+                'Obligaciones Legales - Entidades - Crear',
+                'Obligaciones Legales - Entidades - Editar',
+                'Obligaciones Legales - Entidades - Eliminar',
+                'Obligaciones Legales - Obligaciones - Ver',
+                'Obligaciones Legales - Obligaciones - Crear',
+                'Obligaciones Legales - Obligaciones - Editar',
+                'Obligaciones Legales - Obligaciones - Eliminar',
+                'Obligaciones Legales - Obligaciones por Entidad - Ver',
+                'Obligaciones Legales - Obligaciones por Entidad - Crear',
+                'Obligaciones Legales - Obligaciones por Entidad - Editar',
+                'Obligaciones Legales - Obligaciones por Entidad - Eliminar',
+
+                // Reportes
+                'Reportes - Modulo - Ver',
+                'Reportes - Socios por Camara - Ver',
+                'Reportes - Socios por Camara - Exportar PDF',
+                'Reportes - Socios por Camara - Exportar Excel',
+            ];
+            $administrador->syncPermissions($adminAllows);
+
+            // Operador: operativo, evita eliminar donde no corresponda
+            $operadorAllows = [
+                // Cámaras
+                'Camaras - Modulo - Ver',
+                'Camaras - Mantenimientos - Ver',
+                'Camaras - Mantenimientos - Crear',
+                'Camaras - Mantenimientos - Editar',
+                'Camaras - Mantenimientos - Acceder_Archivos',
+                'Camaras - Archivos Camaras - Ver',
+                'Camaras - Archivos Camaras - Agregar',
+                'Camaras - Archivos Camaras - Eliminar',
+                'Camaras - Establecimientos - Ver',
+                'Camaras - Establecimientos - Crear',
+                'Camaras - Establecimientos - Editar',
+                'Camaras - Establecimientos - Eliminar',
+                'Camaras - Obligaciones - Ver',
+                'Camaras - Obligaciones - Crear',
+                'Camaras - Obligaciones - Editar',
+                'Camaras - Obligaciones - Eliminar',
+                'Camaras - Archivos Obligaciones - Ver',
+                'Camaras - Archivos Obligaciones - Subir',
+                'Camaras - Archivos Obligaciones - Reemplazar',
+                'Camaras - Archivos Obligaciones - Guardar',
+                'Camaras - Archivos Obligaciones - Eliminar',
+
+                // Socios
+                'Socios - Modulo - Ver',
+                'Socios - Mantenimiento - Ver',
+                'Socios - Mantenimiento - Crear',
+                'Socios - Mantenimiento - Editar',
+                'Socios - Mantenimiento - Eliminar',
+                'Socios - Mantenimiento - Acceder_Archivos',
+                'Socios - Archivos Socios - Ver',
+                'Socios - Archivos Socios - Agregar',
+                'Socios - Archivos Socios - Eliminar',
+                'Socios - Solicitudes - Ver',
+                'Socios - Solicitudes - Agregar',
+                'Socios - Solicitudes - Aprobar',
+                'Socios - Solicitudes - Rechazar',
+                'Socios - Solicitudes - Eliminar',
+                'Socios - Establecimientos - Ver',
+                'Socios - Establecimientos - Crear',
+                'Socios - Establecimientos - Editar',
+                'Socios - Establecimientos - Eliminar',
+                'Socios - Adherentes - Ver',
+                'Socios - Adherentes - Crear',
+                'Socios - Adherentes - Editar',
+                'Socios - Adherentes - Eliminar',
+                'Socios - Obligaciones - Ver',
+                'Socios - Obligaciones - Crear',
+                'Socios - Obligaciones - Editar',
+                'Socios - Obligaciones - Eliminar',
+                'Socios - Archivos Obligaciones - Ver',
+                'Socios - Archivos Obligaciones - Subir',
+                'Socios - Archivos Obligaciones - Reemplazar',
+                'Socios - Archivos Obligaciones - Guardar',
+                'Socios - Archivos Obligaciones - Eliminar',
+
+                // Obligaciones Legales
+                'Obligaciones Legales - Modulo - Ver',
+                'Obligaciones Legales - Entidades - Ver',
+                'Obligaciones Legales - Entidades - Crear',
+                'Obligaciones Legales - Entidades - Editar',
+                'Obligaciones Legales - Entidades - Eliminar',
+                'Obligaciones Legales - Obligaciones - Ver',
+                'Obligaciones Legales - Obligaciones - Crear',
+                'Obligaciones Legales - Obligaciones - Editar',
+                'Obligaciones Legales - Obligaciones - Eliminar',
+                'Obligaciones Legales - Obligaciones por Entidad - Ver',
+                'Obligaciones Legales - Obligaciones por Entidad - Crear',
+                'Obligaciones Legales - Obligaciones por Entidad - Editar',
+                'Obligaciones Legales - Obligaciones por Entidad - Eliminar',
+
+                // Reportes
+                'Reportes - Modulo - Ver',
+                'Reportes - Socios por Camara - Ver',
+                'Reportes - Socios por Camara - Exportar PDF',
+                'Reportes - Socios por Camara - Exportar Excel',
+            ];
+            $operador->syncPermissions($operadorAllows);
+
+            // Consultor: lectura + exportes de reportes
+            $consultorAllows = [
+                // Cámaras
+                'Camaras - Modulo - Ver',
+                'Camaras - Modulo - Ver Todas',
+                'Camaras - Mantenimientos - Ver',
+                'Camaras - Mantenimientos - Acceder_Archivos',
+                'Camaras - Archivos Camaras - Ver',
+                'Camaras - Establecimientos - Ver',
+                'Camaras - Obligaciones - Ver',
+                'Camaras - Archivos Obligaciones - Ver',
+
+                // Socios
+                'Socios - Modulo - Ver',
+                'Socios - Mantenimiento - Ver',
+                'Socios - Mantenimiento - Acceder_Archivos',
+                'Socios - Archivos Socios - Ver',
+                'Socios - Solicitudes - Ver',
+                'Socios - Establecimientos - Ver',
+                'Socios - Adherentes - Ver',
+                'Socios - Obligaciones - Ver',
+                'Socios - Archivos Obligaciones - Ver',
+
+                // Obligaciones Legales
+                'Obligaciones Legales - Modulo - Ver',
+                'Obligaciones Legales - Entidades - Ver',
+                'Obligaciones Legales - Obligaciones - Ver',
+                'Obligaciones Legales - Obligaciones por Entidad - Ver',
+
+                // Reportes
+                'Reportes - Modulo - Ver',
+                'Reportes - Socios por Camara - Ver',
+                'Reportes - Socios por Camara - Exportar PDF',
+                'Reportes - Socios por Camara - Exportar Excel',
+            ];
+            $consultor->syncPermissions($consultorAllows);
+        });
+        app(PermissionRegistrar::class)->forgetCachedPermissions();
     }
 }
