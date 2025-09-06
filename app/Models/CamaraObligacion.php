@@ -20,6 +20,12 @@ class CamaraObligacion extends Model
         'estado'
     ];
 
+    protected $casts = [
+        'fecha_inicio'        => 'date:Y-m-d',
+        'fecha_presentacion'  => 'date:Y-m-d',
+        'estado'              => 'integer',
+    ];
+
     public function camara()
     {
         return $this->belongsTo(Camara::class, 'id_camara', 'id');
@@ -35,7 +41,7 @@ class CamaraObligacion extends Model
         return $this->belongsTo(Obligacion::class, 'id_obligacion', 'id');
     }
 
-    public function establecimientos()
+    public function establecimiento()
     {
         return $this->belongsTo(Establecimiento::class, 'id_establecimiento', 'id');
     }

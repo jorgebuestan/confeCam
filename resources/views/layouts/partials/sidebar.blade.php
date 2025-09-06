@@ -75,8 +75,8 @@
                                 <li><a href="{{ route('admin.obligaciones_establecimientos') }}"
                                         class="block text-gray-300 hover:text-white">Obligaciones por Cámara</a></li>
                             @endcan
-                            @can('Camaras - Ver Archivos Obligaciones')
-                                <li><a href="{{ route('camara.archivos_obligaciones_camara') }}"
+                            @can('Camaras - Archivos Obligaciones - Ver')
+                                <li><a href="{{ route('camara.obligaciones.index') }}"
                                         class="block text-gray-300 hover:text-white">Archivos de Obligaciones por Cámara</a>
                                 </li>
                             @endcan

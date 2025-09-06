@@ -12,157 +12,344 @@ use App\Models\CamaraObligacion;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 
+
+
 class ArchivoObligacionCamaraController extends Controller
 {
+
     public function index()
     {
-        $user = Auth::user();
-        $id_camara = "";
-        $camaras = Camara::pluck('razon_social', 'id');
-        $obligaciones = []; // Vacío inicialmente porque el admin seleccionará la cámara
-        return view('camara.archivos.obligaciones_camaras', compact('camaras', 'obligaciones', 'id_camara'));
-    }
+        /** @var \App\Models\User|\Spatie\Permission\Traits\HasRoles $user */
+        $user = auth()->user();
+        $this->authorize('viewAny', ArchivoObligacionCamara::class);
 
+        $puedeVerTodas = $user->hasRole('Superadministrador')
+            || $user->can('Camaras - Modulo - Ver Todas');
 
-    public function guardar_archivo_camara(Request $request)
-    {
-        try {
-            // Obtener el usuario autenticado
-            $user = Auth::user();
+        // Cámaras visibles
+        if ($puedeVerTodas) {
+            $camaras = Camara::orderBy('razon_social')->pluck('razon_social', 'id');
+        } else {
+            $ids = collect();
+            if (!empty($user->id_camara)) {
+                $ids->push($user->id_camara);
+            }
+            if (!empty($user->camara_id)) {
+                $ids->push($user->camara_id);
+            } // fallback
+            if (method_exists($user, 'camaras')) {
+                $ids = $ids->merge($user->camaras()->pluck('camaras.id'));
+            }
+            $ids = $ids->unique()->filter();
 
-            // Validaciones
-            $request->validate([
-                'archivo' => 'required|file|mimes:jpg,jpeg,png,pdf,xls,xlsx,doc,docx|max:2048'
-            ]);
-
-            $camaraObligacion = CamaraObligacion::where('id', $request->input('obligacion'))->first();
-            $camaraDestino = Camara::where('id', $camaraObligacion->id_camara)->first();
-
-            // Obtener el archivo subido
-            $archivo = $request->file('archivo');
-            $nombreArchivo = time() . '_' . $archivo->getClientOriginalName();
-            $rutaArchivo = $archivo->storeAs(
-                'archivos/camara_obligaciones/' . $camaraDestino->ruc,
-                $nombreArchivo,
-                'public'
-            );
-
-            $archivoObligacionCamara = ArchivoObligacionCamara::where('id_camara', $camaraObligacion->id_camara)
-                ->where('id_entidad', $camaraObligacion->id_entidad)
-                ->where('id_obligacion', $camaraObligacion->id_obligacion)
-                ->first();
-
-            // Actualizar los campos del registro existente
-            $archivoObligacionCamara->update([
-                'subido_por' => $user->id,
-                'ruta_archivo' => $rutaArchivo,
-                'validado' => 1
-            ]);
-
-            // Respuesta JSON
-            return response()->json([
-                'success' => true,
-                'message' => 'Archivo subido correctamente a la carpeta del usuario: ' . $user->name
-            ]);
-        } catch (\Exception $e) {
-            return response()->json([
-                'success' => false,
-                'message' => 'Hubo un error al subir el archivo: ' . $e->getMessage()
-            ], 500);
+            $camaras = $ids->isNotEmpty()
+                ? Camara::whereIn('id', $ids)->orderBy('razon_social')->pluck('razon_social', 'id')
+                : collect();
         }
-    }
 
-    public function obtener_listado_archivos_obligaciones_camara(Request $request)
-    {
-        $columns = [
-            0 => 'archivos_obligaciones_camaras.id',
-            1 => 'archivos_obligaciones_camaras.id_entidad',
-            2 => 'archivos_obligaciones_camaras.id_obligacion',
-            3 => 'archivos_obligaciones_camaras.validado'
-        ];
+        // Preselección si solo hay una
+        $id_camara = $camaras->count() === 1 ? (string)$camaras->keys()->first() : '';
 
-        $query = DB::table('archivos_obligaciones_camaras')
-            ->join('establecimientos', 'establecimientos.id', '=', 'archivos_obligaciones_camaras.id_establecimiento')
-            ->join('entidades', 'entidades.id', '=', 'archivos_obligaciones_camaras.id_entidad')
-            ->join('obligaciones', 'obligaciones.id', '=', 'archivos_obligaciones_camaras.id_obligacion')
-            ->select(
-                'archivos_obligaciones_camaras.id',
-                'establecimientos.secuencial',
-                'entidades.entidad',
-                'obligaciones.obligacion',
-                'archivos_obligaciones_camaras.validado',
-                'archivos_obligaciones_camaras.ruta_archivo'
-            )
-            ->where('archivos_obligaciones_camaras.estado', 1);
+        // Obligaciones solo si ya hay cámara preseleccionada (co.estado = 1)
+        $obligaciones = collect();
+        if ($id_camara !== '') {
+            $rowsObl = DB::table('camaras_obligaciones as co')
+                ->join('obligaciones as o', 'o.id', '=', 'co.id_obligacion')
+                ->leftJoin('entidades as en', 'en.id', '=', 'co.id_entidad')
+                ->leftJoin('establecimientos as es', 'es.id', '=', 'co.id_establecimiento')
+                ->where('co.id_camara', $id_camara)
+                ->where('co.estado', 1)
+                ->select([
+                    'o.id as obligacion_id',
+                    'o.obligacion',
+                    'en.entidad',
+                    'es.secuencial as est_codigo',
+                ])
+                ->distinct()
+                ->orderBy('es.secuencial')->orderBy('en.entidad')->orderBy('o.obligacion')
+                ->get();
 
-        // Filtro de localidad 
-
-        // Búsqueda
-        if ($search = $request->input('search.value')) {
-            $query->where(function ($query) use ($search) {
-                $query->where('archivos_obligaciones_camaras.id', 'LIKE', "%{$search}%")
-                    ->orWhere('establecimientos.secuencial', 'LIKE', "%{$search}%")
-                    ->orWhere('archivos_obligaciones_camaras.id_entidad', 'LIKE', "%{$search}%")
-                    ->orWhere('archivos_obligaciones_camaras.id_obligacion', 'LIKE', "%{$search}%")
-                    ->orWhere('archivos_obligaciones_camaras.validado', 'LIKE', "%{$search}%");
+            $obligaciones = $rowsObl->mapWithKeys(function ($r) {
+                $num   = $r->est_codigo !== null ? str_pad((string)$r->est_codigo, 3, '0', STR_PAD_LEFT) : '—';
+                $ent   = trim((string)($r->entidad ?? ''));
+                $label = $num . ' - ' . ($ent !== '' ? $ent . ' - ' : '') . $r->obligacion;
+                return [$r->obligacion_id => $label];
             });
         }
 
-        // **Filtrar por id_camara si está presente en el request**
-        //if ($idCamara = $request->input('id_camara')) {
-        $idCamara = $request->input('id_camara');
-        $query->where('archivos_obligaciones_camaras.id_camara', $idCamara);
-        //}
-
-        $totalFiltered = $query->count();
-
-        // Orden
-        $orderColumnIndex = $request->input('order.0.column', 0); // Por defecto, columna 0
-        $orderDir = $request->input('order.0.dir', 'asc'); // Por defecto, orden ascendente
-
-        if (isset($columns[$orderColumnIndex])) {
-            $orderColumn = $columns[$orderColumnIndex];
-            $query->orderBy($orderColumn, $orderDir);
+        // Filas iniciales de la tabla (si hay cámara preseleccionada)
+        $rows = collect();
+        if ($id_camara !== '') {
+            $rows = DB::table('camaras_obligaciones as co')
+                ->join('establecimientos as es', 'es.id', '=', 'co.id_establecimiento')
+                ->leftJoin('entidades as en', 'en.id', '=', 'co.id_entidad')
+                ->join('obligaciones as o', 'o.id', '=', 'co.id_obligacion')
+                ->leftJoin('archivos_obligaciones_camaras as aoc', function ($j) {
+                    $j->on('aoc.id_camara', '=', 'co.id_camara')
+                        ->on('aoc.id_establecimiento', '=', 'co.id_establecimiento')
+                        ->on('aoc.id_obligacion', '=', 'co.id_obligacion')
+                        ->where('aoc.estado', 1);
+                })
+                ->where('co.id_camara', $id_camara)
+                ->where('co.estado', 1)
+                ->groupBy(
+                    'co.id',
+                    'co.id_camara',
+                    'co.id_establecimiento',
+                    'co.id_obligacion',
+                    'es.secuencial',
+                    'en.entidad',
+                    'o.obligacion'
+                )
+                ->orderBy('es.secuencial')->orderBy('en.entidad')->orderBy('o.obligacion')
+                ->select([
+                    'co.id                 as co_id',
+                    'co.id_camara          as id_camara',
+                    'co.id_establecimiento',
+                    'co.id_obligacion',
+                    'es.secuencial             as establecimiento_codigo',
+                    'en.entidad            as entidad',
+                    'o.obligacion          as obligacion',
+                    DB::raw('MAX(aoc.id) as archivo_id'),
+                ])
+                ->get();
         }
 
-        // Paginación
-        $start = $request->input('start') ?? 0;
-        $length = $request->input('length') ?? 10;
-        $query->skip($start)->take($length);
+        return view('camara.archivos.obligaciones_camaras', compact(
+            'camaras',
+            'obligaciones',
+            'id_camara',
+            'puedeVerTodas',
+            'rows'
+        ));
+    }
 
-        $archivos = $query->get();
+    /**
+     * Devuelve SOLO <tr>...</tr> para reemplazar el tbody desde JS.
+     * Aplica Policy por cámara y filtra co.estado = 1.
+     */
+    public function tablaRows(Request $request)
+    {
+        /** @var \App\Models\User|\Spatie\Permission\Traits\HasRoles $user */
+        $user = auth()->user();
+        $canVer     = $user->can('Camaras - Archivos Obligaciones - Ver');
+        $canGuardar   = $user->can('Camaras - Archivos Obligaciones - Guardar');
+        $canEliminar = $user->can('Camaras - Archivos Obligaciones - Eliminar');
 
-        $data = $archivos->map(function ($archivo) {
-            $boton = "";
-            //<i class='bx bxs-checkbox-checked'></i>
-            //$archivo->validado 
-            if ($archivo->validado == 1) {
-                // Generar el botón con el enlace al archivo
-                $boton = "<a href='" . asset('storage/' . $archivo->ruta_archivo) . "' 
-                            target='_blank' 
-                            class='btn btn-primary btn-sm'>
-                            Ver Archivo
-                          </a>";
-            } else {
-                // Si no está validado, mostrar un texto o mantener vacío
-                $boton = "<span class='text-muted'>Sin archivo</span>";
+        $idCamara = (string) $request->query('id_camara', '');
+
+        if ($idCamara === '') {
+            return response(''); // sin cámara => sin filas
+        }
+
+        // Autoriza por cámara
+        $this->authorize('viewByCamaraId', [ArchivoObligacionCamara::class, $idCamara]);
+
+        $q = DB::table('camaras_obligaciones as co')
+            ->join('establecimientos as es', 'es.id', '=', 'co.id_establecimiento')
+            ->leftJoin('entidades as en', 'en.id', '=', 'co.id_entidad')
+            ->join('obligaciones as o', 'o.id', '=', 'co.id_obligacion')
+            ->leftJoin('archivos_obligaciones_camaras as aoc', function ($j) {
+                $j->on('aoc.id_camara', '=', 'co.id_camara')
+                    ->on('aoc.id_establecimiento', '=', 'co.id_establecimiento')
+                    ->on('aoc.id_obligacion', '=', 'co.id_obligacion')
+                    ->where('aoc.estado', 1);
+            })
+            ->where('co.id_camara', $idCamara)
+            ->where('co.estado', 1);
+
+
+        $rows = $q->groupBy(
+            'co.id',
+            'co.id_camara',
+            'co.id_establecimiento',
+            'co.id_obligacion',
+            'es.secuencial',
+            'en.entidad',
+            'o.obligacion'
+        )
+            ->orderBy('es.secuencial')->orderBy('en.entidad')->orderBy('o.obligacion')
+            ->select([
+                'co.id                 as co_id',
+                'co.id_camara          as id_camara',
+                'co.id_establecimiento',
+                'co.id_obligacion',
+                'es.secuencial             as establecimiento_codigo',
+                'en.entidad            as entidad',
+                'o.obligacion          as obligacion',
+                DB::raw("MAX(CASE WHEN aoc.subido_por IS NOT NULL THEN aoc.id ELSE NULL END) as archivo_id"),
+            ])
+            ->get();
+
+        // Construye HTML <tr>... con los botones
+        $html = '';
+        foreach ($rows as $r) {
+            $codigo = $r->establecimiento_codigo !== null
+                ? str_pad((string)$r->establecimiento_codigo, 3, '0', STR_PAD_LEFT)
+                : '—';
+
+            $btnDis = $r->archivo_id ? '' : 'disabled';
+            $ent    = e($r->entidad ?? '—');
+            $obl    = e($r->obligacion);
+            $arcTxt = $r->archivo_id ? 'Con archivo' : 'Sin archivo';
+
+            $html .= '<tr>'
+                . '<td>' . $codigo . '</td>'
+                . '<td>' . $ent . '</td>'
+                . '<td>' . $obl . '</td>'
+                . '<td>' . $arcTxt . '</td>'
+                . '<td>'
+                . '<div class="btn-group btn-group-sm" role="group" aria-label="Acciones">';
+
+            if ($canGuardar) {
+                $html .= '<button class="btn btn-info btn-subir"'
+                    . ' data-co="' . $r->co_id . '"'
+                    . ' data-camara="' . $r->id_camara . '"'
+                    . ' data-est="' . $r->id_establecimiento . '"'
+                    . ' data-oblig="' . $r->id_obligacion . '">Subir/Reemplazar</button>';
             }
 
-            return [
-                'secuencial' => $archivo->secuencial,
-                'entidad' => $archivo->entidad,
-                'obligacion' => $archivo->obligacion,
-                'archivo' => $boton
-            ];
-        });
+            if ($canVer) {
+                $html .= '<button class="btn btn-success btn-ver" ' . $btnDis
+                    . ' data-co="' . $r->co_id . '"'
+                    . ' data-archivo="' . $r->archivo_id . '">Ver</button>';
+            }
 
-        $json_data = [
-            "draw" => intval($request->input('draw')),
-            "recordsTotal" => DB::table('archivos_obligaciones_camaras')->count(),
-            "recordsFiltered" => $totalFiltered,
-            "data" => $data
-        ];
+            if ($canEliminar) {
+                $html .= '<button class="btn btn-danger btn-eliminar" ' . $btnDis
+                    . ' data-co="' . $r->co_id . '"'
+                    . ' data-archivo="' . $r->archivo_id . '">Eliminar</button>';
+            }
 
-        return response()->json($json_data);
+            $html .= '</div>'
+                . '</td>'
+                . '</tr>';
+        }
+
+        return response($html, 200)->header('Content-Type', 'text/html; charset=UTF-8');
+    }
+
+
+    // public function obligacionesOpciones($id_camara)
+    // {
+    //     // Autoriza por cámara usando tu Policy
+    //     $this->authorize('viewByCamaraId', [ArchivoObligacionCamara::class, $id_camara]);
+
+    //     // Solo asociaciones activas de la cámara (co.estado = 1)
+    //     $rows = DB::table('camaras_obligaciones as co')
+    //         ->join('obligaciones as o',  'o.id',  '=', 'co.id_obligacion')
+    //         ->leftJoin('entidades as en', 'en.id', '=', 'co.id_entidad')
+    //         ->leftJoin('establecimientos as es', 'es.id', '=', 'co.id_establecimiento')
+    //         ->where('co.id_camara', $id_camara)
+    //         ->where('co.estado', 1)
+    //         ->select([
+    //             'o.id as obligacion_id',
+    //             'o.obligacion',
+    //             'en.entidad',
+    //             'es.secuencial as est_codigo',
+    //         ])
+    //         ->distinct()
+    //         ->orderBy('es.secuencial')->orderBy('en.entidad')->orderBy('o.obligacion')
+    //         ->get();
+
+    //     // Construir <option> con etiqueta "NNN - ENTIDAD - OBLIGACIÓN"
+    //     $options = '<option value="-1">Seleccionar</option>';
+    //     foreach ($rows as $r) {
+    //         $num   = $r->est_codigo !== null ? str_pad((string)$r->est_codigo, 3, '0', STR_PAD_LEFT) : '—';
+    //         $ent   = trim((string)($r->entidad ?? ''));
+    //         $label = $num . ' - ' . ($ent !== '' ? $ent . ' - ' : '') . $r->obligacion;
+
+    //         $options .= '<option value="' . $r->obligacion_id . '">' . e($label) . '</option>';
+    //     }
+
+    //     return response($options, 200)->header('Content-Type', 'text/html; charset=UTF-8');
+    // }
+
+
+
+    public function guardar(Request $request)
+    {
+        // 1) Validación (arreglos por legibilidad y composición)
+        $validated = $request->validate([
+            'id_camara'          => ['required', 'integer', 'exists:camaras,id'],
+            'id_establecimiento' => ['required', 'integer', 'exists:establecimientos,id'],
+            'id_obligacion'      => ['required', 'integer', 'exists:obligaciones,id'],
+            'archivo'            => ['required', 'file', 'mimes:pdf,jpg,jpeg,png,doc,docx,xls,xlsx,zip', 'max:20480'],
+        ], [], [
+            'id_camara'          => 'cámara',
+            'id_establecimiento' => 'establecimiento',
+            'id_obligacion'      => 'obligación',
+            'archivo'            => 'archivo',
+        ]);
+
+        $user = auth()->user();
+        $idCam = (int) $validated['id_camara'];
+
+        // 2) Policies
+        $this->authorize('create', ArchivoObligacionCamara::class);
+        $this->authorize('viewByCamaraId', [ArchivoObligacionCamara::class, $idCam]);
+
+        // 3) Confirmar asociación activa y obtener id_entidad
+        $co = DB::table('camaras_obligaciones')
+            ->where('id_camara',          $validated['id_camara'])
+            ->where('id_establecimiento',  $validated['id_establecimiento'])
+            ->where('id_obligacion',       $validated['id_obligacion'])
+            ->where('estado', 1)
+            ->select('id_entidad')
+            ->first();
+
+        abort_unless($co, 422, 'La obligación no está activa para esa cámara/establecimiento.');
+        $idEntidad = (int) ($co->id_entidad ?? 0);
+
+        // 4) Obtener RUC de la cámara y secuencial/código del establecimiento
+        $rucCamara = DB::table('camaras')->where('id', $validated['id_camara'])->value('ruc');
+        $secEst    = DB::table('establecimientos')->where('id', $validated['id_establecimiento'])->value('secuencial'); // <-- cambia a tu campo si no es 'codigo'
+
+        // Sanitizar y formatear
+        $rucSafe = preg_replace('/[^0-9A-Za-z_-]/', '', (string)($rucCamara ?? 'sin_ruc'));
+        $secStr  = $secEst !== null ? str_pad((string)$secEst, 3, '0', STR_PAD_LEFT) : '000';
+
+        // 5) Subida de archivo al disco 'public'
+        $file     = $request->file('archivo');
+        $ext      = strtolower($file->getClientOriginalExtension());
+        $filename = "ob_{$validated['id_obligacion']}_" . time() . ".{$ext}";
+
+        // Ruta requerida: archivos/camara_obligaciones/{RUC}/{SECUENCIAL}
+        $folder   = "archivos/camara_obligaciones/{$rucSafe}/{$secStr}";
+        $path     = $file->storeAs($folder, $filename, 'public'); // php artisan storage:link
+
+        // 6) Upsert (único por camara-establecimiento-obligacion)
+        $aoc = ArchivoObligacionCamara::where([
+            'id_camara'          => $validated['id_camara'],
+            'id_establecimiento' => $validated['id_establecimiento'],
+            'id_obligacion'      => $validated['id_obligacion'],
+        ])->first();
+
+        if ($aoc) {
+            // (Opcional) eliminar físico anterior si existía
+            if (!empty($aoc->ruta_archivo) && Storage::disk('public')->exists($aoc->ruta_archivo)) {
+                Storage::disk('public')->delete($aoc->ruta_archivo);
+            }
+        } else {
+            $aoc = new ArchivoObligacionCamara();
+            $aoc->id_camara          = $validated['id_camara'];
+            $aoc->id_establecimiento = $validated['id_establecimiento'];
+            $aoc->id_obligacion      = $validated['id_obligacion'];
+        }
+
+        // 7) Completar y guardar
+        $aoc->id_entidad   = $idEntidad;          // consistente con la asociación activa
+        $aoc->ruta_archivo = $path;               // nueva ruta
+        $aoc->subido_por   = $user->id;           // quién sube (puedes usar $user->name si tu columna es string)
+        $aoc->validado     = $aoc->validado ?? 0; // conserva o default 0
+        $aoc->estado       = 1;                   // SUBIDA/REEMPLAZO => activo
+        $aoc->save();
+
+        return response()->json([
+            'ok'         => true,
+            'message'    => 'Archivo guardado correctamente.',
+            'archivo_id' => $aoc->id,
+            'ruta'       => $path,
+        ]);
     }
 }

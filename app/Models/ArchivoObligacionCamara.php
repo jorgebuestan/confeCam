@@ -18,6 +18,11 @@ class ArchivoObligacionCamara extends Model
         'ruta_archivo',
         'validado',
         'subido_por',
-        'estado' 
-    ]; 
+        'estado'
+    ];
+
+    public function camara()
+{
+    return $this->belongsTo(\App\Models\Camara::class, 'id_camara');
+}
 }

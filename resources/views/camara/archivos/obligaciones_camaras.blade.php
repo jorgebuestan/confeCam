@@ -6,6 +6,7 @@
 
 @section('content')
     <meta name="csrf-token" content="{{ csrf_token() }}">
+
     <div class="container">
         <div class="row">
             <div class="col-12">
@@ -13,310 +14,286 @@
                     <header class="card-header">
                         <h2 class="card-title">Archivos de Obligaciones por Cámara</h2>
                     </header>
+
                     <div class="card-body">
-                        <div class="row">
-                            <div class="col-12">
-                                <form method="POST" id="ModalArchivoObligacion" enctype="multipart/form-data">
-                                    @csrf
+                        <form method="POST" id="ModalArchivoObligacion" enctype="multipart/form-data">
+                            @csrf
 
-                                    <div class="form-group">
-
-                                        <div class="row">
-                                            <div class="col-6">
-                                                    <div class="row">
-                                                        <div class="col-12">
-                                                            <label for="camara">Selecciona la Cámara:</label>
-                                                            <select id="camara" name="camara"
-                                                            data-plugin-options='{"placeholder": "Seleccione una Cámara", "allowClear": true}'>
-                                                                <option value=""></option>
-                                                                @foreach ($camaras as $id => $descripcion)
-                                                                    <option value="{{ $id }}">{{ $descripcion }}
-                                                                    </option>
-                                                                @endforeach
-                                                            </select>
-                                                        </div>
-                                                    </div>
-                                                    <div class="row">
-                                                        <div class="col-lg-12">
-                                                            &nbsp;
-                                                        </div>
-                                                    </div>
-                                                <div class="row">
-                                                    <div class="col-12">
-                                                        <label for="obligacion">Selecciona la Obligación:</label>
-                                                        <input type="hidden" id="camara_id" name="camara_id"
-                                                            value="{{ $id_camara }}">
-                                                        <select id="obligacion" name="obligacion" data-plugin-selectTwo
-                                                            class="form-control populate">
-                                                            <option value=-1>Seleccionar</option>
-                                                            @foreach ($obligaciones as $id => $nombre)
-                                                                <option value="{{ $id }}">{{ $nombre }}
-                                                                </option>
-                                                            @endforeach
-                                                        </select>
-                                                    </div>
-                                                </div>
-                                                <div class="row">
-                                                    <div class="col-lg-12">
-                                                        &nbsp;
-                                                    </div>
-                                                </div>
-                                                <div class="row">
-                                                    <div class="col-12">
-                                                        <label for="archivo">Subir archivo:</label>
-                                                        <input type="file" name="archivo" id="archivo"
-                                                            class="form-control" required>
-                                                    </div>
-                                                </div>
-                                                <div class="row">
-                                                    <div class="col-lg-12">
-                                                        &nbsp;
-                                                    </div>
-                                                </div>
-                                                <div class="row">
-                                                    <div class="col-lg-12">
-                                                        <!-- button type="submit" class="btn btn-primary">Subir</button> -->
-                                                        <button type="button" class="btn btn-primary"
-                                                            id="btn-subir-archivo-obligacion">Guardar</button>
-                                                    </div>
-                                                </div>
-                                            </div>
-                                            <div class="col-6">
-                                                <div class="card-body overflow-x-auto max-w-full">
-                                                    <table class="table table-bordered table-striped mb-0" id="dataTable">
-                                                        <thead>
-                                                            <tr>
-                                                                <th>Establecimiento</th>
-                                                                <th>Entidad</th>
-                                                                <th>Obligación</th>
-                                                                <th>Archivo</th>
-                                                            </tr>
-                                                        </thead>
-                                                    </table>
-                                                </div>
-                                            </div>
-                                        </div>
+                            {{-- Filtros y carga de archivo (arriba) --}}
+                            <div class="row">
+                                <div class="col-lg-6">
+                                    <div class="mb-3">
+                                        <label for="camara" class="form-label">Selecciona la Cámara:</label>
+                                        <select id="camara" name="camara"
+                                            data-url-rows="{{ route('camara.obligaciones.rows') }}"
+                                            data-url-oblig="{{ route('camara.obligaciones.opciones', ['id_camara' => '__ID__']) }}"
+                                            data-plugin-options='{"placeholder":"Seleccione una Cámara","allowClear":true}'>
+                                            <option value=""></option>
+                                            @foreach ($camaras as $id => $descripcion)
+                                                <option value="{{ $id }}"
+                                                    {{ (string) $id === (string) $id_camara ? 'selected' : '' }}>
+                                                    {{ $descripcion }}
+                                                </option>
+                                            @endforeach
+                                        </select>
                                     </div>
-                                </form>
+
+                                    <div class="mb-3">
+                                        <label for="archivo" class="form-label">Subir archivo:</label>
+                                        <input type="file" name="archivo" id="archivo" class="form-control" required>
+                                    </div>
+
+                                    <div class="mb-3">
+                                        @can('Camaras - Archivos Obligaciones - Guardar')
+                                            <button type="button" class="btn btn-primary" id="btn-subir-archivo-obligacion"
+                                                disabled>
+                                                Guardar
+                                            </button>
+                                        @endcan
+                                    </div>
+                                </div>
                             </div>
-                        </div>
+
+                            {{-- Tabla (abajo) --}}
+                            <div class="row mt-3">
+                                <div class="col-12">
+                                    <div class="table-responsive">
+                                        <table class="table table-bordered table-striped mb-0 w-100" id="dataTable">
+                                            <thead>
+                                                <tr>
+                                                    <th>Establecimiento</th>
+                                                    <th>Entidad</th>
+                                                    <th>Obligación</th>
+                                                    <th>Archivo</th>
+                                                    <th>Acciones</th>
+                                                </tr>
+                                            </thead>
+                                            <tbody>
+                                                @forelse($rows as $r)
+                                                    @php
+                                                        $codigo =
+                                                            $r->establecimiento_codigo !== null
+                                                                ? str_pad(
+                                                                    (string) $r->establecimiento_codigo,
+                                                                    3,
+                                                                    '0',
+                                                                    STR_PAD_LEFT,
+                                                                )
+                                                                : '—';
+                                                    @endphp
+                                                    <tr>
+                                                        <td>{{ $codigo }}</td>
+                                                        <td>{{ $r->entidad ?? '—' }}</td>
+                                                        <td>{{ $r->obligacion }}</td>
+                                                        <td>{{ $r->archivo_id ? 'Con archivo' : 'Sin archivo' }}</td>
+                                                        <td>
+                                                            <div class="btn-group btn-group-sm" role="group"
+                                                                aria-label="Acciones">
+                                                                <button class="btn btn-info btn-subir"
+                                                                    data-co="{{ $r->co_id }}"
+                                                                    data-camara="{{ $r->id_camara }}"
+                                                                    data-est="{{ $r->id_establecimiento }}"
+                                                                    data-oblig="{{ $r->id_obligacion }}">
+                                                                    Subir/Reemplazar
+                                                                </button>
+
+                                                                <button class="btn btn-success btn-ver"
+                                                                    data-co="{{ $r->co_id }}"
+                                                                    data-archivo="{{ $r->archivo_id }}"
+                                                                    {{ $r->archivo_id ? '' : 'disabled' }}>
+                                                                    Ver
+                                                                </button>
+
+                                                                <button class="btn btn-danger btn-eliminar"
+                                                                    data-co="{{ $r->co_id }}"
+                                                                    data-archivo="{{ $r->archivo_id }}"
+                                                                    {{ $r->archivo_id ? '' : 'disabled' }}>
+                                                                    Eliminar
+                                                                </button>
+                                                            </div>
+                                                        </td>
+                                                    </tr>
+                                                @empty
+                                                @endforelse
+                                            </tbody>
+                                        </table>
+                                    </div>
+                                </div>
+                            </div>
+
+                        </form>
                     </div>
                 </section>
             </div>
         </div>
     </div>
+@endsection
 
-    <script src="https://code.jquery.com/jquery-3.5.1.slim.min.js"></script>
-    <script src="https://cdn.jsdelivr.net/npm/bootstrap@4.5.3/dist/js/bootstrap.bundle.min.js"></script>
-
-    <script src="https://code.jquery.com/jquery-1.11.1.min.js"></script>
+@push('scripts')
+    {{-- Carga una sola vez jQuery y DataTables (evita duplicados) --}}
+    <script src="https://code.jquery.com/jquery-3.7.1.min.js"></script>
+    <script src="https://cdn.datatables.net/1.13.8/js/jquery.dataTables.min.js"></script>
+    <script src="https://cdn.datatables.net/1.13.8/js/dataTables.bootstrap5.min.js"></script>
     <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
-
     <script>
-        $(document).ready(function() {
+        $(function() {
+            const $cam = $('#camara');
+            const urlRows = $cam.data('url-rows');
 
-            Swal.fire({
-                title: 'Cargando',
-                text: 'Por favor espere',
-                icon: 'info',
-                allowOutsideClick: false,
-                didOpen: () => {
-                    Swal.showLoading()
-                }
-            });
-
-            var table = $('#dataTable').DataTable({
-                destroy: true,
+            // Inicializa DataTable sobre el DOM actual (sin ajax)
+            const dt = $('#dataTable').DataTable({
                 processing: true,
-                serverSide: true,
-                ajax: {
-                    url: "{{ route('admin.obtener_listado_archivos_obligaciones_camara') }}",
-                    type: "GET",
-                    data: function(d) {
-                        d.start = d.start || 0;
-                        d.length = d.length || 10;
-                        d.id_camara = $('#camara_id').val();
-                    },
-                    error: function(error) {
-                        console.error("Error al cargar los datos: ", error);
-                    },
-                    complete: function(response) {
-                        Swal.close();
-                    },
-                },
-                pageLength: 10, // Establece el número de registros por página
-                columns: [{
-                        data: 'secuencial',
-                        width: '20%'
-                    },{
-                        data: 'entidad',
-                        width: '30%'
-                    },
-                    {
-                        data: 'obligacion',
-                        width: '30%'
-                    },
-                    {
-                        data: 'archivo',
-                        width: '20%'
-                    }
-                ],
-                order: [
-                    [0, "asc"]
-                ]
+                serverSide: false,
+                searching: true,
+                paging: true,
+                language: {
+                    url: '//cdn.datatables.net/plug-ins/1.13.8/i18n/es-ES.json'
+                }
             });
 
-            $('#camara').change(function() {
-                let camaraId = $(this).val();
-                $('#camara_id').val(camaraId); // Asigna correctamente el valor al input hidden
+            function recargarTabla() {
+                const idCam = String($cam.val() ?? '').trim();
 
-                //alert($('#camara_id').val()); // Verifica que el valor se actualice correctamente
-                Swal.fire({
-                    title: 'Cargando',
-                    text: 'Por favor espere',
-                    icon: 'info',
-                    allowOutsideClick: false,
-                    didOpen: () => {
-                        Swal.showLoading()
-                    }
+                if (!idCam) {
+                    dt.clear().draw();
+                    return;
+                }
+
+                $.get(urlRows, {
+                    id_camara: idCam
+                }, function(html) {
+                    // html son <tr>...</tr> (todas las filas de la cámara)
+                    const $rows = $(html);
+                    dt.clear().rows.add($rows).draw(); // SIN ajax.reload()
                 });
+            }
 
-                if (camaraId != -1) {
-                    $.ajax({
-                        url: "{{ route('funciones_generales.get_obligaciones_camara') }}",
-                        method: 'GET',
-                        data: {
-                            id_camara: camaraId
-                        },
-                        success: function(response) {
-                            let obligaciones = response.obligaciones;
-                            let $obligacionSelect = $('#obligacion');
+            // ===== Subida / reemplazo (SweetAlert2 sin timer y con confirmación) =====
+            const URL_GUARDAR = "{{ route('camara.obligaciones.guardar') }}";
+            const $file = $('#archivo');
+            const $btnGuardar = $('#btn-subir-archivo-obligacion');
+            const $selectCamara = $('#camara');
 
-                            $obligacionSelect.empty(); // Limpiamos el select de provincias
-                            $obligacionSelect.append(
-                                '<option value=-1>Seleccionar</option>'
-                            ); // Opción por defecto
+            // Contexto de la fila seleccionada
+            const ctx = {
+                co: null,
+                est: null,
+                oblig: null
+            };
 
+            // Click en “Subir/Reemplazar”: fijar contexto, limpiar file, deshabilitar Guardar y abrir file picker
+            $('#dataTable').on('click', '.btn-subir', function() {
+                ctx.co = $(this).data('co');
+                ctx.est = $(this).data('est');
+                ctx.oblig = $(this).data('oblig');
 
-                            // Agregamos las provincias al select
-                            obligaciones.forEach(function(obligacion) {
-                                $obligacionSelect.append(
-                                    `<option value=${obligacion.id}>${obligacion.nombre}</option>`
-                                );
-                            });
-                        },
-                        error: function() {
-                            alert('Hubo un error al cargar las obligaciones.');
-                        }
-                    });
-                } else {
-                    let $obligacionSelect = $('#obligacion');
-                    $obligacionSelect.empty(); // Limpiamos el select de provincias
-                    $obligacionSelect.append(
-                        '<option value=-1>Seleccionar</option>'
-                    ); // Opción por defecto
-                }
-                table.ajax.reload();
+                $file.val(null);
+                $btnGuardar.prop('disabled', true);
+                $file.trigger('click');
             });
 
-            $("#btn-subir-archivo-obligacion").click(function() {
-                var formData = new FormData(document.getElementById("ModalArchivoObligacion"));
-                let obligacionSelect = $('#obligacion').val();
-                let archivoInput = document.getElementById("archivo");
+            // Habilitar Guardar solo si hay archivo + contexto
+            $file.on('change', function() {
+                const hasFile = !!($file[0].files && $file[0].files[0]);
+                const hasCtx = !!(ctx.est && ctx.oblig);
+                $btnGuardar.prop('disabled', !(hasFile && hasCtx));
+            });
 
-                if (obligacionSelect == -1) {
-                    //alert('Debe seleccionar una Obligación');
+            // Enviar archivo
+            $btnGuardar.on('click', function() {
+                const idCam = String($selectCamara.val() ?? '').trim();
+                const file = $file[0].files[0];
+
+                if (!idCam) {
                     Swal.fire({
-                        target: document.getElementById('ModalCamara'),
-                        icon: 'error',
-                        title: 'Error',
-                        text: 'Debe seleccionar una Obligación',
-                        confirmButtonText: 'Aceptar',
-                        allowOutsideClick: false
+                        icon: 'warning',
+                        title: 'Seleccione una cámara',
+                        confirmButtonText: 'Aceptar'
+                    });
+                    return;
+                }
+                if (!ctx.est || !ctx.oblig) {
+                    Swal.fire({
+                        icon: 'info',
+                        title: 'Seleccione una fila con “Subir/Reemplazar”',
+                        confirmButtonText: 'Aceptar'
+                    });
+                    return;
+                }
+                if (!file) {
+                    Swal.fire({
+                        icon: 'info',
+                        title: 'Seleccione un archivo',
+                        confirmButtonText: 'Aceptar'
                     });
                     return;
                 }
 
-                if (!archivoInput.files || archivoInput.files.length === 0) {
-                    Swal.fire({
-                        target: document.getElementById('ModalCamara'),
-                        icon: 'error',
-                        title: 'Error',
-                        text: 'Debe seleccionar un archivo',
-                        confirmButtonText: 'Aceptar',
-                        allowOutsideClick: false
-                    });
-                    return;
-                }
+                const $btn = $(this).prop('disabled', true);
 
+                const fd = new FormData();
+                fd.append('id_camara', idCam);
+                fd.append('id_establecimiento', ctx.est);
+                fd.append('id_obligacion', ctx.oblig);
+                fd.append('archivo', file);
+
+                // Loader (sin timer)
                 Swal.fire({
-                    title: 'Enviando archivo de Obligación para su Registro',
-                    text: 'Por favor espere',
-                    icon: 'info',
+                    title: 'Subiendo archivo...',
                     allowOutsideClick: false,
-                    didOpen: () => {
-                        Swal.showLoading()
-                    }
+                    didOpen: () => Swal.showLoading()
                 });
 
                 $.ajax({
-                    url: "{{ route('camara.guardar_archivo_camara') }}",
-                    type: "POST",
-                    data: formData,
-                    dataType: "json",
-                    cache: false,
+                    url: URL_GUARDAR,
+                    method: 'POST',
+                    headers: {
+                        'X-CSRF-TOKEN': $('meta[name="csrf-token"]').attr('content')
+                    },
+                    data: fd,
+                    processData: false,
                     contentType: false,
-                    processData: false
-                }).done(function(res) {
-                    if (res.success) {
-                        //alert(res.message); // Mostrar mensaje exitoso 
+                    success: function(res) {
+                        Swal.close();
+                        $file.val(null);
+                        $btnGuardar.prop('disabled', true);
+
+                        // refresca TODAS las filas de la cámara
+                        if (typeof recargarTabla === 'function') recargarTabla();
+
                         Swal.fire({
-                            icon: 'success', // Cambiado a 'success' para mostrar un mensaje positivo
-                            title: 'Éxito',
-                            text: res.message,
-                            confirmButtonText: 'Aceptar',
-                            allowOutsideClick: false
+                            icon: 'success',
+                            title: res.message || 'Archivo guardado correctamente.',
+                            confirmButtonText: 'Aceptar'
                         });
-                        location.reload(); // Recargar la página
-                    } else {
-                        //alert("Error: " + res.message); // Mostrar mensaje de error si existe
-                        let errorMessage = 'Ocurrió un error inesperado.';
-
-                        // Verifica si la respuesta contiene JSON válido y el campo "error"
-                        if (res.responseJSON && res.responseJSON.error) {
-                            errorMessage = res.responseJSON.error; // Solo el mensaje de error
-                        } else if (res.responseText) {
-                            try {
-                                const response = JSON.parse(res.responseText);
-                                errorMessage = response.error ||
-                                    errorMessage; // Si existe, muestra el campo "error"
-                            } catch (e) {
-                                errorMessage = res.responseText; // Texto plano de la respuesta
-                            }
+                    },
+                    error: function(xhr) {
+                        Swal.close();
+                        let msg = 'Error al guardar.';
+                        if (xhr.responseJSON?.message) msg = xhr.responseJSON.message;
+                        if (xhr.responseJSON?.errors) {
+                            const first = Object.values(xhr.responseJSON.errors)[0];
+                            if (first?.[0]) msg = first[0];
                         }
-
-                        // Muestra el mensaje de error en SweetAlert
                         Swal.fire({
                             icon: 'error',
-                            title: 'Error',
-                            text: errorMessage,
-                            confirmButtonText: 'Aceptar',
-                            allowOutsideClick: false
+                            title: 'No se pudo guardar',
+                            text: msg,
+                            confirmButtonText: 'Aceptar'
                         });
+                    },
+                    complete: function() {
+                        $btn.prop('disabled', false);
                     }
-                }).fail(function(res) {
-                    console.log(res.responseText); // Mostrar el error en consola
-                    // alert("Hubo un error al subir el archivo."); // Mensaje de error general
-                    Swal.fire({
-                        icon: 'error',
-                        title: 'Error',
-                        text: 'Hubo un error al subir el archivo.',
-                        confirmButtonText: 'Aceptar',
-                        allowOutsideClick: false
-                    });
                 });
+            });
+
+            // Higiene: al cambiar cámara, limpiar contexto/archivo y deshabilitar Guardar
+            $selectCamara.on('change', function() {
+                ctx.co = ctx.est = ctx.oblig = null;
+                $file.val(null);
+                $btnGuardar.prop('disabled', true);
             });
         });
     </script>
-
-@endsection
+@endpush

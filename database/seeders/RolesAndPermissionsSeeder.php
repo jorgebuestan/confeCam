@@ -34,7 +34,7 @@ class RolesAndPermissionsSeeder extends Seeder
                     'Archivos Camaras' => ['Ver', 'Agregar', 'Eliminar'],
                     'Establecimientos' => ['Ver', 'Crear', 'Editar', 'Eliminar'],
                     'Obligaciones' => ['Ver', 'Crear', 'Editar', 'Eliminar'],
-                    'Archivos Obligaciones' => ['Ver', 'Subir', 'Reemplazar', 'Guardar', 'Eliminar'],
+                    'Archivos Obligaciones' => ['Ver', 'Guardar', 'Eliminar'],
                 ],
 
                 'Socios' => [
@@ -142,8 +142,6 @@ class RolesAndPermissionsSeeder extends Seeder
                 'Camaras - Obligaciones - Editar',
                 'Camaras - Obligaciones - Eliminar',
                 'Camaras - Archivos Obligaciones - Ver',
-                'Camaras - Archivos Obligaciones - Subir',
-                'Camaras - Archivos Obligaciones - Reemplazar',
                 'Camaras - Archivos Obligaciones - Guardar',
                 'Camaras - Archivos Obligaciones - Eliminar',
 
@@ -223,8 +221,6 @@ class RolesAndPermissionsSeeder extends Seeder
                 'Camaras - Obligaciones - Editar',
                 'Camaras - Obligaciones - Eliminar',
                 'Camaras - Archivos Obligaciones - Ver',
-                'Camaras - Archivos Obligaciones - Subir',
-                'Camaras - Archivos Obligaciones - Reemplazar',
                 'Camaras - Archivos Obligaciones - Guardar',
                 'Camaras - Archivos Obligaciones - Eliminar',
 

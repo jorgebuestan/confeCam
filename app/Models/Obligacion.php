@@ -30,4 +30,9 @@ class Obligacion extends Model
     {
         return $this->belongsTo(TipoPresentacion::class, 'id_tipo_presentacion', 'id');
     }
+
+    public function scopeActivas($q)
+    {
+        return $q->where('estado', 1);
+    }
 }
