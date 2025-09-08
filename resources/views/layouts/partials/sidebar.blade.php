@@ -85,19 +85,19 @@
                 </li>
             @endcan
 
-            @can('Socios - Ver Modulo')
+            @can('Socios - Modulo - Ver')
                 <li>
                     <details class="group">
                         <summary
                             class="flex items-center justify-between text-white hover:bg-gray-700 p-2 rounded-md cursor-pointer">
                             <span class="flex items-center gap-3">
-                                <i class="bx bxs-user"></i>
+                                <i class="fas fa-users"></i>
                                 <span>Socios</span>
                             </span>
                             <i class="fas fa-chevron-down group-open:rotate-180 transition-transform"></i>
                         </summary>
                         <ul class="ml-4 mt-2 space-y-2">
-                            @can('Socios - Ver Mantenimiento')
+                            @can('Socios - Mantenimiento - Ver')
                                 <li><a href="{{ route('admin.maestro_socios') }}"
                                         class="block text-gray-300 hover:text-white">Mantenimiento de Socios</a></li>
                             @endcan

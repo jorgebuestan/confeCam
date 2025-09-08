@@ -22,8 +22,17 @@ tabsTriggerList.length && tabsTriggerList.map(function (tabEl) {
   })
 
 // Bootstrap Datepicker
-if (typeof($.fn.datepicker) != 'undefined') {
-	$.fn.bootstrapDP = $.fn.datepicker.noConflict();
+// Si está cargado Bootstrap Datepicker (eternicode) trae .noConflict()
+// Si no existe .noConflict, probablemente es jQuery UI, así que no hagas nada.
+if ($.fn && $.fn.datepicker) {
+  if (typeof $.fn.datepicker.noConflict === 'function') {
+    // Bootstrap Datepicker presente: liberamos el nombre y lo re-aliasamos
+    $.fn.bootstrapDP = $.fn.datepicker.noConflict();
+    // A partir de aquí usas $('.mi-fecha').bootstrapDP({...})
+  } else {
+    // jQuery UI datepicker (no tiene noConflict)
+    // Mantén $('.mi-fecha').datepicker({...}) o elimina por completo este bloque si no hay conflicto
+  }
 }
 
 // Simple Sticky Header

@@ -75,8 +75,8 @@ Route::middleware(['auth', SetCurrentCamaraContext::class])->group(function () {
     Route::get('/get-parroquias', [FuncionesGeneralesController::class, 'get_parroquias'])->name('funciones_generales.get_parroquias');
 
     // Route::get('/get-obligaciones-camaras', [FuncionesGeneralesController::class, 'get_obligaciones_camara'])->name('funciones_generales.get_obligaciones_camara');
-    // Route::get('/get-obligaciones-socios', [FuncionesGeneralesController::class, 'get_obligaciones_socio'])->name('funciones_generales.get_obligaciones_socio');
-    // Route::get('/get-camaras-socios', [FuncionesGeneralesController::class, 'get_socios_por_camara'])->name('funciones_generales.get_socios_por_camara');
+     Route::get('/get-obligaciones-socios', [FuncionesGeneralesController::class, 'get_obligaciones_socio'])->name('funciones_generales.get_obligaciones_socio');
+     Route::get('/get-camaras-socios', [FuncionesGeneralesController::class, 'get_socios_por_camara'])->name('funciones_generales.get_socios_por_camara');
 
     Route::get('/get-establecimientos-camara', [FuncionesGeneralesController::class, 'get_establecimientos_camara'])->name('funciones_generales.get_establecimientos_camara');
     Route::get('/get-entidades-establecimiento', [FuncionesGeneralesController::class, 'get_entidades_establecimientos'])->name('funciones_generales.get_entidades_establecimientos');
@@ -251,10 +251,37 @@ Route::middleware(['auth', SetCurrentCamaraContext::class])->group(function () {
         ->name('camara.obligaciones.opciones');
 
     // Guardar archivos
-        Route::post(
-            '/camara/archivos/obligaciones/guardar',
-            [ArchivoObligacionCamaraController::class, 'guardar']
-        )->name('camara.obligaciones.guardar');
+    Route::post(
+        '/camara/archivos/obligaciones/guardar',
+        [ArchivoObligacionCamaraController::class, 'guardar']
+    )->name('camara.obligaciones.guardar');
+
+
+    // Ver archivos
+    Route::get(
+        '/camara/archivos/obligaciones/{id}/ver',
+        [ArchivoObligacionCamaraController::class, 'ver']
+    )->name('camara.obligaciones.ver');
+
+
+    // Eliminar archivos
+
+    Route::delete(
+        '/camara/archivos/obligaciones/{id}',
+        [ArchivoObligacionCamaraController::class, 'eliminar']
+    )->name('camara.obligaciones.eliminar');
+
+
+    /*----------------------------------------------------
+              MODULO SOCIOS - SUBMODULO MANTENIMIENTO
+       ----------------------------------------------------*/
+
+       //Maestro de Socios
+        Route::get('/administrador/maestro_socios', [SocioController::class, 'maestro_socios'])->name('admin.maestro_socios');
+        Route::get('/administrador/obtener_listado_socios', [SocioController::class, 'obtener_listado_socios'])->name('admin.obtener_listado_socios');
+        Route::post('/administrador/registrar_socio', [SocioController::class, 'registrar_socio'])->name('admin.registrar_socio');
+        Route::post('/administrador/actualizar_socio', [SocioController::class, 'modificar_socio'])->name('admin.actualizar_socio');
+        Route::post('/administrador/eliminar_socio', [SocioController::class, 'eliminar_socio'])->name('admin.eliminar_socio');
 
 
 
@@ -276,21 +303,6 @@ Route::middleware(['auth', SetCurrentCamaraContext::class])->group(function () {
     // )
     //     ->name('camara.obligaciones.activas');
 
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
     // //Maestro de Obligaciones de Camara
     // Route::get('/administrador/camara/obligaciones_camara', [CamaraObligacionController::class, 'obligaciones_camara'])->name('admin.obligaciones_camara');
     // Route::get('/administrador/obligacion_camara/index', [CamaraObligacionController::class, 'index'])->name('admin.obtener_listado_obligaciones_camara');
@@ -298,14 +310,6 @@ Route::middleware(['auth', SetCurrentCamaraContext::class])->group(function () {
     // Route::post('/administrador/obligacion_camara/modificar', [CamaraObligacionController::class, 'update'])->name('admin.modificar_obligacion_camara');
     // Route::post('/administrador/obligacion_camara/eliminar/{id}', [CamaraObligacionController::class, 'eliminarObligacionCamara'])->name('admin.eliminar_obligacion_camara');
 
-    //Maestro de Socios
-    Route::middleware(['auth', 'can:Socios - Ver Mantenimiento'])->group(function () {
-        Route::get('/administrador/maestro_socios', [SocioController::class, 'maestro_socios'])->name('admin.maestro_socios');
-        Route::get('/administrador/obtener_listado_socios', [SocioController::class, 'obtener_listado_socios'])->name('admin.obtener_listado_socios');
-        Route::post('/administrador/registrar_socio', [SocioController::class, 'registrar_socio'])->name('admin.registrar_socio');
-        Route::post('/administrador/actualizar_socio', [SocioController::class, 'modificar_socio'])->name('admin.actualizar_socio');
-        Route::post('/administrador/eliminar_socio', [SocioController::class, 'eliminar_socio'])->name('admin.eliminar_socio');
-    });
 
     //Maestro de Establecimientos de Socios
     Route::middleware(['auth', 'can:Socios - Ver Establecimientos'])->group(function () {

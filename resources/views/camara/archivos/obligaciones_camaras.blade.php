@@ -39,8 +39,12 @@
                                     </div>
 
                                     <div class="mb-3">
-                                        <label for="archivo" class="form-label">Subir archivo:</label>
-                                        <input type="file" name="archivo" id="archivo" class="form-control" required>
+                                        <label for="archivo_nombre" class="form-label">Archivo seleccionado:</label>
+                                        <input type="text" id="archivo_nombre" class="form-control"
+                                            value="No se ha seleccionado ningún archivo" readonly>
+                                        {{-- input file oculto; lo abrimos desde el botón "Subir/Reemplazar" --}}
+                                        <input type="file" name="archivo" id="archivo" class="d-none"
+                                            accept=".pdf,.jpg,.jpeg,.png,.doc,.docx,.xls,.xlsx,.zip">
                                     </div>
 
                                     <div class="mb-3">
@@ -137,8 +141,12 @@
     <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
     <script>
         $(function() {
+
             const $cam = $('#camara');
-            const urlRows = $cam.data('url-rows');
+            let urlRows = $cam.data('url-rows');
+            if (!urlRows) {
+                urlRows = "{{ route('camara.obligaciones.rows') }}";
+            } // ⬅️ NUEVO: fallback de URL
 
             // Inicializa DataTable sobre el DOM actual (sin ajax)
             const dt = $('#dataTable').DataTable({
@@ -147,7 +155,7 @@
                 searching: true,
                 paging: true,
                 language: {
-                    url: '//cdn.datatables.net/plug-ins/1.13.8/i18n/es-ES.json'
+                    url: "{{ asset('vendor/datatables/i18n/es.json') }}"
                 }
             });
 
@@ -159,18 +167,36 @@
                     return;
                 }
 
-                $.get(urlRows, {
-                    id_camara: idCam
-                }, function(html) {
-                    // html son <tr>...</tr> (todas las filas de la cámara)
-                    const $rows = $(html);
-                    dt.clear().rows.add($rows).draw(); // SIN ajax.reload()
+                // ⬅️ NUEVO: usa $.ajax con manejo de errores
+                $.ajax({
+                    url: urlRows,
+                    method: 'GET',
+                    data: {
+                        id_camara: idCam
+                    },
+                    success: function(html) {
+                        // html son <tr>...</tr> (todas las filas de la cámara)
+                        const $rows = $(html);
+                        dt.clear().rows.add($rows).draw(); // SIN ajax.reload()
+                    },
+                    error: function(xhr) {
+                        let msg = 'No se pudo cargar la tabla.';
+                        if (xhr.status === 403) msg = 'No tienes permiso para ver esta cámara.';
+                        Swal.fire({
+                            icon: 'error',
+                            title: 'Error',
+                            text: msg,
+                            confirmButtonText: 'Aceptar'
+                        });
+                        dt.clear().draw();
+                    }
                 });
             }
 
             // ===== Subida / reemplazo (SweetAlert2 sin timer y con confirmación) =====
             const URL_GUARDAR = "{{ route('camara.obligaciones.guardar') }}";
             const $file = $('#archivo');
+            const $fileName = $('#archivo_nombre');
             const $btnGuardar = $('#btn-subir-archivo-obligacion');
             const $selectCamara = $('#camara');
 
@@ -188,15 +214,22 @@
                 ctx.oblig = $(this).data('oblig');
 
                 $file.val(null);
+                $fileName.val('No se ha seleccionado ningún archivo').attr('title', '');
                 $btnGuardar.prop('disabled', true);
-                $file.trigger('click');
+                $file.trigger('click'); // abre el explorador
             });
 
-            // Habilitar Guardar solo si hay archivo + contexto
+            // Cuando el usuario elige archivo -> mostrar nombre y habilitar Guardar (si hay contexto)
             $file.on('change', function() {
-                const hasFile = !!($file[0].files && $file[0].files[0]);
-                const hasCtx = !!(ctx.est && ctx.oblig);
-                $btnGuardar.prop('disabled', !(hasFile && hasCtx));
+                const f = $file[0].files && $file[0].files[0];
+                if (f) {
+                    $fileName.val(f.name).attr('title', f.name);
+                    $btnGuardar.prop('disabled', !(ctx.est && ctx
+                        .oblig)); // habilita solo si hay fila seleccionada
+                } else {
+                    $fileName.val('No se ha seleccionado ningún archivo').attr('title', '');
+                    $btnGuardar.prop('disabled', true);
+                }
             });
 
             // Enviar archivo
@@ -256,6 +289,7 @@
                     success: function(res) {
                         Swal.close();
                         $file.val(null);
+                        $fileName.val('No se ha seleccionado ningún archivo').attr('title', '');
                         $btnGuardar.prop('disabled', true);
 
                         // refresca TODAS las filas de la cámara
@@ -288,11 +322,109 @@
                 });
             });
 
+            // === Ver archivo ===
+            const URL_VER_TEMPLATE = "{{ route('camara.obligaciones.ver', ['id' => '__ID__']) }}";
+
+            $('#dataTable').on('click', '.btn-ver', function() {
+                const id = $(this).data('archivo');
+                if (!id) {
+                    Swal.fire({
+                        icon: 'info',
+                        title: 'No hay archivo para ver',
+                        confirmButtonText: 'Aceptar'
+                    });
+                    return;
+                }
+                const url = URL_VER_TEMPLATE.replace('__ID__', String(id)) + '?v=' + Date
+            .now(); // 👈 cache buster
+                window.open(url, '_blank'); // abre nueva pestaña
+            });
+
+
+            // === Eliminar archivo ===
+            const URL_ELIM_TEMPLATE = "{{ route('camara.obligaciones.eliminar', ['id' => '__ID__']) }}";
+
+            $('#dataTable').on('click', '.btn-eliminar', function() {
+                const id = $(this).data('archivo');
+                if (!id) {
+                    Swal.fire({
+                        icon: 'info',
+                        title: 'No hay archivo para eliminar',
+                        confirmButtonText: 'Aceptar'
+                    });
+                    return;
+                }
+
+                Swal.fire({
+                    icon: 'warning',
+                    title: '¿Eliminar archivo?',
+                    text: 'Esta acción quitará el archivo del registro.',
+                    showCancelButton: true,
+                    confirmButtonText: 'Sí, eliminar',
+                    cancelButtonText: 'Cancelar'
+                }).then((res) => {
+                    if (!res.isConfirmed) return;
+
+                    const url = URL_ELIM_TEMPLATE.replace('__ID__', String(id));
+
+                    Swal.fire({
+                        title: 'Eliminando...',
+                        allowOutsideClick: false,
+                        didOpen: () => Swal.showLoading()
+                    });
+
+                    $.ajax({
+                        url: url,
+                        method: 'POST',
+                        headers: {
+                            'X-CSRF-TOKEN': $('meta[name="csrf-token"]').attr('content')
+                        },
+                        data: {
+                            _method: 'DELETE'
+                        }, // spoof DELETE
+                        success: function(resp) {
+                            Swal.close();
+                            if (typeof recargarTabla === 'function') recargarTabla();
+                            Swal.fire({
+                                icon: 'success',
+                                title: resp.message || 'Archivo eliminado.',
+                                confirmButtonText: 'Aceptar'
+                            });
+                        },
+                        error: function(xhr) {
+                            Swal.close();
+                            let msg = 'No se pudo eliminar.';
+                            if (xhr.responseJSON?.message) msg = xhr.responseJSON
+                                .message;
+                            Swal.fire({
+                                icon: 'error',
+                                title: 'Error',
+                                text: msg,
+                                confirmButtonText: 'Aceptar'
+                            });
+                        }
+                    });
+                });
+            });
+
             // Higiene: al cambiar cámara, limpiar contexto/archivo y deshabilitar Guardar
             $selectCamara.on('change', function() {
                 ctx.co = ctx.est = ctx.oblig = null;
                 $file.val(null);
+                $fileName.val('No se ha seleccionado ningún archivo').attr('title', '');
                 $btnGuardar.prop('disabled', true);
+                recargarTabla(); // ⬅️ NUEVO: refrescar al elegir cámara
+            });
+
+            // ⬅️ NUEVO: carga inicial si ya viene preseleccionada una cámara
+            if (String($cam.val() ?? '').trim()) {
+                recargarTabla();
+            }
+
+            // Evita que cualquier botón de acciones dispare submit del form
+            $('#dataTable').on('click', '.btn-subir, .btn-ver, .btn-eliminar', function(e) {
+                e.preventDefault();
+                e.stopPropagation();
             });
         });
     </script>

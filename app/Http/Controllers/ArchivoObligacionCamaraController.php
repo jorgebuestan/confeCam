@@ -202,7 +202,7 @@ class ArchivoObligacionCamaraController extends Controller
                 . '<div class="btn-group btn-group-sm" role="group" aria-label="Acciones">';
 
             if ($canGuardar) {
-                $html .= '<button class="btn btn-info btn-subir"'
+                $html .= '<button type="button" class="btn btn-info btn-subir"'
                     . ' data-co="' . $r->co_id . '"'
                     . ' data-camara="' . $r->id_camara . '"'
                     . ' data-est="' . $r->id_establecimiento . '"'
@@ -210,13 +210,13 @@ class ArchivoObligacionCamaraController extends Controller
             }
 
             if ($canVer) {
-                $html .= '<button class="btn btn-success btn-ver" ' . $btnDis
+                $html .= '<button type="button" class="btn btn-success btn-ver" ' . $btnDis
                     . ' data-co="' . $r->co_id . '"'
                     . ' data-archivo="' . $r->archivo_id . '">Ver</button>';
             }
 
             if ($canEliminar) {
-                $html .= '<button class="btn btn-danger btn-eliminar" ' . $btnDis
+                $html .= '<button type="button" class="btn btn-danger btn-eliminar" ' . $btnDis
                     . ' data-co="' . $r->co_id . '"'
                     . ' data-archivo="' . $r->archivo_id . '">Eliminar</button>';
             }
@@ -228,42 +228,6 @@ class ArchivoObligacionCamaraController extends Controller
 
         return response($html, 200)->header('Content-Type', 'text/html; charset=UTF-8');
     }
-
-
-    // public function obligacionesOpciones($id_camara)
-    // {
-    //     // Autoriza por cámara usando tu Policy
-    //     $this->authorize('viewByCamaraId', [ArchivoObligacionCamara::class, $id_camara]);
-
-    //     // Solo asociaciones activas de la cámara (co.estado = 1)
-    //     $rows = DB::table('camaras_obligaciones as co')
-    //         ->join('obligaciones as o',  'o.id',  '=', 'co.id_obligacion')
-    //         ->leftJoin('entidades as en', 'en.id', '=', 'co.id_entidad')
-    //         ->leftJoin('establecimientos as es', 'es.id', '=', 'co.id_establecimiento')
-    //         ->where('co.id_camara', $id_camara)
-    //         ->where('co.estado', 1)
-    //         ->select([
-    //             'o.id as obligacion_id',
-    //             'o.obligacion',
-    //             'en.entidad',
-    //             'es.secuencial as est_codigo',
-    //         ])
-    //         ->distinct()
-    //         ->orderBy('es.secuencial')->orderBy('en.entidad')->orderBy('o.obligacion')
-    //         ->get();
-
-    //     // Construir <option> con etiqueta "NNN - ENTIDAD - OBLIGACIÓN"
-    //     $options = '<option value="-1">Seleccionar</option>';
-    //     foreach ($rows as $r) {
-    //         $num   = $r->est_codigo !== null ? str_pad((string)$r->est_codigo, 3, '0', STR_PAD_LEFT) : '—';
-    //         $ent   = trim((string)($r->entidad ?? ''));
-    //         $label = $num . ' - ' . ($ent !== '' ? $ent . ' - ' : '') . $r->obligacion;
-
-    //         $options .= '<option value="' . $r->obligacion_id . '">' . e($label) . '</option>';
-    //     }
-
-    //     return response($options, 200)->header('Content-Type', 'text/html; charset=UTF-8');
-    // }
 
 
 
@@ -350,6 +314,70 @@ class ArchivoObligacionCamaraController extends Controller
             'message'    => 'Archivo guardado correctamente.',
             'archivo_id' => $aoc->id,
             'ruta'       => $path,
+        ]);
+    }
+
+
+    public function ver($id)
+    {
+        $archivo = ArchivoObligacionCamara::findOrFail($id);
+
+        // Policy
+        $this->authorize('view', $archivo);
+
+        // Debe estar activo y con ruta válida
+        abort_if((int)$archivo->estado !== 1 || empty($archivo->ruta_archivo), 404, 'Archivo no disponible.');
+
+        // Ruta física en storage/app/public/...
+        $fullPath = storage_path('app/public/' . ltrim($archivo->ruta_archivo, '/'));
+        abort_unless(is_file($fullPath), 404, 'Archivo físico no encontrado.');
+
+        $filename   = basename($fullPath);
+        $ext        = strtolower(pathinfo($fullPath, PATHINFO_EXTENSION));
+        $inlineExts = ['pdf', 'jpg', 'jpeg', 'png', 'gif', 'webp'];
+
+        $response = in_array($ext, $inlineExts, true)
+            ? response()->file($fullPath, ['Content-Disposition' => 'inline; filename="' . $filename . '"'])
+            : response()->download($fullPath, $filename);
+
+        // 👇 anti-caché + validadores
+        $mtime = @filemtime($fullPath) ?: time();
+        $response->headers->set('Cache-Control', 'no-store, no-cache, must-revalidate, max-age=0');
+        $response->headers->set('Pragma', 'no-cache');
+        $response->headers->set('Expires', '0');
+        $response->setLastModified((new \DateTime())->setTimestamp($mtime));
+        $response->setEtag(md5($filename . $mtime));
+
+        return $response;
+    }
+
+    public function eliminar($id)
+    {
+        $aoc = ArchivoObligacionCamara::findOrFail($id);
+
+        // Policy: permiso + alcance por cámara
+        $this->authorize('delete', $aoc);
+
+        // Solo eliminas si está activo y con ruta válida
+        abort_if((int)$aoc->estado !== 1 || empty($aoc->ruta_archivo), 404, 'Archivo no disponible para eliminar.');
+
+        // Borra archivo físico si existe
+        $ruta = ltrim($aoc->ruta_archivo, '/');
+        $disk = Storage::disk('public');
+        if ($ruta && $disk->exists($ruta)) {
+            $disk->delete($ruta);
+        }
+
+        // Dejar registro como placeholder inactivo
+        $aoc->ruta_archivo = '';
+        $aoc->estado       = 0;
+        $aoc->validado     = 0;
+        $aoc->subido_por   = null;
+        $aoc->save();
+
+        return response()->json([
+            'ok'      => true,
+            'message' => 'Archivo eliminado correctamente.',
         ]);
     }
 }

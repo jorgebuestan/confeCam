@@ -23,7 +23,7 @@
 <script src="{{ URL::asset('porto/vendor/datatables/media/js/jquery.dataTables.min.js') }}"></script>
 <script src="{{ URL::asset('porto/vendor/datatables/media/js/dataTables.bootstrap5.min.js') }}"></script>
 <script src="{{ URL::asset('porto/vendor/datatables/extras/TableTools/Buttons-1.4.2/js/dataTables.buttons.min.js') }}"></script>
-<script src="{{ URL::asset('porto/vendor/datatables/extras/TableTools/Buttons-1.4.2/js/buttons.bootstrap5.min.js') }}"></script>
+{{-- <script src="{{ URL::asset('porto/vendor/datatables/extras/TableTools/Buttons-1.4.2/js/buttons.bootstrap5.min.js') }}"></script> --}}
 <script src="{{ URL::asset('porto/vendor/datatables/extras/TableTools/Buttons-1.4.2/js/buttons.html5.min.js') }}"></script>
 <script src="{{ URL::asset('porto/vendor/datatables/extras/TableTools/Buttons-1.4.2/js/buttons.print.min.js') }}"></script>
 <script src="{{ URL::asset('porto/vendor/datatables/extras/TableTools/JSZip-2.5.0/jszip.min.js') }}"></script>
@@ -45,7 +45,7 @@
 <script src="{{ URL::asset('porto/vendor/liquid-meter/liquid.meter.js') }}"></script>
 <script src="{{ URL::asset('porto/vendor/flot/jquery.flot.js') }}"></script>
 <script src="{{ URL::asset('porto/vendor/flot/jquery.flot.pie.js') }}"></script>
-<script src="{{ URL::asset('porto/vendor/flot/jquery.flot.tooltip.js') }}"></script>
+{{-- <script src="{{ URL::asset('porto/vendor/flot/jquery.flot.tooltip.js') }}"></script> --}}
 <script src="{{ URL::asset('porto/vendor/flot/jquery.flot.resize.js') }}"></script>
 <script src="{{ URL::asset('porto/vendor/flot/jquery.flot.categories.js') }}"></script>
 

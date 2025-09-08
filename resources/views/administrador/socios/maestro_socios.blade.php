@@ -1109,17 +1109,6 @@ function toggleNaturalConRuc(active) {
                 }
             });
 
-            /*$('#identificacion_sin_ruc').on('input', function() {
-                var identificacion = $(this).val();
-                var validRuc = /^\d{10}$/.test(identificacion);
-                if (!validRuc) {
-                    $('#error_identificacion_sin_ruc').text('La identificación debe tener 10 dígitos.');
-                    $('#error_identificacion_sin_ruc').show();
-                } else {
-                    $('#error_identificacion_sin_ruc').hide();
-                }
-            });*/
-
             // Función para cargar provincias
             function cargarProvincias(paisId) {
                 return $.ajax({

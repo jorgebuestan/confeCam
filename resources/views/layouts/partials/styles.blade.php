@@ -318,7 +318,7 @@
 <script src="{{ URL::asset('porto/vendor/modernizr/modernizr.js') }}"></script>
 
 <!-- jbuestan -->
-<link rel="stylesheet" href="{{ URL::asset('css/landing.css') }}">
+{{-- <link rel="stylesheet" href="{{ URL::asset('css/landing.css') }}"> --}}
 
 
 <style>

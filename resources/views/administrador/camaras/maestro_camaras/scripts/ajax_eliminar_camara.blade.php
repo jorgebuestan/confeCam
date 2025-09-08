@@ -1,6 +1,11 @@
 <script>
     $(function() {
-        // Instancia del DataTable (ajusta el selector si es distinto)
+
+        /*----------------------------------------------------
+                 EVENTO AJAX PARA ELIMINAR UNA CAMARA
+        ----------------------------------------------------*/
+
+        // Instancia del DataTable
         const dt = $('#dataTable').DataTable();
 
         // Delegación: el contenido se dibuja dinámicamente
