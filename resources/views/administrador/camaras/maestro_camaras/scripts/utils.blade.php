@@ -330,6 +330,10 @@
             const arr = (tipo === 'mod') ? window.selectedItemsMod : window.selectedItems;
             const hidden = (tipo === 'mod') ? '#hiddenSelectedItemsMod' : '#hiddenSelectedItems';
             $(hidden).val((arr || []).join(','));
+            console.log('[syncHiddenInput]', {
+                tipo,
+                arr
+            });
         }
 
         // Recalcula array + contador tomando la verdad desde los badges en pantalla
@@ -346,6 +350,33 @@
             return arr.length;
         }
 
+
+        // Limpia TODO para el modal indicado
+        function resetSelect2Actividades({
+            modo,
+            selectId,
+            listaId,
+            hiddenId
+        }) {
+            if (modo === 'mod') {
+                window.selectedItemsMod = [];
+                window.totalSeleccionadosMod = 0;
+            } else {
+                window.selectedItems = [];
+                window.totalSeleccionados = 0;
+            }
+            $(`#${selectId} option`).prop('disabled', false).prop('selected', false);
+            $(`#${listaId}`).empty();
+            $(`#${selectId}`).val(null).trigger('change');
+            $(`#${hiddenId}`).val('');
+            console.log('[resetSelect2Actividades]', {
+                modo,
+                selectId,
+                listaId,
+                hiddenId
+            });
+        }
+
         function configurarSelect2Actividades({
             selectId,
             listaId,
@@ -358,6 +389,17 @@
             $(`#${selectId}`).on('select2:select', function(e) {
                 const selectedId = parseInt(e.params.data.id);
                 const selectedText = e.params.data.text;
+
+                // --- DEFENSIVO: sincroniza estado antes de validar límite ---
+                const actual = recalcState(listaId, modo);
+                console.log('[select2:select] antes del límite', {
+                    modo,
+                    selectedId,
+                    selectedText,
+                    actual,
+                    maxItems
+                });
+
 
                 // Límite contando lo ya precargado
                 if (window[totalKey] >= maxItems) {
@@ -383,6 +425,16 @@
             ${selectedText} <span class="remove-item" style="cursor: pointer;">&times;</span>
           </span>
         `);
+                    console.log('[ADD badge]', {
+                        modo,
+                        selectedId,
+                        selectedText
+                    });
+                } else {
+                    console.log('[SKIP dup badge]', {
+                        modo,
+                        selectedId
+                    });
                 }
 
                 // Limpiar el select2 para siguiente búsqueda (modo "tagging")
@@ -401,6 +453,10 @@
                 // Rehabilitar opción en el select
                 const $opt = $(`#${selectId} option[value="${id}"]`);
                 $opt.prop('disabled', false).prop('selected', false);
+                console.log('[REMOVE badge]', {
+                    modo,
+                    id
+                });
 
                 // Recalcular estado
                 recalcState(listaId, modo);
@@ -410,6 +466,10 @@
             $(`#${selectId}`).on('select2:unselect', function(e) {
                 const unselectedId = parseInt(e.params.data.id);
                 $(`#${listaId} .selected-item[data-id="${unselectedId}"]`).remove();
+                console.log('[select2:unselect]', {
+                    modo,
+                    unselectedId
+                });
                 recalcState(listaId, modo);
             });
         }
@@ -418,6 +478,7 @@
         configurarSelect2Actividades({
             selectId: 'actividad_economica',
             listaId: 'selectedList',
+            maxItems: 5,
             modo: ''
         });
 
@@ -425,17 +486,42 @@
         configurarSelect2Actividades({
             selectId: 'actividad_economica_mod',
             listaId: 'selectedList_mod',
+            maxItems: 5,
             modo: 'mod'
         });
 
-        // Cuando cierres el modal, deja todo limpio
+        /* -----------------------
+            Hooks de ciclo de vida
+        ----------------------- */
+
+        // Al CERRAR modales: limpiar estado y UI
+        $('#ModalCrearCamara').on('hidden.bs.modal', function() {
+            resetSelect2Actividades({
+                modo: '',
+                selectId: 'actividad_economica',
+                listaId: 'selectedList',
+                hiddenId: 'hiddenSelectedItems'
+            });
+        });
+
         $('#ModalModificarCamara').on('hidden.bs.modal', function() {
-            window.selectedItemsMod = [];
-            window.totalSeleccionadosMod = 0;
-            $('#actividad_economica_mod option').prop('disabled', false);
-            $('#selectedList_mod').empty();
-            $('#actividad_economica_mod').val(null).trigger('change');
-            $('#hiddenSelectedItemsMod').val('');
+            resetSelect2Actividades({
+                modo: 'mod',
+                selectId: 'actividad_economica_mod',
+                listaId: 'selectedList_mod',
+                hiddenId: 'hiddenSelectedItemsMod'
+            });
+        });
+
+        // Al ABRIR modales: recalc (por si traen precargas)
+        $('#ModalCrearCamara').on('shown.bs.modal', function() {
+            const len = recalcState('selectedList', '');
+            console.log('[shown Crear] recalc len:', len);
+        });
+
+        $('#ModalModificarCamara').on('shown.bs.modal', function() {
+            const len = recalcState('selectedList_mod', 'mod');
+            console.log('[shown Editar] recalc len:', len);
         });
 
     });

@@ -283,6 +283,8 @@ Route::middleware(['auth', SetCurrentCamaraContext::class])->group(function () {
         Route::post('/administrador/actualizar_socio', [SocioController::class, 'modificar_socio'])->name('admin.actualizar_socio');
         Route::post('/administrador/eliminar_socio', [SocioController::class, 'eliminar_socio'])->name('admin.eliminar_socio');
 
+        Route::get('administrador/socios/precheck', [SocioController::class, 'precheck_identificacion'])->name('admin.socios.precheck');
+
 
 
 

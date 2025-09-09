@@ -2,8 +2,8 @@
 
 namespace App\Http\Controllers;
 
-use App\Models\TipoRegimen;   
-use App\Models\TipoIdentificacion; 
+use App\Models\TipoRegimen;
+use App\Models\TipoIdentificacion;
 use App\Models\Pais;
 use App\Models\Provincia;
 use App\Models\Canton;
@@ -21,55 +21,108 @@ use Carbon\Carbon;
 use App\Models\LogActivity;
 use App\Models\ActividadEconomica;
 use App\Models\EstablecimientoSocio;
- 
-use Illuminate\Support\Str; 
+use App\Models\Camara;
+use Illuminate\Support\Facades\Gate;
+
+use Illuminate\Support\Str;
 
 class SocioController extends Controller
 {
     public function maestro_socios()
     {
+        /** @var \App\Models\User|\Spatie\Permission\Traits\HasRoles $user */
+        $user = auth()->user();
+        $this->authorize('viewAny', Socio::class);
+
+        $puedeVerTodas = $user->hasRole('Superadministrador') || $user->can('Camaras - Modulo - Ver Todas');
+
+        // Cámaras visibles para el usuario
+        if ($puedeVerTodas) {
+            $camaras = Camara::orderBy('razon_social')->pluck('razon_social', 'id');
+        } else {
+            $ids = $this->userCamaraIds($user);
+            $camaras = $ids->isNotEmpty()
+                ? Camara::whereIn('id', $ids)->orderBy('razon_social')->pluck('razon_social', 'id')
+                : collect();
+        }
+
+        // Preselección si solo hay una
+        $id_camara = $camaras->count() === 1 ? (string) $camaras->keys()->first() : '';
+
+        // ===== TU LÓGICA ORIGINAL =====
         $regimenes = TipoRegimen::pluck('nombre', 'id');
         $paises = Pais::orderBy('nombre', 'asc')->pluck('nombre', 'id');
-        $provincias = Provincia::where('id_pais', 57)->orderBy('nombre', 'asc')->pluck('nombre', 'id'); // Provincias de Ecuador
-        $cantones = Canton::where('id_pais', 57)->where('id_provincia', 2)->orderBy('nombre', 'asc')->pluck('nombre', 'id'); // Provincias de Ecuador
-        $parroquias = Parroquia::where('id_pais', 57)->where('id_provincia', 2)->where('id_canton', 2)->orderBy('nombre', 'asc')->pluck('nombre', 'id'); // Provincias de Ecuador
-        $tipo_identificacion =  TipoIdentificacion::pluck('descripcion', 'id');
+        $provincias = Provincia::where('id_pais', 57)->orderBy('nombre', 'asc')->pluck('nombre', 'id');
+        $cantones = Canton::where('id_pais', 57)->where('id_provincia', 2)->orderBy('nombre', 'asc')->pluck('nombre', 'id');
+        $parroquias = Parroquia::where('id_pais', 57)->where('id_provincia', 2)->where('id_canton', 2)->orderBy('nombre', 'asc')->pluck('nombre', 'id');
+        $tipo_identificacion = TipoIdentificacion::where('descripcion', '!=', 'RUC')->pluck('descripcion', 'id');
         $actividadesEconomicas = ActividadEconomica::pluck('descripcion', 'id');
+        $tiposPersoneria = TipoPersoneria::pluck('descripcion', 'id');
 
-
-        $tiposPersoneria = TipoPersoneria::pluck('descripcion', 'id'); // Obtenemos los tipos de personeria
-
-        $provinciaDefault = Provincia::find(1); // Obtenemos la provincia con ID = 1
+        $provinciaDefault = Provincia::find(1);
         if ($provinciaDefault) {
-            $provincias->put($provinciaDefault->id, $provinciaDefault->nombre); // Añadimos al listado
+            $provincias->put($provinciaDefault->id, $provinciaDefault->nombre);
         }
 
-        $cantonDefault = Canton::find(1); // Obtenemos la provincia con ID = 1
+        $cantonDefault = Canton::find(1);
         if ($cantonDefault) {
-            $cantones->put($cantonDefault->id, $cantonDefault->nombre); // Añadimos al listado
+            $cantones->put($cantonDefault->id, $cantonDefault->nombre);
         }
 
-        $parroquiaDefault = Canton::find(1); // Obtenemos la provincia con ID = 1
+        $parroquiaDefault = Canton::find(1);
         if ($parroquiaDefault) {
-            $parroquias->put($parroquiaDefault->id, $parroquiaDefault->nombre); // Añadimos al listado
+            $parroquias->put($parroquiaDefault->id, $parroquiaDefault->nombre);
         }
+        // ===== FIN LÓGICA ORIGINAL =====
 
-
-        return view('administrador.socios.maestro_socios', compact('regimenes', 'paises', 'provincias', 'cantones', 'parroquias', 'tiposPersoneria', 'tipo_identificacion', 'actividadesEconomicas'));
+        return view('administrador.socios.maestro_socios', compact(
+            'regimenes',
+            'paises',
+            'provincias',
+            'cantones',
+            'parroquias',
+            'tiposPersoneria',
+            'tipo_identificacion',
+            'actividadesEconomicas',
+            'camaras',
+            'id_camara'
+        ));
     }
+
+    /** @return \Illuminate\Support\Collection<int,int> */
+    private function userCamaraIds($user)
+    {
+        $ids = collect();
+        if (!empty($user->camara_id)) {
+            $ids->push((int)$user->camara_id);
+        }
+        if (!empty($user->id_camara)) {
+            $ids->push((int)$user->id_camara);
+        }
+        if (method_exists($user, 'camaras')) {
+            $ids = $ids->merge($user->camaras()->pluck('camaras.id'));
+        }
+        return $ids->unique()->filter()->values();
+    }
+
 
     public function obtener_listado_socios(Request $request)
     {
         try {
+            /** @var \App\Models\User|\Spatie\Permission\Traits\HasRoles $user */
+            $user = auth()->user();
+            $this->authorize('viewAny', Socio::class);
+
+            $puedeVerTodas = $user->hasRole('Superadministrador') || $user->can('Camaras - Modulo - Ver Todas');
+            $accesibles = $this->userCamaraIds($user); // Collection<int>
+
             $columns = [
                 0 => 'socios.id',
-                1 => 'razon_social',
+                1 => 'socios.razon_social',
             ];
 
-            //return($request->input('search'));
-
-            // Construcción de la consulta inicial
-            $query = Socio::with([
+            // ===== Base: relaciones + JOIN pivot para scoping =====
+            $base = Socio::with([
                 'tipo_identificacion',
                 'tipo_persona',
                 'tipo_personeria',
@@ -77,85 +130,78 @@ class SocioController extends Controller
                 'datos_tributarios.pais',
                 'datos_tributarios.canton',
                 'datos_tributarios.parroquia',
-            ])->whereIn('estado', [1, 2]); 
+            ])
+                ->whereIn('socios.estado', [1, 2])
+                ->join('camaras_socios as cs', 'cs.id_socio', '=', 'socios.id')
+                ->select('socios.*')
+                ->distinct();
 
+            // Scope por cámaras accesibles (si NO puede ver todas)
+            if (!$puedeVerTodas) {
+                $base->whereIn('cs.id_camara', $accesibles->all());
+            }
+
+            // Filtro explícito por cámara desde el front (opcional pero recomendado)
+            if ($request->filled('id_camara')) {
+                $idCam = (int) $request->input('id_camara');
+                $this->authorize('viewByCamaraId', [Socio::class, $idCam]);
+                $base->where('cs.id_camara', $idCam);
+            }
+
+            // Totales antes del search
+            $recordsTotal = (clone $base)->count('socios.id');
+
+            // ===== Search agrupado correctamente =====
             if ($search = $request->input('search.value')) {
-                $search = trim($search);  // Eliminar espacios al principio o al final
+                $search = trim($search);
+                $formattedSearch = $search;
 
-                // Verificar si el search es una fecha en formato d/m/Y
-                $searchDate = null;
-                $formattedSearch = null;
-            
-                // Intentar convertir la fecha a un formato válido
                 try {
-                    $searchDate = Carbon::createFromFormat('d/m/Y', $search);
-                    $formattedSearch = $searchDate->format('Y-m-d'); // Convertir a formato Y-m-d
-                } catch (\Exception $e) {
-                    // Si la conversión falla, significa que no es una fecha válida
-                    $formattedSearch = $search;  // Mantener la búsqueda como está si no es una fecha
+                    $d = Carbon::createFromFormat('d/m/Y', $search);
+                    $formattedSearch = $d->format('Y-m-d');
+                } catch (\Throwable $e) { /* no date */
                 }
-            
-                // Realizar la consulta
-                $query->where(function ($query) use ($formattedSearch) {
-                    $query->where('socios.identificacion', 'LIKE', "%{$formattedSearch}%")
-                          ->orWhere('socios.razon_social', 'LIKE', "%{$formattedSearch}%");
-            
-                    // Si la búsqueda es una fecha, buscar también en la fecha de ingreso
+
+                $base->where(function ($q) use ($formattedSearch, $search) {
+                    $q->where('socios.identificacion', 'LIKE', "%{$formattedSearch}%")
+                        ->orWhere('socios.razon_social', 'LIKE', "%{$formattedSearch}%");
+
                     if (Carbon::hasFormat($formattedSearch, 'Y-m-d')) {
-                        $query->orWhereDate('socios.fecha_ingreso', '=', $formattedSearch);  // Compara solo la fecha, no la hora
+                        $q->orWhereDate('socios.fecha_ingreso', '=', $formattedSearch);
                     }
-                });
-            
-                // Agregar condición para la relación tipo_personeria
-                $query->orWhereHas('tipo_personeria', function ($query) use ($search) {
-                    $query->where('descripcion', 'LIKE', "%{$search}%");
+
+                    $q->orWhereHas('tipo_personeria', function ($qq) use ($search) {
+                        $qq->where('descripcion', 'LIKE', "%{$search}%");
+                    });
                 });
             }
-            //return $query;
 
-            // Conteo para recordsFiltered
-            $totalFiltered = $query->count();
+            $recordsFiltered = (clone $base)->count('socios.id');
 
             // Orden
-            $orderColumnIndex = $request->input('order.0.column', 0); // Por defecto, columna 0
-            $orderDir = $request->input('order.0.dir', 'asc'); // Por defecto, orden ascendente
-
+            $orderColumnIndex = $request->input('order.0.column', 0);
+            $orderDir = $request->input('order.0.dir', 'asc');
             if (isset($columns[$orderColumnIndex])) {
-                $orderColumn = $columns[$orderColumnIndex];
-                $query->orderBy($orderColumn, $orderDir);
+                $base->orderBy($columns[$orderColumnIndex], $orderDir);
             }
 
             // Paginación
-            $start = $request->input('start', 0);
-            $length = $request->input('length', 10);
-            $query->skip($start)->take($length);
+            $start  = (int) $request->input('start', 0);
+            $length = (int) $request->input('length', 10);
+            $socios = $base->skip($start)->take($length)->get();
 
-            // Obtener los datos
-            $socios = $query->get();
-            // Mapear los datos para la respuesta
-            $data = $socios->map(function ($socio) {
-            $logSociosIns = LogActivity::with('user')->where('record_id', $socio->id)->where('table_name', 'socios')->where('action', 'insert')->get();
-                
-            // Paso 1: Buscar en la tabla 'socios'
-            $logSociosModSocios = LogActivity::with('user')
-            ->where('record_id', $socio->id)
-            ->where('table_name', 'socios')
-            ->where('action', 'update')
-            ->get();
-
-            // Paso 2: Buscar en la tabla 'datos_tributarios_socio' usando el id_socio en 'data'
-            $logSociosModDatosTributarios = LogActivity::with('user')
-            ->where('table_name', 'datos_tributarios_socio')
-            ->whereIn('record_id', function ($query) use ($socio) {
-                $query->select('id') // Seleccionamos el 'id' de 'datos_tributarios_socio'
-                    ->from('datos_tributarios_socio')
-                    ->where('id_socio', $socio->id); // Filtramos por 'id_socio'
-            })
-            ->where('action', 'update')
-            ->get();
-
-            // Unir los resultados de ambas consultas
-            $logSociosMod = $logSociosModSocios->merge($logSociosModDatosTributarios);
+            // ===== Map con botones por permisos (fila a fila) =====
+            $data = $socios->map(function ($socio) use ($user) {
+                // Logs (tu misma lógica)
+                $logSociosIns = LogActivity::with('user')->where('record_id', $socio->id)->where('table_name', 'socios')->where('action', 'insert')->get();
+                $logSociosModSocios = LogActivity::with('user')->where('record_id', $socio->id)->where('table_name', 'socios')->where('action', 'update')->get();
+                $logSociosModDatosTributarios = LogActivity::with('user')
+                    ->where('table_name', 'datos_tributarios_socio')
+                    ->whereIn('record_id', function ($query) use ($socio) {
+                        $query->select('id')->from('datos_tributarios_socio')->where('id_socio', $socio->id);
+                    })
+                    ->where('action', 'update')->get();
+                $logSociosMod = $logSociosModSocios->merge($logSociosModDatosTributarios);
 
                 $logSociosIns = $logSociosIns->map(function ($log) {
                     return [
@@ -168,7 +214,6 @@ class SocioController extends Controller
                         ]
                     ];
                 });
-
                 $logSociosMod = $logSociosMod->map(function ($log) {
                     return [
                         'created_at' => $log->created_at,
@@ -186,39 +231,43 @@ class SocioController extends Controller
                     'update' => $logSociosMod ?? null
                 ];
 
-                $tipo_persona = $socio->tipo_persona->descripcion ?? '';
+                // Texto de estado (igual que tenías)
                 $tipo_personeria = $socio->tipo_personeria->descripcion ?? '';
-
-                $estado = "";
-
-                if($tipo_personeria!="NATURAL SIN RUC"){
-                    if($socio->estado ==1){
-                        $estado = '<span class="badge bg-success text-light">ACTIVO</span>';
-                    }
-                    if($socio->estado ==2){
-                        $estado = '<span class="badge bg-danger text-light">INACTIVO</span>';
-                    }
-                }else{
-                    $estado = "No aplica";
+                $estado = "No aplica";
+                if ($tipo_personeria != "NATURAL SIN RUC") {
+                    if ($socio->estado == 1) $estado = '<span class="badge bg-success text-light">ACTIVO</span>';
+                    if ($socio->estado == 2) $estado = '<span class="badge bg-danger text-light">INACTIVO</span>';
                 }
 
-                // Contar los registros en Establecimiento relacionados con esta cámara
+                // Totales establecimientos (igual que tenías)
                 $totalEstablecimientos = EstablecimientoSocio::where('id_socio', $socio->id)->count();
-
-                // Contar los registros de estado igual a 1 y estado igual a 2
                 $estado1 = EstablecimientoSocio::where('id_socio', $socio->id)->where('estado', 1)->count();
                 $estado2 = EstablecimientoSocio::where('id_socio', $socio->id)->where('estado', 2)->count();
+                $socioEstablecimientoArray = ['total' => $totalEstablecimientos, 'estado_1' => $estado1, 'estado_2' => $estado2];
 
-                // Agregar la información de los establecimientos al array de respuesta
-                $socioEstablecimientoArray = [
-                    'total' => $totalEstablecimientos,
-                    'estado_1' => $estado1,
-                    'estado_2' => $estado2
-                ];
-                
+                // ==== Permisos por fila (Policy) ====
+                $canFiles  = Gate::forUser($user)->allows('accessFiles', $socio);
+                $canEdit   = Gate::forUser($user)->allows('update', $socio);
+                $canDelete = Gate::forUser($user)->allows('delete', $socio);
 
-                // Convertir el modelo Camara a un array
-                
+                $btns = '<div class="d-flex justify-content-center align-items-center flex-wrap gap-2">';
+                if ($canFiles) {
+                    $btns .= '<button type="button" class="btn btn-outline-primary btn-sm rounded-pill"'
+                        .  ' title="Archivos" onclick="window.open(\'' . route('admin.documentos_socio', ['id' => $socio->id]) . '\', \'_blank\')">'
+                        .  '&nbsp;<i class="fas fa-file"></i>&nbsp;</button>';
+                }
+                if ($canEdit) {
+                    $btns .= '<button type="button" class="btn btn-outline-warning btn-sm rounded-pill edit-modal"'
+                        .  ' title="Modificar" data-id="' . $socio->id . '">'
+                        .  '&nbsp;<i class="fas fa-pen"></i>&nbsp;</button>';
+                }
+                if ($canDelete) {
+                    $btns .= '<button type="button" class="btn btn-outline-danger btn-sm rounded-pill delete-socio"'
+                        .  ' title="Eliminar" data-id="' . $socio->id . '">'
+                        .  '&nbsp;<i class="fa fa-trash"></i>&nbsp;</button>';
+                }
+                $btns .= '</div>';
+
                 $socio_arr = $socio->toArray();
                 return array_merge($socio_arr, [
                     'logs' => $logSocios,
@@ -248,195 +297,148 @@ class SocioController extends Controller
                     'estado_sri' => $socio->datos_tributarios->estado_sri ?? '',
                     'estado' => $estado,
                     'establecimientos' => $socioEstablecimientoArray,
-                    'btn' => '<div class="d-flex justify-content-center align-items-center flex-wrap gap-2">' .
-                             '<button class="btn btn-outline-primary btn-sm rounded-pill" title="Archivos" onclick="window.open(\'' . route('admin.documentos_socio', ['id' => $socio->id]) . '\', \'_blank\')">&nbsp;<i class="fa-solid fa-file"></i>&nbsp;</button>' .
-                             '<button class="btn btn-outline-warning btn-sm rounded-pill edit-modal" title="Modificar" data-id="' . $socio->id . '">&nbsp;<i class="fa-solid fa-pencil"></i>&nbsp;</button>' .
-                             '<button class="btn btn-outline-danger btn-sm rounded-pill delete-socio" title="Eliminar" data-id="' . $socio->id . '">&nbsp;<i class="fa-solid fa-trash"></i>&nbsp;</button>' .
-                             '</div>']);
-            });
-
-            // Preparar la respuesta
-            $response = [
-                "draw" => intval($request->input('draw')),
-                "recordsTotal" => Socio::where('estado', 1)->count(),
-                "recordsFiltered" => $totalFiltered,
-                "data" => $data,
-            ];
-
-            return response()->json($response);
-        } catch (\Throwable $th) {
-            Log::error($th);
-
-            return response()->json(
-                [
-                    'error' => $th->getMessage(),
-                    'message' => 'Error al obtener los socios',
-                ],
-                500,
-            );
-        }
-    }
-
-    /*public function obtener_listado_socios(Request $request)
-    {
-        try {
-            $columns = [
-                0 => 'socios.id',
-                1 => 'razon_social',
-            ];
-
-            // Construcción de la consulta inicial
-            $query = Socio::with([
-                'tipo_identificacion',
-                'tipo_persona',
-                'tipo_personeria',
-                'datos_tributarios.provincia',
-                'datos_tributarios.pais',
-                'datos_tributarios.canton',
-                'datos_tributarios.parroquia',
-            ])->where('estado', 1);
-
-            // Búsqueda
-            if ($search = $request->input('search.value')) {
-                $query->where(function ($q) use ($search) {
-                    $q->where('razon_social', 'LIKE', "%{$search}%")
-                        ->orWhere('tipo_persona.descripcion', 'LIKE', "%{$search}%")
-                        ->orWhere('tipo_identificacion.descripcion', 'LIKE', "%{$search}%");
-                });
-            }
-
-            // Conteo para recordsFiltered
-            $totalFiltered = $query->count();
-
-            // Orden
-            $orderColumnIndex = $request->input('order.0.column', 0); // Por defecto, columna 0
-            $orderDir = $request->input('order.0.dir', 'asc'); // Por defecto, orden ascendente
-
-            if (isset($columns[$orderColumnIndex])) {
-                $orderColumn = $columns[$orderColumnIndex];
-                $query->orderBy($orderColumn, $orderDir);
-            }
-
-            // Paginación
-            $start = $request->input('start', 0);
-            $length = $request->input('length', 10);
-            $query->skip($start)->take($length);
-
-            // Obtener los datos
-            $socios = $query->get();
-
-            // Mapear los datos para la respuesta
-            $data = $socios->map(function ($socio) {
-                // Determinar si los datos tributarios deben ser nulos
-                $datosTributarios = null;
-
-                if ($socio->id_tipo_personeria !== 1 && $socio->datos_tributarios) {
-                    $datosTributarios = [
-                        'tipo_regimen' => $socio->datos_tributarios->tipo_regimen->id ?? null,
-                        'fecha_registro_sri' => optional($socio->datos_tributarios->fecha_registro_sri)->format('d/m/Y'),
-                        'fecha_actualizacion_ruc' => optional($socio->datos_tributarios->fecha_actualizacion_ruc)->format('d/m/Y'),
-                        'fecha_constitucion' => optional($socio->datos_tributarios->fecha_constitucion)->format('d/m/Y'),
-                        'agente_retencion' => $socio->datos_tributarios->agente_retencion ?? false,
-                        'contribuyente_especial' => $socio->datos_tributarios->contribuyente_especial ?? false,
-                        'id_provincia' => $socio->datos_tributarios->provincia->id ?? null,
-                        'id_canton' => $socio->datos_tributarios->canton->id ?? null,
-                        'id_parroquia' => $socio->datos_tributarios->parroquia->id ?? null,
-                        'id_pais' => $socio->datos_tributarios->pais->id ?? null,
-                        'calle' => $socio->datos_tributarios->calle ?? '',
-                        'manzana' => $socio->datos_tributarios->manzana ?? '',
-                        'numero' => $socio->datos_tributarios->numero ?? '',
-                        'interseccion' => $socio->datos_tributarios->interseccion ?? '',
-                        'referencia' => $socio->datos_tributarios->referencia ?? '',
-                    ];
-                }
-
-                // Convertir los logs de actividades
-                $logSociosIns = LogActivity::with('user')->where('record_id', $socio->id)->where('table_name', 'socios')->where('action', 'insert')->get();
-                $logSociosMod = LogActivity::with('user')
-                    ->where(function ($query) use ($socio) {
-                        $query->where('record_id', $socio->id)
-                            ->where('table_name', 'socios')
-                            ->orWhere(function ($query) use ($socio) {
-                                $query->where('table_name', 'datos_tributarios_socio');
-                            });
-                    })
-                    ->where('action', 'update')
-                    ->get();
-
-                $logSociosIns = $logSociosIns->map(function ($log) {
-                    return [
-                        'created_at' => $log->created_at,
-                        'user_id' => $log->user_id,
-                        'user' => [
-                            'name' => $log->user->name,
-                            'email' => $log->user->email,
-                            'username' => $log->user->username
-                        ]
-                    ];
-                });
-
-                $logSociosMod = $logSociosMod->map(function ($log) {
-                    return [
-                        'created_at' => $log->created_at,
-                        'user_id' => $log->user_id,
-                        'user' => [
-                            'name' => $log->user->name,
-                            'email' => $log->user->email,
-                            'username' => $log->user->username
-                        ]
-                    ];
-                });
-
-                $logSocios = [
-                    'insert' => $logSociosIns[0] ?? null,
-                    'update' => $logSociosMod ?? null
-                ];
-
-                // Respuesta final
-                return array_merge($socio->toArray(), [
-                    'logs' => $logSocios,
-                    'fecha_ingreso' => Carbon::parse($socio->fecha_ingreso)->format('d/m/Y'),
-                    'datos_tributarios' => $datosTributarios,
-                    'tipo_personeria' => $socio->tipo_personeria->descripcion ?? '', // Corregido
-                    'btn' => '<div class="d-flex justify-content-center align-items-center flex-wrap gap-2"><button class="btn btn-primary mb-1 edit-modal flex-grow-1 flex-shrink-1" style="min-width: 100px;" data-id="' . $socio->id . '">Modificar</button>' .
-                        '<button class="btn btn-warning mb-1 delete-socio flex-grow-1 flex-shrink-1" style="min-width: 100px;" data-id="' . $socio->id . '">Eliminar</button></div>'
+                    'btn' => $btns,
                 ]);
             });
 
-            // Preparar la respuesta
-            $response = [
+            return response()->json([
                 "draw" => intval($request->input('draw')),
-                "recordsTotal" => Socio::where('estado', 1)->count(),
-                "recordsFiltered" => $totalFiltered,
+                "recordsTotal" => $recordsTotal,
+                "recordsFiltered" => $recordsFiltered,
                 "data" => $data,
-            ];
-
-            return response()->json($response);
+            ]);
         } catch (\Throwable $th) {
             Log::error($th);
-
-            return response()->json(
-                [
-                    'error' => $th->getMessage(),
-                    'message' => 'Error al obtener los socios',
-                ],
-                500,
-            );
+            return response()->json([
+                'error' => $th->getMessage(),
+                'message' => 'Error al obtener los socios',
+            ], 500);
         }
-    }*/
+    }
+
+    public function precheck_identificacion(Request $request)
+    {
+        $request->validate([
+            'identificacion' => 'required|string',
+            'id_camara'      => 'nullable|integer|exists:camaras,id',
+        ]);
+
+        $ident = trim($request->input('identificacion'));
+        $idCam = $request->integer('id_camara');
+
+        $socio = Socio::where('identificacion', $ident)->first();
+
+        if (!$socio) {
+            return response()->json(['exists' => false]);
+        }
+
+        // Cám. donde ya está afiliado
+        $camaras = DB::table('camaras')
+            ->join('camaras_socios as cs', 'cs.id_camara', '=', 'camaras.id')
+            ->where('cs.id_socio', $socio->id)
+            ->pluck('camaras.razon_social', 'camaras.id');
+
+        $yaEnCamara = false;
+        if ($idCam) {
+            $yaEnCamara = $camaras->keys()->contains($idCam);
+        }
+
+        return response()->json([
+            'exists'          => true,
+            'socio_id'        => $socio->id,
+            'camaras_texto'   => $camaras->values()->implode(', '), // "Cámara A, Cámara B"
+            'ya_en_camara'    => $yaEnCamara,
+            'camaras_ids'     => $camaras->keys()->values(),
+        ]);
+    }
+
+
 
     public function registrar_socio(Request $request)
     {
         $storedFilePath = null;
-        //return ("mensaje");
-        //return('actividades: '.$request->input('hiddenSelectedItems'));
-        try { 
-            //return("Identificacion: ".$request->input('tipo_personeria'));
-            if($request->input('tipo_personeria') != 1){ 
 
-                if($request->input('tipo_personeria') == 2){
-                    $validator = Validator::make($request->all(), [
-                        'fecha_ingreso' => 'required|date_format:d/m/Y', 
+        // ===== 1) Resolver cámara destino según permisos =====
+        /** @var \App\Models\User|\Spatie\Permission\Traits\HasRoles $user */
+        $user = auth()->user();
+        $puedeVerTodas = $user->hasRole('Superadministrador') || $user->can('Camaras - Modulo - Ver Todas');
+
+        // Para superadmin / ver todas: exige id_camara del form. Para el resto: usa su(s) cámara(s).
+        if ($puedeVerTodas) {
+            $idCamara = (int) $request->input('id_camara', 0);
+            if ($idCamara <= 0) {
+                return response()->json(['message' => 'Debe seleccionar una Cámara.'], 422);
+            }
+        } else {
+            // tomar la primera cámara accesible del usuario
+            $ids = $this->userCamaraIds($user);
+            if ($ids->isEmpty()) {
+                return response()->json(['message' => 'No tiene una Cámara asignada.'], 422);
+            }
+            $idCamara = (int) $ids->first();
+        }
+
+        // Autorizar creación en esa cámara
+        $this->authorize('createInCamara', [Socio::class, $idCamara]);
+
+
+        // === Vincular socio existente (sin crear uno nuevo) ===
+        if ($request->boolean('vincular_existente') && $request->filled('socio_id')) {
+            // ✅ ahora validamos fecha_ingreso
+            $request->validate([
+                'fecha_ingreso' => 'required|date_format:d/m/Y',
+            ]);
+
+            $socio = Socio::find($request->input('socio_id'));
+            if (!$socio) {
+                return response()->json(['message' => 'Socio no encontrado.'], 404);
+            }
+
+            $ya = DB::table('camaras_socios')
+                ->where('id_camara', $idCamara)
+                ->where('id_socio',  $socio->id)
+                ->exists();
+
+            if ($ya) {
+                return response()->json(['message' => 'El socio ya está afiliado en esta cámara.'], 422);
+            }
+
+            // ✅ fecha_afiliacion = fecha_ingreso
+            $fechaAf = \Carbon\Carbon::createFromFormat('d/m/Y', $request->input('fecha_ingreso'))->format('Y-m-d');
+
+            DB::table('camaras_socios')->updateOrInsert(
+                ['id_camara' => $idCamara, 'id_socio' => $socio->id],
+                [
+                    'id_camara'        => $idCamara,
+                    'id_socio'         => $socio->id,
+                    'fecha_afiliacion' => $fechaAf,
+                    'estado'           => 1,
+                    'created_at'       => now(),
+                    'updated_at'       => now(),
+                ]
+            );
+
+            return response()->json([
+                'message' => 'Socio vinculado a la cámara usando los datos existentes.',
+                'id'      => $socio->id,
+            ], 200);
+        }
+
+
+
+        try {
+            // ===== 2) Validación (mantengo tu lógica, añado id_camara cuando aplica) =====
+            $rulesBase = [
+                // para todos exigimos fecha_ingreso y (si superadmin) id_camara válido
+                'fecha_ingreso' => 'required|date_format:d/m/Y',
+            ];
+            if ($puedeVerTodas) {
+                $rulesBase['id_camara'] = 'required|integer|exists:camaras,id';
+            }
+
+            if ($request->input('tipo_personeria') != 1) {
+                if ($request->input('tipo_personeria') == 2) {
+                    $validator = Validator::make($request->all(), array_merge($rulesBase, [
                         'foto' => 'nullable|image|mimes:jpeg,png,jpg,gif,svg|max:2048',
                         'tipo_personeria' => 'required|integer',
                         'identificacion' => 'required|string',
@@ -452,7 +454,7 @@ class SocioController extends Controller
                         'telefono' => 'required_if:tipo_personeria,2|nullable|string|max:15',
                         'tipo_regimen' => 'required|integer',
                         'fecha_registro_sri' => 'required|date_format:d/m/Y',
-                        'fecha_actualizacion_ruc' => 'required|date_format:d/m/Y', 
+                        'fecha_actualizacion_ruc' => 'required|date_format:d/m/Y',
                         'agente_retencion' => 'required|integer',
                         'contribuyente_especial' => 'required|integer',
                         'fecha_nacimiento' => 'required_if:tipo_personeria,2|nullable|date_format:d/m/Y',
@@ -466,10 +468,9 @@ class SocioController extends Controller
                         'interseccion' => 'required|string|max:255',
                         'referencia' => 'required|string|max:255',
                         'hiddenSelectedItems' => 'required|string|max:255',
-                    ]);
-                }else{
-                    $validator = Validator::make($request->all(), [
-                        'fecha_ingreso' => 'required|date_format:d/m/Y', 
+                    ]));
+                } else {
+                    $validator = Validator::make($request->all(), array_merge($rulesBase, [
                         'foto' => 'nullable|image|mimes:jpeg,png,jpg,gif,svg|max:2048',
                         'tipo_personeria' => 'required|integer',
                         'identificacion' => 'required|string',
@@ -500,109 +501,76 @@ class SocioController extends Controller
                         'interseccion' => 'required|string|max:255',
                         'referencia' => 'required|string|max:255',
                         'hiddenSelectedItems' => 'required|string|max:255',
-                    ]);
-                }  
-            }else{
-
-                //return($request['tipo_identificacion']);
-                $validator = Validator::make($request->all(), [
-                    'fecha_ingreso' => 'required|date_format:d/m/Y',
+                    ]));
+                }
+            } else {
+                $validator = Validator::make($request->all(), array_merge($rulesBase, [
                     'tipo_identificacion' => 'required|integer',
                     'foto' => 'nullable|image|mimes:jpeg,png,jpg,gif,svg|max:2048',
                     'tipo_personeria' => 'required|integer',
                     'identificacion_sin_ruc' => 'required|string',
-                    'razon_social_nombre' => 'required|string|max:255' 
-                ]);
+                    'razon_social_nombre' => 'required|string|max:255',
+                ]));
             }
-            
+
             if ($validator->fails()) {
                 return response()->json(['message' => $validator->errors()->first()], 422);
             }
-            
-
 
             $data = $validator->validated();
 
-
             DB::beginTransaction();
-            
-            $identi = "";
-            $razon_social = "";
-            if($data['tipo_personeria'] != 1){
-                $identi = $data['identificacion'];
-                $razon_social = $data['razon_social'];
-            }else{
-                $identi = $data['identificacion_sin_ruc'];
-                $razon_social = $data['razon_social_nombre'];
-            }
-            $socioExiste = Socio::where('identificacion', $identi)->orWhere('razon_social', $razon_social)->first();
+
+            // ===== 3) Unicidad básica =====
+            $identi = $request->input('tipo_personeria') != 1 ? $data['identificacion'] : $data['identificacion_sin_ruc'];
+            $razon_social = $request->input('tipo_personeria') != 1 ? ($data['razon_social'] ?? '') : ($data['razon_social_nombre'] ?? '');
+
+            $socioExiste = Socio::where(function ($q) use ($identi, $razon_social) {
+                $q->where('identificacion', $identi)
+                    ->orWhere('razon_social', $razon_social);
+            })->first();
+
             if ($socioExiste) {
                 return response()->json(['message' => 'El socio con estos datos ya existe en el sistema.'], 422);
             }
-            $fecha_ingreso = Carbon::createFromFormat('d/m/Y', $data['fecha_ingreso'])->format('Y-m-d');
+
+            // ===== 4) Foto =====
             $rutaFoto = '';
-
-            /*
-                if ($request->hasFile('foto')) {
-                    $archivoFoto = $request->file('foto');
-                    $nombreArchivo = $data['identificacion'] . '.' . $archivoFoto->getClientOriginalExtension();
-
-                    $storedFilePath = "fotos_socios/" . $data['identificacion'] . "/" . $nombreArchivo;
-
-                    $rutaFoto = $storedFilePath;
-                    $archivoFoto->storeAs("fotos_socios/" . $data['identificacion'], $nombreArchivo, 'public');
-                }
-            */
             if ($request->hasFile('foto')) {
                 $archivoFoto = $request->file('foto');
                 $nombreArchivo = $identi . '.' . $archivoFoto->getClientOriginalExtension();
-
-                $storedFilePath = "fotos_socios/" . $identi . "/" . $nombreArchivo;
-
+                $storedFilePath = "fotos_socios/{$identi}/{$nombreArchivo}";
                 $rutaFoto = $storedFilePath;
-                $archivoFoto->storeAs("fotos_socios/" . $identi, $nombreArchivo, 'public');
+                $archivoFoto->storeAs("fotos_socios/{$identi}", $nombreArchivo, 'public');
             }
+
+            // ===== 5) Fechas =====
+            $fecha_ingreso = Carbon::createFromFormat('d/m/Y', $data['fecha_ingreso'])->format('Y-m-d');
 
             $numero_consecutivo = Socio::count() + 1;
-            if (!isset($data['fecha_registro_mercantil'])) {
-                $data['fecha_registro_mercantil'] = null;
-            } else {
-                $data['fecha_registro_mercantil'] = Carbon::createFromFormat('d/m/Y', $data['fecha_registro_mercantil'])->format('Y-m-d');
+
+            $fmtOrNull = function ($v) {
+                return ($v && Carbon::hasFormat($v, 'd/m/Y'))
+                    ? Carbon::createFromFormat('d/m/Y', $v)->format('Y-m-d')
+                    : null;
+            };
+
+            // normaliza campos variables
+            $data['fecha_registro_mercantil']   = $fmtOrNull($data['fecha_registro_mercantil']   ?? null);
+            $data['vencimiento_nombramiento']   = $fmtOrNull($data['vencimiento_nombramiento']   ?? null);
+            $data['fecha_registro_sri']         = $fmtOrNull($data['fecha_registro_sri']         ?? null);
+            $data['fecha_actualizacion_ruc']    = $fmtOrNull($data['fecha_actualizacion_ruc']    ?? null);
+            $data['fecha_constitucion']         = $fmtOrNull($data['fecha_constitucion']         ?? null);
+            if (($data['tipo_personeria'] ?? null) == 2) { // NATURAL CON RUC
+                $data['fecha_nacimiento'] = $fmtOrNull($data['fecha_nacimiento'] ?? null);
             }
 
-            if (!isset($data['vencimiento_nombramiento'])) {
-                $data['vencimiento_nombramiento'] = null;
-            } else {
-                $data['vencimiento_nombramiento'] = Carbon::createFromFormat('d/m/Y', $data['vencimiento_nombramiento'])->format('Y-m-d');
-            }
-
-            if ($data['tipo_personeria'] == 2) {
-                $data['cedula_representante'] = null;
-                $data['nombre_representante'] = null;
-                $data['apellido_representante'] = null;
-                $data['telefono_representante'] = null;
-                $data['correo_representante'] = null;
-                $data['fecha_registro_mercantil'] = null;
-                $data['vencimiento_nombramiento'] = null;
-                $data['fecha_nacimiento'] = Carbon::createFromFormat('d/m/Y', $data['fecha_nacimiento'])->format('Y-m-d');
-            } else if ($data['tipo_personeria'] == 3) {
-                $data['fecha_nacimiento'] = null;
-            }
-
-            
-
-            if($data['tipo_personeria'] != 1){
-
-                // Función para validar formato de fecha
-                function validarFecha($fecha, $formato = 'd/m/Y') {
-                    return $fecha && Carbon::hasFormat($fecha, $formato);
-                }
-
-                // Creación del socio
+            // ===== 6) Crear Socio (mantengo tu payload) =====
+            if ($request->input('tipo_personeria') != 1) {
                 $socio = Socio::create([
                     'logo' => $rutaFoto,
                     'numero_consecutivo' => $numero_consecutivo,
-                    'fecha_ingreso' => $fecha_ingreso, 
+                    'fecha_ingreso' => $fecha_ingreso,
                     'id_tipo_persona' => 1,
                     'id_tipo_personeria' => $data['tipo_personeria'],
                     'id_tipo_identificacion' => 1,
@@ -615,48 +583,29 @@ class SocioController extends Controller
                     'apellidos_representante_legal' => $data['apellido_representante'] ?? null,
                     'telefono_representante_legal' => $data['telefono_representante'] ?? null,
                     'correo_representante_legal' => $data['correo_representante'] ?? null,
-                    'fecha_registro_mercantil' => validarFecha($data['fecha_registro_mercantil']) 
-                        ? Carbon::createFromFormat('d/m/Y', $data['fecha_registro_mercantil'])->format('Y-m-d') 
-                        : null,
-                    'fecha_vencimiento_nombramiento' => validarFecha($data['vencimiento_nombramiento']) 
-                        ? Carbon::createFromFormat('d/m/Y', $data['vencimiento_nombramiento'])->format('Y-m-d') 
-                        : null,
+                    'fecha_registro_mercantil' => $data['fecha_registro_mercantil'],
+                    'fecha_vencimiento_nombramiento' => $data['vencimiento_nombramiento'],
                     'fecha_desafiliacion' => null,
                     'motivo_desafiliacion' => null,
                     'estado' => 1,
                 ]);
 
-                if (!$socio) {
-                    throw new \Exception("Error al crear el socio");
-                }
-                
-                $actividadesEconomicasSeleccionadas = $data['hiddenSelectedItems'];
-                //return("actividades: ".$actividadesEconomicasSeleccionadas);
-                // Convertir la cadena en un array (si no está vacío)
-                $actividadesEconomicasSeleccionadasArray = $actividadesEconomicasSeleccionadas ? array_map('intval', explode(',', $actividadesEconomicasSeleccionadas)) : [];
-    
+                if (!$socio) throw new \Exception("Error al crear el socio");
 
-                // Creación de datos tributarios
-                $datos_tributarios = DatoTributarioSocio::create([
+                // actividades económicas
+                $actividadesEconomicasSeleccionadasArray = [];
+                if (!empty($data['hiddenSelectedItems'])) {
+                    $actividadesEconomicasSeleccionadasArray = array_map('intval', explode(',', $data['hiddenSelectedItems']));
+                }
+
+                DatoTributarioSocio::create([
                     'id_socio' => $socio->id,
                     'estado_sri' => 1,
                     'id_tipo_regimen' => $data['tipo_regimen'],
-                    'fecha_registro_sri' => validarFecha($data['fecha_registro_sri']) 
-                        ? Carbon::createFromFormat('d/m/Y', $data['fecha_registro_sri'])->format('Y-m-d') 
-                        : null,
-                    'fecha_actualizacion_ruc' => validarFecha($data['fecha_actualizacion_ruc']) 
-                        ? Carbon::createFromFormat('d/m/Y', $data['fecha_actualizacion_ruc'])->format('Y-m-d') 
-                        : null,
-                    /*'fecha_constitucion' => validarFecha($data['fecha_constitucion']) 
-                        ? Carbon::createFromFormat('d/m/Y', $data['fecha_constitucion'])->format('Y-m-d') 
-                        : null,*/
-                    'fecha_constitucion' => array_key_exists('fecha_constitucion', $data) && validarFecha($data['fecha_constitucion']) 
-                        ? Carbon::createFromFormat('d/m/Y', $data['fecha_constitucion'])->format('Y-m-d') 
-                        : null,
-                    /*'fecha_nacimiento' => validarFecha($data['fecha_nacimiento']) 
-                        ? Carbon::createFromFormat('d/m/Y', $data['fecha_nacimiento'])->format('Y-m-d') 
-                        : null,*/
-                    'fecha_nacimiento' => $data['fecha_nacimiento'],
+                    'fecha_registro_sri' => $data['fecha_registro_sri'],
+                    'fecha_actualizacion_ruc' => $data['fecha_actualizacion_ruc'],
+                    'fecha_constitucion' => $data['fecha_constitucion'],
+                    'fecha_nacimiento' => $data['fecha_nacimiento'] ?? null,
                     'agente_retencion' => $data['agente_retencion'],
                     'contribuyente_especial' => $data['contribuyente_especial'],
                     'id_pais' => $data['pais'],
@@ -668,16 +617,14 @@ class SocioController extends Controller
                     'numero' => $data['numero'],
                     'interseccion' => $data['interseccion'] ?? null,
                     'referencia' => $data['referencia'] ?? null,
-                    'actividades_economicas' =>  json_encode($actividadesEconomicasSeleccionadasArray)
+                    'actividades_economicas' => json_encode($actividadesEconomicasSeleccionadasArray),
                 ]);
-
-
-            }else{
-
+            } else {
+                // NATURAL SIN RUC
                 $socio = Socio::create([
                     'logo' => $rutaFoto,
                     'numero_consecutivo' => $numero_consecutivo,
-                    'fecha_ingreso' => $fecha_ingreso, 
+                    'fecha_ingreso' => $fecha_ingreso,
                     'id_tipo_persona' => 1,
                     'id_tipo_personeria' => $data['tipo_personeria'],
                     'id_tipo_identificacion' => $data['tipo_identificacion'],
@@ -696,39 +643,52 @@ class SocioController extends Controller
                     'motivo_desafiliacion' => null,
                     'estado' => 1,
                 ]);
-
             }
-            
+
+            // ===== 7) Vincular en pivote camaras_socios =====
+            // (si tu tabla tiene columnas extra NOT NULL, añade valores aquí según tu esquema)
+            DB::table('camaras_socios')->updateOrInsert(
+                ['id_camara' => $idCamara, 'id_socio' => $socio->id],
+                [
+                    'id_camara'        => $idCamara,
+                    'id_socio'         => $socio->id,
+                    'fecha_afiliacion' => $fecha_ingreso, 
+                    'estado'           => 1,               
+                    'created_at'       => now(),
+                    'updated_at'       => now(),
+                ]
+            );
 
             DB::commit();
+
             return response()->json([
                 'message' => 'Socio registrado correctamente',
+                'id' => $socio->id,
             ], 200);
         } catch (\Throwable $th) {
             Log::error($th);
             DB::rollBack();
+
             if ($storedFilePath && Storage::disk('public')->exists($storedFilePath)) {
                 Storage::disk('public')->delete($storedFilePath);
             }
+
             return response()->json(
-                [
-                    'error' => $th->getMessage(),
-                    'message' => 'Error al registrar el socio',
-                ],
-                500,
+                ['error' => $th->getMessage(), 'message' => 'Error al registrar el socio'],
+                500
             );
         }
     }
+
 
     public function modificar_socio(Request $request)
     {
         $storedFilePath = null;
         $contents = null; // Inicialización de la variable $contents
-        //return("Tipo Personeria: ".$request->input('tipo_personeria'));
         try {
-            if($request->input('tipo_personeria') != 1){ 
+            if ($request->input('tipo_personeria') != 1) {
 
-                if($request->input('tipo_personeria') == 2){
+                if ($request->input('tipo_personeria') == 2) {
                     $validator = Validator::make($request->all(), [
                         'fecha_ingreso' => 'required|date_format:d/m/Y',
                         'tipo_identificacion' => 'nullable|integer',
@@ -747,7 +707,7 @@ class SocioController extends Controller
                         'telefono' => 'required_if:tipo_personeria,2|nullable|string|max:15',
                         'tipo_regimen' => 'required|integer',
                         'fecha_registro_sri' => 'required|date_format:d/m/Y',
-                        'fecha_actualizacion_ruc' => 'required|date_format:d/m/Y', 
+                        'fecha_actualizacion_ruc' => 'required|date_format:d/m/Y',
                         'agente_retencion' => 'required|integer',
                         'contribuyente_especial' => 'required|integer',
                         'fecha_nacimiento' => 'required_if:tipo_personeria,2|nullable|date_format:d/m/Y',
@@ -762,7 +722,7 @@ class SocioController extends Controller
                         'referencia' => 'required|string|max:255',
                         'hiddenSelectedItems' => 'required|string|max:255',
                     ]);
-                }else{
+                } else {
                     $validator = Validator::make($request->all(), [
                         'fecha_ingreso' => 'required|date_format:d/m/Y',
                         'tipo_identificacion' => 'nullable|integer',
@@ -797,8 +757,8 @@ class SocioController extends Controller
                         'referencia' => 'required|string|max:255',
                         'hiddenSelectedItems' => 'required|string|max:255',
                     ]);
-                }  
-            }else{
+                }
+            } else {
 
                 //return($request['tipo_identificacion']);
                 $validator = Validator::make($request->all(), [
@@ -807,10 +767,10 @@ class SocioController extends Controller
                     'foto' => 'nullable|image|mimes:jpeg,png,jpg,gif,svg|max:2048',
                     'tipo_personeria' => 'required|integer',
                     'identificacion_sin_ruc' => 'required|string',
-                    'razon_social_nombre' => 'required|string|max:255' 
+                    'razon_social_nombre' => 'required|string|max:255'
                 ]);
             }
-            
+
             if ($validator->fails()) {
                 return response()->json(['message' => $validator->errors()->first()], 422);
             }
@@ -826,13 +786,13 @@ class SocioController extends Controller
 
             $identi = "";
             $razon_social = "";
-            if($request->input('tipo_personeria') != 1){
+            if ($request->input('tipo_personeria') != 1) {
                 $identi = $data['identificacion'];
                 $razon_social = $data['razon_social'];
-            }else{
+            } else {
                 $identi = $data['identificacion_sin_ruc'];
                 $razon_social = $data['razon_social_nombre'];
-            } 
+            }
 
             $socioExiste = Socio::where(function ($query) use ($data, $socioId, $identi, $razon_social) {
                 $query->where('identificacion', $identi)
@@ -844,15 +804,15 @@ class SocioController extends Controller
             $fecha_ingreso = Carbon::createFromFormat('d/m/Y', $data['fecha_ingreso'])->format('Y-m-d');
             $rutaFoto = null;
             $contents = Storage::disk('public')->get($socio->logo);
-   
+
 
             if ($request->hasFile('foto')) {
                 $archivoFoto = $request->file('foto');
                 $nombreArchivo = $identi . '.' . $archivoFoto->getClientOriginalExtension();
-    
+
                 $storedFilePath = "fotos_socios/" . $identi . "/" . $nombreArchivo;
                 $rutaFoto = $storedFilePath;
-    
+
                 // Guardar la foto en el disco público
                 $archivoFoto->storeAs("fotos_socios/" . $identi, $nombreArchivo, 'public');
             } else {
@@ -874,7 +834,7 @@ class SocioController extends Controller
                 $data['vencimiento_nombramiento'] = Carbon::createFromFormat('d/m/Y', $data['vencimiento_nombramiento'])->format('Y-m-d');
             }
 
-           
+
             if ($data['tipo_personeria'] == 2) {
                 $data['cedula_representante'] = null;
                 $data['nombre_representante'] = null;
@@ -893,12 +853,13 @@ class SocioController extends Controller
                 $rutaFoto = $socio->foto;
             }
             //return("Fecha nacimiento". $data['fecha_nacimiento']);
-            
 
-            if($data['tipo_personeria'] != 1){
+
+            if ($data['tipo_personeria'] != 1) {
 
                 // Función para validar formato de fecha
-                function validarFecha($fecha, $formato = 'd/m/Y') {
+                function validarFecha($fecha, $formato = 'd/m/Y')
+                {
                     return $fecha && Carbon::hasFormat($fecha, $formato);
                 }
 
@@ -918,11 +879,11 @@ class SocioController extends Controller
                     'apellidos_representante_legal' => $data['apellido_representante'] ?? null,
                     'telefono_representante_legal' => $data['telefono_representante'] ?? null,
                     'correo_representante_legal' => $data['correo_representante'] ?? null,
-                    'fecha_registro_mercantil' => validarFecha($data['fecha_registro_mercantil']) 
-                        ? Carbon::createFromFormat('d/m/Y', $data['fecha_registro_mercantil'])->format('Y-m-d') 
+                    'fecha_registro_mercantil' => validarFecha($data['fecha_registro_mercantil'])
+                        ? Carbon::createFromFormat('d/m/Y', $data['fecha_registro_mercantil'])->format('Y-m-d')
                         : null,
-                    'fecha_vencimiento_nombramiento' => validarFecha($data['vencimiento_nombramiento']) 
-                        ? Carbon::createFromFormat('d/m/Y', $data['vencimiento_nombramiento'])->format('Y-m-d') 
+                    'fecha_vencimiento_nombramiento' => validarFecha($data['vencimiento_nombramiento'])
+                        ? Carbon::createFromFormat('d/m/Y', $data['vencimiento_nombramiento'])->format('Y-m-d')
                         : null,
                     'fecha_desafiliacion' => null,
                     'motivo_desafiliacion' => null,
@@ -930,10 +891,9 @@ class SocioController extends Controller
                 ]);
 
                 $actividadesEconomicasSeleccionadas = $data['hiddenSelectedItems'];
-                //return("actividades: ".$actividadesEconomicasSeleccionadas);
                 // Convertir la cadena en un array (si no está vacío)
                 $actividadesEconomicasSeleccionadasArray = $actividadesEconomicasSeleccionadas ? array_map('intval', explode(',', $actividadesEconomicasSeleccionadas)) : [];
-    
+
 
                 // Actualización o creación de los datos tributarios
                 $datosTributarios = DatoTributarioSocio::updateOrCreate(
@@ -942,21 +902,15 @@ class SocioController extends Controller
                         'id_socio' => $socio->id,
                         'estado_sri' => 1,
                         'id_tipo_regimen' => $data['tipo_regimen'],
-                        'fecha_registro_sri' => validarFecha($data['fecha_registro_sri']) 
-                            ? Carbon::createFromFormat('d/m/Y', $data['fecha_registro_sri'])->format('Y-m-d') 
+                        'fecha_registro_sri' => validarFecha($data['fecha_registro_sri'])
+                            ? Carbon::createFromFormat('d/m/Y', $data['fecha_registro_sri'])->format('Y-m-d')
                             : null,
-                        'fecha_actualizacion_ruc' => validarFecha($data['fecha_actualizacion_ruc']) 
-                            ? Carbon::createFromFormat('d/m/Y', $data['fecha_actualizacion_ruc'])->format('Y-m-d') 
+                        'fecha_actualizacion_ruc' => validarFecha($data['fecha_actualizacion_ruc'])
+                            ? Carbon::createFromFormat('d/m/Y', $data['fecha_actualizacion_ruc'])->format('Y-m-d')
                             : null,
-                        /*'fecha_constitucion' => validarFecha($data['fecha_constitucion']) 
-                            ? Carbon::createFromFormat('d/m/Y', $data['fecha_constitucion'])->format('Y-m-d') 
-                            : null,*/
-                        'fecha_constitucion' => array_key_exists('fecha_constitucion', $data) && validarFecha($data['fecha_constitucion']) 
-                        ? Carbon::createFromFormat('d/m/Y', $data['fecha_constitucion'])->format('Y-m-d') 
-                        : null,
-                        /*'fecha_nacimiento' => validarFecha($data['fecha_nacimiento']) 
-                            ? Carbon::createFromFormat('d/m/Y', $data['fecha_nacimiento'])->format('Y-m-d') 
-                            : null,*/
+                        'fecha_constitucion' => array_key_exists('fecha_constitucion', $data) && validarFecha($data['fecha_constitucion'])
+                            ? Carbon::createFromFormat('d/m/Y', $data['fecha_constitucion'])->format('Y-m-d')
+                            : null,
                         'fecha_nacimiento' =>  $data['fecha_nacimiento'],
                         'agente_retencion' => $data['agente_retencion'],
                         'contribuyente_especial' => $data['contribuyente_especial'],
@@ -968,12 +922,11 @@ class SocioController extends Controller
                         'manzana' => $data['manzana'],
                         'numero' => $data['numero'],
                         'interseccion' => $data['interseccion'] ?? null,
-                        'referencia' => $data['referencia'] ?? null, 
+                        'referencia' => $data['referencia'] ?? null,
                         'actividades_economicas' =>  json_encode($actividadesEconomicasSeleccionadasArray)
                     ]
                 );
-
-            }else{
+            } else {
 
                 $socio->update([
                     'logo' => $rutaFoto ?? '',
@@ -995,9 +948,8 @@ class SocioController extends Controller
                     'fecha_desafiliacion' => null,
                     'motivo_desafiliacion' => null,
                     'estado' => 1,
-                ]); 
-
-            } 
+                ]);
+            }
 
             DB::commit();
             return response()->json([
@@ -1006,9 +958,7 @@ class SocioController extends Controller
         } catch (\Throwable $th) {
             Log::error($th);
             DB::rollBack();
-            /* if ($contents && Storage::disk('public')->exists($storedFilePath)) {
-                Storage::disk('public')->put($storedFilePath, $contents);
-            } */
+         
             if ($contents && $storedFilePath && Storage::disk('public')->exists($storedFilePath)) {
                 Storage::disk('public')->put($storedFilePath, $contents);
             }
@@ -1133,11 +1083,11 @@ class SocioController extends Controller
                 'codigo' => '400',
                 'message' => 'Ya existe una Solicitud con la misma Cédula o RUC.',
             ], 400);
-        } 
+        }
 
-        if (  
+        if (
             // Validar para tipo_personeria 2 o 3
-            (in_array($data['tipo_personeria'], ['2', '3']) && 
+            (in_array($data['tipo_personeria'], ['2', '3']) &&
                 ($data['tipo_identificacion'] != '1' || strlen($data['cedula_ruc']) != 13))
         ) {
             return response()->json([
@@ -1152,7 +1102,7 @@ class SocioController extends Controller
         if (!Storage::disk('public')->exists($folderPath)) {
             Storage::disk('public')->makeDirectory($folderPath);
         }
- 
+
         // Procesar el primer archivo
         $fileContent1 = base64_decode($data['file1']);
         $fileName1 = $data['name1'] . '.' . $data['type1'];
@@ -1160,11 +1110,11 @@ class SocioController extends Controller
         Storage::disk('public')->put($filePath1, $fileContent1);
 
         // Si el tipo de personería no es 1, procesamos el segundo archivo
-        $filePath2 = null; 
+        $filePath2 = null;
         $fileContent2 = base64_decode($data['file2']);
         $fileName2 = $data['name2'] . '.' . $data['type2'];
         $filePath2 = $folderPath . '/' . $fileName2;
-        Storage::disk('public')->put($filePath2, $fileContent2); 
+        Storage::disk('public')->put($filePath2, $fileContent2);
 
         // Inicializamos las variables como null
         $fileContent3 = null;
@@ -1205,7 +1155,7 @@ class SocioController extends Controller
                 $fileName3 = null;
                 $filePath3 = null;
             }
-            
+
             // Verificamos si el archivo 4 existe
             if (isset($data['file4']) && isset($data['name4']) && isset($data['type4']) && !empty($data['file4'])) {
                 $fileContent4 = base64_decode($data['file4']);
@@ -1218,7 +1168,7 @@ class SocioController extends Controller
                 $fileName4 = null;
                 $filePath4 = null;
             }
-        } 
+        }
 
 
 
@@ -1226,12 +1176,12 @@ class SocioController extends Controller
         $socio = SolicitudSocio::create([
             'id_tipo_personeria' => $data['tipo_personeria'],
             'id_tipo_identificacion' => $data['tipo_identificacion'],
-            'cedula_ruc' => $data['cedula_ruc'], 
+            'cedula_ruc' => $data['cedula_ruc'],
             'razon_social' => $data['razon_social'],
             'correo' => $data['correo'],
             'telefono' => $data['telefono'],
             'direccion' => $data['direccion'],
-            'id_estado_formulario' => 1, 
+            'id_estado_formulario' => 1,
             'ruta_archivo1' => $filePath1, // Ruta del primer archivo
             'ruta_archivo2' => $filePath2, // Ruta del segundo archivo (puede ser null si tipo_personeria es 1)
             'ruta_archivo3' => $filePath3, // Ruta del primer archivo
@@ -1244,8 +1194,8 @@ class SocioController extends Controller
             'file2_path' => $filePath2,
         ], 201);*/
         return response()->json([
-            'codigo' => '200', 
-            'message' => 'Archivos subidos exitosamente' 
+            'codigo' => '200',
+            'message' => 'Archivos subidos exitosamente'
         ], 201);
     }
 
@@ -1254,7 +1204,7 @@ class SocioController extends Controller
         /*$request->validate([
             'cedula_ruc' => 'required|string',  
         ]);*/
-        $data = $request->all(); 
+        $data = $request->all();
 
         // Buscar la solicitud y unir con la tabla 'estados_formulario_socio' para obtener la descripción
         $socio = DB::table('solicitudes_socios')

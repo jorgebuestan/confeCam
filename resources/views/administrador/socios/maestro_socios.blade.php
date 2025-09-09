@@ -59,48 +59,64 @@
             background-color: red;
             color: white;
         }
+
+        /* Asegura que SweetAlert2 quede por encima de cualquier modal/backdrop */
+        .swal2-container {
+            z-index: 200000 !important;
+            /* sube si tu template usa z-index altísimos */
+        }
     </style>
 
-    {{-- <script src="https://code.jquery.com/jquery-3.6.0.min.js"></script> --}}
-    {{-- <script src="https://code.jquery.com/ui/1.12.1/jquery-ui.min.js"></script>
-    <script src="https://code.jquery.com/ui/1.12.1/i18n/datepicker-es.js"></script> --}}
+    <script src="https://code.jquery.com/jquery-3.6.0.min.js"></script>
+    <script src="https://code.jquery.com/ui/1.12.1/jquery-ui.min.js"></script>
+    <script src="https://code.jquery.com/ui/1.12.1/i18n/datepicker-es.js"></script>
 
     <div class="container">
         <div class="row">
-            <div class="col-lg-11 text-end">
-                &nbsp;
-            </div>
+            <div class="col-lg-11 text-end">&nbsp;</div>
             <div class="col-lg-1">
                 <a href="{{ route('dashboard') }}" id="videoLink">
                     <button type="button" class="mb-1 mt-1 me-1 btn btn-primary">Regresar</button>
                 </a>
             </div>
         </div>
+
         <div class="row">
-            <div class="col-lg-12 text-end">
-                &nbsp;
-            </div>
+            <div class="col-lg-12 text-end">&nbsp;</div>
         </div>
+
         <div class="row">
             <div class="col-lg-12">
                 <section id="w3">
                     <header class="card-header">
                         <h2 class="card-title">Gestión de Socios</h2>
                     </header>
-                    <div class="card-body">
-                        <div class="row">
-                            <div class="col-md-6">
-                                <div class="row">
-                                    <div class="col-md-12">
-                                        <button id="btn_new_socio" class="btn btn-primary mb-3">Agregar Nuevo
-                                            Registro</button>
-                                    </div>
-                                </div>
-                            </div>
-                            <div class="col-md-6">
 
+                    <div class="card-body">
+                        <div class="row align-items-end">
+                            <div class="col-md-6">
+                                <label for="camara" class="form-label mb-1">Selecciona la Cámara:</label>
+                                <select id="camara" name="camara" class="form-control"
+                                    data-url-listado="{{ route('admin.obtener_listado_socios') }}"
+                                    data-plugin-options='{"placeholder":"Seleccione una Cámara","allowClear":true}'>
+                                    <option value=""></option>
+                                    @foreach ($camaras as $id => $descripcion)
+                                        <option value="{{ $id }}"
+                                            {{ (string) $id === (string) $id_camara ? 'selected' : '' }}>
+                                            {{ $descripcion }}
+                                        </option>
+                                    @endforeach
+                                </select>
+                            </div>
+
+                            <div class="col-md-6 text-end">
+                                <button id="btn_new_socio" class="btn btn-primary mb-3"
+                                    {{ empty($id_camara) ? 'disabled' : '' }}>
+                                    Agregar Nuevo Registro
+                                </button>
                             </div>
                         </div>
+
                         <div class="row">
                             <div class="col">
                                 <section class="card">
@@ -108,14 +124,14 @@
                                         <h2 class="card-title">Listado de Socios Registrados</h2>
                                     </header>
                                     <div class="card-body overflow-x-auto max-w-full">
-                                        <table class="table table-bordered table-striped mb-0" id="dataTable">
+                                        <table class="table table-bordered table-striped mb-0 w-100" id="dataTable">
                                             <thead>
                                                 <tr>
                                                     <th>FECHA DE INGRESO</th>
                                                     <th>CONSECUTIVO</th>
-                                                    <th>IDEMNTIFICACIÓN</th>
+                                                    <th>IDENTIFICACIÓN</th>
                                                     <th>RAZÓN SOCIAL</th>
-                                                    <th>TIPO DE PERSONERÍA</th> 
+                                                    <th>TIPO DE PERSONERÍA</th>
                                                     <th>ACCIONES</th>
                                                 </tr>
                                             </thead>
@@ -125,10 +141,11 @@
                             </div>
                         </div>
                     </div>
+                </section>
             </div>
-            </section>
         </div>
     </div>
+
     <div class="container">
         <form enctype="multipart/form-data" class="modal fade" id="ModalSocio" tabindex="-1"
             aria-labelledby="ModalSocioLabel" aria-hidden="true">
@@ -143,6 +160,7 @@
                     </div>
                     <div class="modal-body">
                         <div class="form-group">
+                            <input type="hidden" name="id_camara" id="id_camara_form" value="{{ $id_camara }}">
                             <div class="row">
                                 <div class="col-lg-12">
                                     <div class="tabs">
@@ -154,24 +172,22 @@
                                             <li id="tab_item_tributario" class="nav-item">
                                                 <a class="nav-link" data-bs-target="#datos_tributarios"
                                                     href="#datos_tributarios" data-bs-toggle="tab">Datos Tributarios</a>
-                                            </li> 
-                                            <li id="tab_archivos" class="nav-item">
-                                                <a class="nav-link" data-bs-target="#archivos"
-                                                    href="#archivos" data-bs-toggle="tab">Archivos</a>
                                             </li>
                                         </ul>
                                         <div class="tab-content">
                                             <div id="datos_generales" class="tab-pane active">
                                                 <div class="row mb-2">
-                                                    <div class="col-md-6">  
+                                                    <div class="col-md-6">
                                                         <div id="image-container">
-                                                            <a id="image-link" href="#" data-lightbox="example" target="_blank" style="display: none;">
-                                                                <img id="image-preview" src="#" alt="Imagen reducida" style="max-width: 200px; height: auto; display: none;">
+                                                            <a id="image-link" href="#" data-lightbox="example"
+                                                                target="_blank" style="display: none;">
+                                                                <img id="image-preview" src="#" alt="Imagen reducida"
+                                                                    style="max-width: 200px; height: auto; display: none;">
                                                             </a>
                                                         </div>
                                                     </div>
                                                     <div class="col-md-6">
-                                                         &nbsp;
+                                                        &nbsp;
                                                     </div>
                                                 </div>
                                                 <div class="row mb-2">
@@ -190,7 +206,8 @@
                                                         <input type="text" data-plugin-datepicker class="form-control"
                                                             name="fecha_ingreso" id="fecha_ingreso"
                                                             placeholder="Fecha de Ingreso" />
-                                                        <div id="error-fecha-ingreso" style="color: red; display: none;">Ingrese un formato de fecha válido dd/mm/YYYY</div>
+                                                        <div id="error-fecha-ingreso" style="color: red; display: none;">
+                                                            Ingrese un formato de fecha válido dd/mm/YYYY</div>
                                                     </div>
                                                 </div>
                                                 <div class="row mb-2">
@@ -238,12 +255,14 @@
                                                         <label>
                                                             Identificación
                                                         </label>
-                                                        <input type="text" class="form-control" name="identificacion_sin_ruc"
-                                                            id="identificacion_sin_ruc" placeholder="Identificación sin Ruc" />
-                                                        <div id="error_identificacion_sin_ruc" style="color: red; display: none;">
-                                                        </div> 
+                                                        <input type="text" class="form-control"
+                                                            name="identificacion_sin_ruc" id="identificacion_sin_ruc"
+                                                            placeholder="Identificación sin Ruc" />
+                                                        <div id="error_identificacion_sin_ruc"
+                                                            style="color: red; display: none;">
+                                                        </div>
                                                     </div>
-                                                </div> 
+                                                </div>
                                                 <div class="row mb-2">
                                                     <div class="col-md-12">
                                                         <h4>Datos Personales</h4>
@@ -348,7 +367,9 @@
                                                                     class="form-control" name="fecha_registro_mercantil"
                                                                     id="fecha_registro_mercantil"
                                                                     placeholder="Fecha Registro Mercantil">
-                                                                <div id="error-fecha-registro-mercantil" style="color: red; display: none;">Ingrese un formato de fecha válido dd/mm/YYYY</div>
+                                                                <div id="error-fecha-registro-mercantil"
+                                                                    style="color: red; display: none;">Ingrese un formato
+                                                                    de fecha válido dd/mm/YYYY</div>
                                                             </div>
                                                             <div class="col-md-6 gap-1">
                                                                 <label>Vencimiento de Nombramiento</label>
@@ -356,8 +377,13 @@
                                                                     class="form-control" name="vencimiento_nombramiento"
                                                                     id="vencimiento_nombramiento"
                                                                     placeholder="Vencimiento Nombramiento">
-                                                                <div id="error-fecha-vencimiento-nombramiento" style="color: red; display: none;">Ingrese un formato de fecha válido dd/mm/YYYY</div>
-                                                                <div id="error-fecha-vencimiento-nombramiento-mayor" style="color: red; display: none;">La fecha de vencimiento del nombramiento no puede ser menor o igual a la fecha de ingreso.</div>
+                                                                <div id="error-fecha-vencimiento-nombramiento"
+                                                                    style="color: red; display: none;">Ingrese un formato
+                                                                    de fecha válido dd/mm/YYYY</div>
+                                                                <div id="error-fecha-vencimiento-nombramiento-mayor"
+                                                                    style="color: red; display: none;">La fecha de
+                                                                    vencimiento del nombramiento no puede ser menor o igual
+                                                                    a la fecha de ingreso.</div>
                                                             </div>
                                                         </div>
                                                         <div class="row mb-2">
@@ -400,32 +426,41 @@
                                                         <input type="text" data-plugin-datepicker class="form-control"
                                                             name="fecha_registro_sri" id="fecha_registro_sri"
                                                             placeholder="Fecha Registro SRI">
-                                                        <div id="error-fecha-registro-sri" style="color: red; display: none;">Ingrese un formato de fecha válido dd/mm/YYYY</div>
+                                                        <div id="error-fecha-registro-sri"
+                                                            style="color: red; display: none;">Ingrese un formato de fecha
+                                                            válido dd/mm/YYYY</div>
                                                     </div>
                                                     <div class="col-md-6 gap-1">
                                                         <label>Fecha Actualización RUC</label>
                                                         <input type="text" data-plugin-datepicker class="form-control"
                                                             name="fecha_actualizacion_ruc" id="fecha_actualizacion_ruc"
                                                             placeholder="Fecha Actualización RUC">
-                                                        <div id="error-fecha-actualizacion-ruc" style="color: red; display: none;">Ingrese un formato de fecha válido dd/mm/YYYY</div>
+                                                        <div id="error-fecha-actualizacion-ruc"
+                                                            style="color: red; display: none;">Ingrese un formato de fecha
+                                                            válido dd/mm/YYYY</div>
                                                     </div>
                                                 </div>
                                                 <div id="fechaconstitucion" style="display: none">
                                                     <div class="row mb-2">
                                                         <div class="col-md-6 gap-1">
                                                             <label>Fecha de Constitución</label>
-                                                            <input type="text" data-plugin-datepicker class="form-control"
-                                                                name="fecha_constitucion" id="fecha_constitucion"
+                                                            <input type="text" data-plugin-datepicker
+                                                                class="form-control" name="fecha_constitucion"
+                                                                id="fecha_constitucion"
                                                                 placeholder="Fecha de Constitución">
-                                                            <div id="error-fecha-fecha-constitucion" style="color: red; display: none;">Ingrese un formato de fecha válido dd/mm/YYYY</div>
-                                                            <div id="error-fecha-fecha-constitucion-mayor" style="color: red; display: none;">La fecha de constitucion debe ser menor que la fecha de registro al SRI.</div>
+                                                            <div id="error-fecha-fecha-constitucion"
+                                                                style="color: red; display: none;">Ingrese un formato de
+                                                                fecha válido dd/mm/YYYY</div>
+                                                            <div id="error-fecha-fecha-constitucion-mayor"
+                                                                style="color: red; display: none;">La fecha de constitucion
+                                                                debe ser menor que la fecha de registro al SRI.</div>
                                                         </div>
                                                         <div class="col-md-6 gap-1">
                                                             <label>Años de Creación</label>
-                                                            <input type="text" class="form-control" name="anios_creacion"
-                                                                id="anios_creacion" readonly />
+                                                            <input type="text" class="form-control"
+                                                                name="anios_creacion" id="anios_creacion" readonly />
                                                         </div>
-                                                    </div> 
+                                                    </div>
                                                 </div>
                                                 <div id="tributario_natural" style="display:none">
                                                     <div class="row mb-2">
@@ -434,8 +469,13 @@
                                                             <input type="text" data-plugin-datepicker
                                                                 class="form-control" name="fecha_nacimiento"
                                                                 id="fecha_nacimiento" placeholder="Fecha de Nacimiento">
-                                                            <div id="error-fecha-fecha-nacimiento" style="color: red; display: none;">Ingrese un formato de fecha válido dd/mm/YYYY</div>
-                                                            <div id="error-fecha-fecha-nacimiento-mayor" style="color: red; display: none;">La fecha de nacimiento no puede ser mayor o igual a la fecha de registro en el SRI.</div>
+                                                            <div id="error-fecha-fecha-nacimiento"
+                                                                style="color: red; display: none;">Ingrese un formato de
+                                                                fecha válido dd/mm/YYYY</div>
+                                                            <div id="error-fecha-fecha-nacimiento-mayor"
+                                                                style="color: red; display: none;">La fecha de nacimiento
+                                                                no puede ser mayor o igual a la fecha de registro en el SRI.
+                                                            </div>
                                                         </div>
                                                         <div class="col-md-6 gap-1">
                                                             <label>Años de Edad</label>
@@ -617,85 +657,6 @@
                                                     </div>
                                                 </div>
                                             </div>
-                                            <div id="archivos" class="tab-pane">
-                                                <div class="row">
-                                                    <div class="col-lg-12">
-                                                        <div class="row">
-                                                            <div class="col-md-6"> 
-                                                                <div class="row">
-                                                                    <div class="col-md-3">  
-                                                                        <b>Cédula</b>
-                                                                    </div>
-                                                                    <div class="col-md-9">    
-                                                                        <div id="cedula-container">
-                                                                            <!-- Aquí se insertarán los documentos dinámicamente -->
-                                                                        </div>  
-                                                                    </div>
-                                                                </div> 
-                                                            </div> 
-                                                            <div class="col-md-6"> 
-                                                                <div class="row">
-                                                                    <div class="col-md-3">  
-                                                                        <b>Foto</b>
-                                                                    </div>
-                                                                    <div class="col-md-9">    
-                                                                            <div id="foto-container">
-                                                                                <!-- Aquí se insertarán los documentos dinámicamente -->
-                                                                            </div>  
-                                                                    </div>
-                                                                </div> 
-                                                            </div>
-                                                        </div> 
-                                                    </div>
-                                                </div>
-                                                <div class="row">
-                                                    <div class="col-md-6"> 
-                                                        <div class="row">
-                                                            <div class="col-md-3">  
-                                                                <b>Nombramiento</b>
-                                                            </div>
-                                                            <div class="col-md-9">    
-                                                                    <div id="nombramiento-container">
-                                                                        <!-- Aquí se insertarán los documentos dinámicamente -->
-                                                                    </div> 
-                                                            </div>
-                                                        </div> 
-                                                    </div> 
-                                                    <div class="col-md-6"> 
-                                                        <div class="row">
-                                                            <div class="col-md-3">  
-                                                                <b>RUC</b>
-                                                            </div>
-                                                            <div class="col-md-9">    
-                                                                    <div id="ruc-container">
-                                                                        <!-- Aquí se insertarán los documentos dinámicamente -->
-                                                                    </div>  
-                                                            </div>
-                                                        </div> 
-                                                    </div> 
-                                                </div> 
-                                                <div class="row">
-                                                    <div class="col-md-6"> 
-                                                        <div class="row">
-                                                            <div class="col-md-3">  
-                                                                <b>Varios</b>
-                                                            </div>
-                                                            <div class="col-md-9">    
-                                                                    <div id="varios-container">
-                                                                        <!-- Aquí se insertarán los documentos dinámicamente -->
-                                                                    </div> 
-                                                            </div>
-                                                        </div> 
-                                                    </div> 
-                                                    <div class="col-md-6"> 
-                                                        <div class="row">
-                                                            <div class="col-md-12">  
-                                                                &nbsp;
-                                                            </div> 
-                                                        </div> 
-                                                    </div> 
-                                                </div>      
-                                            </div>
                                         </div>
                                     </div>
                                 </div>
@@ -712,10 +673,11 @@
         </form>
     </div>
 
-    <script src="https://code.jquery.com/jquery-3.5.1.slim.min.js"></script>
+
+    {{-- <script src="https://code.jquery.com/jquery-3.5.1.slim.min.js"></script>
     <script src="https://cdn.jsdelivr.net/npm/bootstrap@4.5.3/dist/js/bootstrap.bundle.min.js"></script>
     <script src="https://code.jquery.com/jquery-1.11.1.min.js"></script>
-    <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
+    <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script> --}}
 
 
     <script>
@@ -751,6 +713,7 @@
         }
     </script>
 
+
     <script>
         $(document).ready(function() {
             /** 
@@ -784,6 +747,8 @@
 
             var socioSelected = null;
             let socios = [];
+            const $cam = $('#camara');
+            const $btnNew = $('#btn_new_socio');
             /**
              * DataTable - Initial Load of Socios
              */
@@ -806,6 +771,8 @@
                     data: function(d) {
                         d.start = d.start || 0;
                         d.length = d.length || 10;
+                        d.id_camara = String($cam.val() ?? '')
+                            .trim(); // filtra por cámara seleccionada
                     },
                     error: function(error) {
                         loadingSwal.close();
@@ -848,7 +815,7 @@
                     {
                         data: 'tipo_personeria',
                         width: '12%'
-                    }, 
+                    },
                     {
                         data: 'btn',
                         width: '10%',
@@ -867,16 +834,62 @@
                 }
             });
 
+            // Después de inicializar la tabla, recarga al cambiar cámara
+            $cam.on('change select2:select', function() {
+                table.ajax.reload(null, true); // sin resetear paging
+            });
+
+            // (Opcional) si ya viene una cámara preseleccionada al cargar:
+            if (String($cam.val() ?? '').trim()) {
+                table.ajax.reload(null, true);
+            }
+
             $('#sin_razon_social').hide();
             $('#con_razon_social').hide();
             $('#id_con_ruc').hide();
             $('#id_sin_ruc').hide();
             $('#div_tipo_identificacion').hide();
-            //$('#datos_tributarios').hide();  
-            //$('a[href="#datos_tributarios"]').hide();
             $('#tab_item_tributario').hide();
-            $('#tab_archivos').hide();
             $('#datos_tributarios').removeClass('show active');
+
+
+            function toggleNewBtn() {
+                const hasCam = String($cam.val() ?? '').trim() !== '';
+                $btnNew.prop('disabled', !hasCam);
+                if (hasCam) {
+                    // sincroniza el hidden del formulario (por si abres el modal luego)
+                    $('#id_camara_form').val($cam.val());
+                } else {
+                    $('#id_camara_form').val('');
+                }
+            }
+
+            // estado inicial
+            toggleNewBtn();
+
+            // cuando cambie la cámara (soporta select2 también)
+            $cam.on('change select2:select', function() {
+                toggleNewBtn();
+            });
+
+            // intercepta el clic: si no hay cámara, no abre el modal
+            $btnNew.on('click', function(e) {
+                const idCam = String($cam.val() ?? '').trim();
+                if (!idCam) {
+                    e.preventDefault();
+                    Swal.fire({
+                        icon: 'warning',
+                        title: 'Seleccione una Cámara',
+                        text: 'Debe elegir una cámara antes de crear un socio.',
+                        confirmButtonText: 'Aceptar'
+                    });
+                    return;
+                }
+                // si quieres, aquí sincronizas de nuevo el hidden antes de abrir el modal:
+                $('#id_camara_form').val(idCam);
+                // abrir tu modal (si no se abre automáticamente en otro handler)
+                // $('#ModalSocio').modal('show');
+            });
 
 
             /**
@@ -900,52 +913,52 @@
             });
 
             function toggleJuridico(active) {
-    if (active) {
-        // Mostrar solo los elementos relacionados con "jurídico"
-        $('a[href="#datos_tributarios"]').show();
-        //$('#datos_tributarios').show();
+                if (active) {
+                    // Mostrar solo los elementos relacionados con "jurídico"
+                    $('a[href="#datos_tributarios"]').show();
+                    //$('#datos_tributarios').show();
 
-        $('#sin_razon_social').hide();
-        $('#id_con_ruc').show();
-        $('#id_sin_ruc').hide();
-        $('#con_razon_social').show();
-        $('#juridico').show();
+                    $('#sin_razon_social').hide();
+                    $('#id_con_ruc').show();
+                    $('#id_sin_ruc').hide();
+                    $('#con_razon_social').show();
+                    $('#juridico').show();
 
-        // Ocultar los elementos relacionados con "natural"
-        $('#natural').hide();
-        $('#tributario_natural').hide();
-    } else {
-        $('#juridico').hide();
-    }
-}
+                    // Ocultar los elementos relacionados con "natural"
+                    $('#natural').hide();
+                    $('#tributario_natural').hide();
+                } else {
+                    $('#juridico').hide();
+                }
+            }
 
-function toggleNaturalConRuc(active) {
-    if (active) {
-        // Mostrar solo los elementos relacionados con "natural con RUC"
-        $('a[href="#datos_tributarios"]').show();
-        //$('#datos_tributarios').show();
+            function toggleNaturalConRuc(active) {
+                if (active) {
+                    // Mostrar solo los elementos relacionados con "natural con RUC"
+                    $('a[href="#datos_tributarios"]').show();
+                    //$('#datos_tributarios').show();
 
-        $('#sin_razon_social').hide();
-        $('#id_con_ruc').show();
-        $('#id_sin_ruc').hide();
-        $('#con_razon_social').show();
-        $('#natural').show();
-        $('#tributario_natural').show();
+                    $('#sin_razon_social').hide();
+                    $('#id_con_ruc').show();
+                    $('#id_sin_ruc').hide();
+                    $('#con_razon_social').show();
+                    $('#natural').show();
+                    $('#tributario_natural').show();
 
-        // Ocultar los elementos relacionados con "jurídico"
-        $('#juridico').hide();
-    } else {
-        $('#natural').hide();
-    }
-}
+                    // Ocultar los elementos relacionados con "jurídico"
+                    $('#juridico').hide();
+                } else {
+                    $('#natural').hide();
+                }
+            }
 
             function toggleNaturalSinRuc(active) {
-                if (active) {  
+                if (active) {
                     // Ocultar el contenido del tab
                     //$('#datos_tributarios').hide(); 
                     // Ocultar el botón o enlace que activa el tab
                     $('a[href="#datos_tributarios"]').hide();
-                    $('#datos_tributarios').hide();  
+                    $('#datos_tributarios').hide();
 
                     $('#sin_razon_social').show();
                     $('#id_con_ruc').hide();
@@ -959,46 +972,13 @@ function toggleNaturalConRuc(active) {
                 }
             }
 
-            // Event listener for onChange of select tipo_personeria
-            /*$('#tipo_personeria').change(function() {
-                $('a[href="#datos_tributarios"]').hide();
-                $('#datos_tributarios').hide();  
-                var tipoPersoneria = $(this).val();
-                if (tipoPersoneria == 1) {
-                    toggleNaturalSinRuc(true);
-                    toggleJuridico(false);
-                    toggleNaturalConRuc(false);
-                    $('#identificacion').focus();
-                }else if (tipoPersoneria == 2) {
-                    $('a[href="#datos_tributarios"]').hide();
-                    $('#datos_tributarios').hide();  
-                    toggleNaturalSinRuc(false);
-                    toggleJuridico(false);
-                    toggleNaturalConRuc(true);
-                    $('#identificacion').focus();
-                }else if (tipoPersoneria == 3) {
-                    $('a[href="#datos_tributarios"]').hide();
-                    $('#datos_tributarios').hide();  
-                    toggleNaturalSinRuc(false);
-                    toggleJuridico(true);
-                    toggleNaturalConRuc(false);
-                    $('#identificacion').focus();
-                }else{
-                    toggleJuridico(false);
-                    toggleNaturalConRuc(false);
-                    toggleNaturalSinRuc(false);
-                    $('#sin_razon_social').hide();
-                    $('#con_razon_social').hide();
-                    $('a[href="#datos_tributarios"]').hide();
-                    $('#datos_tributarios').hide();  
-                } 
-            });*/
 
-            $('#tipo_personeria333').change(function () {
+            $('#tipo_personeria333').change(function() {
                 var tipoPersoneria = $(this).val();
 
                 // Ocultar siempre los tabs y resets generales
-                $('a[href="#datos_tributarios"], #datos_tributarios, #sin_razon_social, #con_razon_social').hide();
+                $('a[href="#datos_tributarios"], #datos_tributarios, #sin_razon_social, #con_razon_social')
+                    .hide();
 
                 // Manejando cada tipo de personería
                 switch (tipoPersoneria) {
@@ -1028,21 +1008,21 @@ function toggleNaturalConRuc(active) {
                 $('#identificacion').focus();
             });
 
-            $('#tipo_personeria').on('change', function () {
-                const value = $(this).val(); 
+            $('#tipo_personeria').on('change', function() {
+                const value = $(this).val();
 
-                if( value === '1' ){
+                if (value === '1') {
 
                     $('#sin_razon_social').show();
                     $('#id_con_ruc').hide();
                     $('#id_sin_ruc').show();
                     $('#con_razon_social').hide();
                     $('#juridico').hide();
-                    $('#natural').hide(); 
+                    $('#natural').hide();
                     $('#fechaconstitucion').hide();
                     $('#tributario_natural').hide();
                     $('#div_tipo_identificacion').show();
-                    $('#tipo_identificacion').val('-1');  
+                    $('#tipo_identificacion').val('-1');
 
                     // Ocultar el botón del tab y el contenido si está activo
                     $('#tab_item_tributario').hide();
@@ -1054,7 +1034,7 @@ function toggleNaturalConRuc(active) {
                         $('#datos_generales').addClass('show active');
                     }
 
-                }else if(value === '2'){
+                } else if (value === '2') {
 
                     $('#sin_razon_social').hide();
                     $('#id_con_ruc').show();
@@ -1068,7 +1048,7 @@ function toggleNaturalConRuc(active) {
 
                     $('#tab_item_tributario').show();
 
-                }else if(value === '3'){
+                } else if (value === '3') {
 
                     $('#sin_razon_social').hide();
                     $('#id_con_ruc').show();
@@ -1084,7 +1064,7 @@ function toggleNaturalConRuc(active) {
 
                     $('#tab_item_tributario').show();
 
-                }else{
+                } else {
                     // Ocultar el botón del tab y el contenido si está activo
                     $('#tab_item_tributario').hide();
                     $('#datos_tributarios').removeClass('show active');
@@ -1095,7 +1075,7 @@ function toggleNaturalConRuc(active) {
                         $('#datos_generales').addClass('show active');
                     }
                 }
-            }); 
+            });
 
             // Event listener for onInput of input identificacion
             $('#identificacion').on('input', function() {
@@ -1317,162 +1297,436 @@ function toggleNaturalConRuc(active) {
                 }
             });
 
-            $('#actividad_economica').select2({
-                placeholder: "Selecciona una o más opciones",
-                width: '100%',
-                allowClear: true
-            });
-
-            function syncHiddenInput() {
-                $('#hiddenSelectedItems').val(selectedItems.join(',')); // Actualizar el campo oculto
-                console.log('Contenido actualizado de selectedItems:', selectedItems);
-            }
-
             let selectedItems = [];
 
-            // Manejar selección de elementos
-            $('#actividad_economica').on('select2:select', function(e) {
-                const selectedId = parseInt(e.params.data.id); // Convertir a cadena
-                const selectedText = e.params.data.text;
+            // ===============================
+            // Actividades Económicas (Socios)
+            // Modal único: crear/editar
+            // ===============================
+            console.log('select2 actividades (Socios) cargado...');
 
-                if (!selectedItems.includes(selectedId)) {
-                    selectedItems.push(selectedId); // Agregar al array como cadena
-                    $('#selectedList').append(`
-                <span class="badge bg-primary me-2 selected-item" data-id=${selectedId}>
-                    ${selectedText} <span class="remove-item" style="cursor: pointer;">&times;</span>
-                </span>
-            `);
-                    syncHiddenInput(); // Sincronizar el campo oculto
+            const MAX_ACTIVIDADES_SOCIO = 5; // <-- cambia el límite aquí
+
+            // Estado único para el modal Socio
+            window.socioAE = {
+                selected: [],
+                total: 0,
+                max: MAX_ACTIVIDADES_SOCIO
+            };
+
+            function syncHiddenSocio() {
+                $('#hiddenSelectedItems').val((window.socioAE.selected || []).join(','));
+                console.log('[syncHiddenSocio]', window.socioAE.selected);
+            }
+
+            function recalcSocio() {
+                const arr = $('#selectedList .selected-item').map((i, el) => parseInt($(el).data('id'))).get();
+                window.socioAE.selected = arr;
+                window.socioAE.total = arr.length;
+                syncHiddenSocio();
+                console.log('[recalcSocio] total:', window.socioAE.total, 'arr:', arr);
+                return arr.length;
+            }
+
+            // Crea badges a partir de las opciones actualmente seleccionadas en el <select>
+            function renderBadgesFromSelectSocio() {
+                const $sel = $('#actividad_economica');
+                const $list = $('#selectedList');
+
+                // Evita duplicados: crea badge solo si no existe
+                $sel.find('option:selected').each(function() {
+                    const id = parseInt(this.value);
+                    const text = $(this).text();
+                    if ($list.find(`.selected-item[data-id="${id}"]`).length === 0) {
+                        $list.append(`
+        <span class="badge bg-info me-2 selected-item" data-id="${id}">
+          ${text} <span class="remove-item" style="cursor:pointer;">&times;</span>
+        </span>
+      `);
+                        console.log('[renderBadge]', {
+                            id,
+                            text
+                        });
+                    }
+                });
+
+                recalcSocio();
+            }
+
+            // Limpia TODO al cerrar modal o cuando se necesite resetear
+            function resetSocioAE() {
+                window.socioAE.selected = [];
+                window.socioAE.total = 0;
+
+                // Limpia UI
+                $('#selectedList').empty();
+                $('#actividad_economica option').prop('disabled', false).prop('selected', false);
+                $('#actividad_economica').val(null).trigger('change');
+                $('#hiddenSelectedItems').val('');
+
+                console.log('[resetSocioAE] OK');
+            }
+
+            // Enlaza handlers (con namespace para evitar duplicados)
+            function bindSocioAE() {
+                const $sel = $('#actividad_economica');
+                const $list = $('#selectedList');
+
+                // Init Select2 (en modal) — si ya está inicializado por la plantilla, puedes omitir esto
+                try {
+                    if (!$sel.data('select2')) {
+                        $sel.select2({
+                            width: '100%',
+                            dropdownParent: $('#ModalSocio'),
+                            placeholder: 'Seleccione actividades...'
+                        });
+                        console.log('[select2 init] actividad_economica');
+                    }
+                } catch (e) {
+                    console.warn('[select2 init warning] Puede estar ya inicializado por la plantilla.', e);
                 }
 
-                $(this).val(null).trigger('change'); // Resetear el dropdown
+                // Desenlaza cualquier handler previo
+                $sel.off('.sociosAE');
+                $list.off('.sociosAE');
+
+                // Al seleccionar en Select2
+                $sel.on('select2:select.sociosAE', function(e) {
+                    const id = parseInt(e.params.data.id);
+                    const text = e.params.data.text;
+
+                    // Recalcular antes de validar límite (defensivo)
+                    recalcSocio();
+
+                    console.log('[select2:select][Socios]', {
+                        id,
+                        text,
+                        total: window.socioAE.total,
+                        max: window.socioAE.max
+                    });
+
+                    if (window.socioAE.total >= window.socioAE.max) {
+                        console.warn('[LIMITE alcanzado Socios]', {
+                            total: window.socioAE.total,
+                            max: window.socioAE.max
+                        });
+
+                        Swal.fire({
+                            icon: 'warning',
+                            title: 'Límite alcanzado',
+                            text: `Solo puedes seleccionar hasta ${window.socioAE.max} actividades económicas.`,
+                            backdrop: true,
+                            allowOutsideClick: false,
+                            allowEscapeKey: true
+                        });
+
+                        // Revertir selección visual
+                        const currentValues = ($(this).val() || []).filter(v => parseInt(v) !== id);
+                        $(this).val(currentValues).trigger('change');
+                        return;
+                    }
+
+                    // Crear badge si no existe
+                    if ($list.find(`.selected-item[data-id="${id}"]`).length === 0) {
+                        $list.append(`
+        <span class="badge bg-info me-2 selected-item" data-id="${id}">
+          ${text} <span class="remove-item" style="cursor:pointer;">&times;</span>
+        </span>
+      `);
+                        console.log('[ADD badge Socios]', {
+                            id,
+                            text
+                        });
+                    } else {
+                        console.log('[SKIP dup badge Socios]', {
+                            id
+                        });
+                    }
+
+                    // Modo búsqueda continua
+                    $sel.val(null).trigger('change');
+
+                    recalcSocio();
+                });
+
+                // Click en la X del badge
+                $list.on('click.sociosAE', '.remove-item', function() {
+                    const $badge = $(this).closest('.selected-item');
+                    const id = parseInt($badge.data('id'));
+                    $badge.remove();
+
+                    // Rehabilitar en el select
+                    const $opt = $sel.find(`option[value="${id}"]`);
+                    $opt.prop('disabled', false).prop('selected', false);
+
+                    console.log('[REMOVE badge Socios]', {
+                        id
+                    });
+                    recalcSocio();
+                });
+
+                // Si deseleccionan desde el select2
+                $sel.on('select2:unselect.sociosAE', function(e) {
+                    const unselectedId = parseInt(e.params.data.id);
+                    $list.find(`.selected-item[data-id="${unselectedId}"]`).remove();
+                    console.log('[select2:unselect][Socios]', {
+                        unselectedId
+                    });
+                    recalcSocio();
+                });
+            }
+
+            // -----------------------
+            // Hooks del modal único
+            // -----------------------
+            $('#ModalSocio')
+                .on('shown.bs.modal', function() {
+                    // Detecta "modo edición" por visibilidad del botón Actualizar (opcional)
+                    const editMode = $('#btn_update_socio').is(':visible');
+                    console.log('[ModalSocio shown] editMode =', editMode);
+
+                    bindSocioAE();
+
+                    // Si el backend ya marcó options seleccionadas (edición),
+                    // dibujamos badges desde el select
+                    $('#selectedList').empty();
+                    renderBadgesFromSelectSocio(); // recalcula al final
+                })
+                .on('hidden.bs.modal', function() {
+                    resetSocioAE();
+                });
+
+            // Si tu botón .cerrar-modal no cierra solo, fuerza el hide:
+            $('.cerrar-modal').off('click.sociosAE').on('click.sociosAE', function() {
+                $('#ModalSocio').modal('hide');
             });
 
-            // Manejar eliminación de elementos seleccionados (badge)
-            $('#selectedList').on('click', '.remove-item', function() {
-                const badge = $(this).closest('.selected-item');
-                const id = badge.data('id'); // Convertir a cadena
-
-                // Eliminar el ID del array
-                selectedItems = selectedItems.filter(item => item !== id);
-                console.log(`Eliminado del array: ${id}, Nuevo contenido: ${selectedItems}`); // Depuración
-
-                // Eliminar visualmente el badge
-                badge.remove();
-
-                // Restaurar la opción en el dropdown
-                const optionElement = $(`#actividad_economica option[value=${id}]`);
-                optionElement.prop('disabled', false).prop('selected', false);
-
-                syncHiddenInput(); // Sincronizar el campo oculto
-            });
-
-            // Sincronizar al quitar desde el dropdown
-            $('#actividad_economica').on('select2:unselect', function(e) {
-                const unselectedId = (e.params.data.id); // Convertir a cadena
-
-                // Eliminar visualmente el badge
-                $(`#selectedList .selected-item[data-id=${unselectedId}]`).remove();
-
-                // Eliminar el ID del array
-                selectedItems = selectedItems.filter(item => item !== unselectedId);
-                console.log(
-                    `Eliminado desde dropdown: ${unselectedId}, Nuevo contenido: ${selectedItems}`
-                ); // Depuración
-
-                syncHiddenInput(); // Sincronizar el campo oculto
-            });
 
             $("#btn_register_socio").click(function() {
                 if (!validarRegistro()) {
                     return;
                 }
-               // alert($('#hiddenSelectedItems').val()); return;
 
-                let formData = new FormData();
-                const data = {};
-
-                const commonFields = [
-                    'fecha_ingreso', 'tipo_identificacion', 'tipo_personeria', 'identificacion', 'identificacion_sin_ruc', 
-                    'fotoFile', 'razon_social', 'estado_sri', 'tipo_regimen', 'razon_social_nombre', 
-                    'fecha_registro_sri',
-                    'fecha_actualizacion_ruc', 'fecha_constitucion', 'agente_retencion',
-                    'contribuyente_especial', 'pais', 'provincia', 'canton', 'parroquia', 'calle',
-                    'manzana',
-                    'numero',
-                    'interseccion', 'referencia', 'hiddenSelectedItems'
-                ];
-
-                const requiredFieldsJuridico = commonFields.concat([
-                    'cedula_representante', 'nombre_representante', 'apellido_representante',
-                    'telefono_representante', 'correo_representante', 'fecha_registro_mercantil',
-                    'vencimiento_nombramiento'
-                ]);
-                const requiredFieldsNaturalRuc = commonFields.concat([
-                    'correo', 'telefono', , 'fecha_nacimiento'
-                ]);
-
-                let requiredFields = $('#tipo_personeria').val() == 3 ? requiredFieldsJuridico :
-                    requiredFieldsNaturalRuc;
-
-
-                requiredFields.forEach(field => {
-                    const value = $(`#${field}`).val();
-                    if (value) {
-                        data[field] = value;
-                    }
-                    formData.append(field, value);
-                });
-                if ($('#fotoFile')[0].files.length > 0) {
-                    formData.append('foto', $('#fotoFile')[0].files[0]);
-                }
-                formData.append('_token', '{{ csrf_token() }}');
-                Swal.fire({
-                    target: document.getElementById('ModalSocio'),
-                    title: 'Procesando...',
-                    html: 'Por favor espere',
-                    allowOutsideClick: false,
-                    didOpen: () => {
-                        Swal.showLoading()
-                    }
-                });
-                $.ajax({
-                    url: "{{ route('admin.registrar_socio') }}",
-                    type: "POST",
-                    data: formData,
-                    dataType: 'json',
-                    cache: false,
-                    processData: false,
-                    contentType: false,
-                }).done(async function(response) {
-                    await Swal.fire({
-                        target: document.getElementById('ModalSocio'),
-                        icon: 'success',
-                        title: 'Éxito',
-                        text: response.message,
-                        showConfirmButton: true,
-                        allowOutsideClick: false,
-                        confirmButtonText: 'Aceptar',
+                const idCamara = String($('#camara').val() ?? '').trim();
+                if (!idCamara) {
+                    Swal.fire({
+                        icon: 'warning',
+                        title: 'Selecciona una Cámara',
+                        text: 'Debes seleccionar la cámara para registrar o vincular el socio.',
+                        confirmButtonText: 'Aceptar'
                     });
-                    $('#ModalSocio').modal('hide');
-                    table.ajax.reload(null, false);
+                    return;
+                }
+
+                // Detecta identificación según tipo de personería
+                const tipo_personeria = String($('#tipo_personeria').val() ?? '');
+                const identificacion = (tipo_personeria === '1') ?
+                    String($('#identificacion_sin_ruc').val() ?? '').trim() :
+                    String($('#identificacion').val() ?? '').trim();
+
+                if (!identificacion) {
+                    Swal.fire({
+                        icon: 'warning',
+                        title: 'Falta identificación',
+                        text: 'Ingresa la identificación del socio.',
+                        confirmButtonText: 'Aceptar'
+                    });
+                    return;
+                }
+
+                // Precheck antes de enviar
+                $.ajax({
+                    url: "{{ route('admin.socios.precheck') }}",
+                    type: "GET",
+                    data: {
+                        identificacion: identificacion,
+                        id_camara: idCamara
+                    },
+                    dataType: 'json'
+                }).done(function(res) {
+                    // Caso 1: NO existe => continuar con tu flujo de creación normal
+                    if (!res.exists) {
+                        enviarCreacion
+                            (); // función (debajo) que contiene tu código original de envío
+                        return;
+                    }
+
+                    // Caso 2: Existe y YA está en esta cámara
+                    if (res.ya_en_camara) {
+                        Swal.fire({
+                            icon: 'info',
+                            title: 'Ya afiliado',
+                            text: 'El socio ya se encuentra afiliado en esta cámara.',
+                            confirmButtonText: 'Aceptar'
+                        });
+                        return;
+                    }
+
+                    // Caso 3: Existe en OTRA(s) cámara(s) => confirmar vinculación
+                    const camTxt = res.camaras_texto || 'otra cámara';
+                    Swal.fire({
+                        icon: 'question',
+                        title: 'Socio ya existe',
+                        html: `El socio se encuentra afiliado en la(s) cámara(s): <b>${camTxt}</b>.<br><br>¿Desea usar los datos para este registro?`,
+                        showCancelButton: true,
+                        confirmButtonText: 'Aceptar',
+                        cancelButtonText: 'Cancelar',
+                        reverseButtons: true,
+                    }).then(function(result) {
+                        if (!result.isConfirmed) {
+                            return; // usuario canceló
+                        }
+
+                        // Vincular existente: enviamos solo banderas mínimas
+                        const fd = new FormData();
+                        fd.append('_token', '{{ csrf_token() }}');
+                        fd.append('id_camara', idCamara);
+                        fd.append('vincular_existente', '1');
+                        fd.append('socio_id', res.socio_id);
+                        fd.append('fecha_ingreso', $('#fecha_ingreso').val()); // formato d/m/Y
+
+                        Swal.fire({
+                            title: 'Procesando...',
+                            html: 'Por favor espere',
+                            allowOutsideClick: false,
+                            didOpen: () => Swal.showLoading(),
+                        });
+
+                        $.ajax({
+                            url: "{{ route('admin.registrar_socio') }}",
+                            type: "POST",
+                            data: fd,
+                            dataType: 'json',
+                            cache: false,
+                            processData: false,
+                            contentType: false,
+                        }).done(async function(response) {
+                            await Swal.fire({
+                                icon: 'success',
+                                title: 'Éxito',
+                                text: response.message ||
+                                    'Socio vinculado correctamente.',
+                                confirmButtonText: 'Aceptar',
+                                allowOutsideClick: false
+                            });
+                            $('#ModalSocio').modal('hide');
+                            table.ajax.reload(null, false);
+                        }).fail(function(error) {
+                            Swal.fire({
+                                icon: 'error',
+                                title: 'Error',
+                                text: error.responseJSON?.message ||
+                                    'No se pudo vincular el socio.',
+                                confirmButtonText: 'Aceptar',
+                                allowOutsideClick: false
+                            });
+                            console.error('Error al vincular el socio: ', error);
+                        });
+                    });
+
                 }).fail(function(error) {
                     Swal.fire({
-                        target: document.getElementById('ModalSocio'),
                         icon: 'error',
                         title: 'Error',
-                        showConfirmButton: true,
-                        allowOutsideClick: false,
-                        confirmButtonText: 'Aceptar',
                         text: error.responseJSON?.message ||
-                            "Error al registrar el socio.",
-                        showConfirmButton: true,
-                        allowOutsideClick: false,
+                            'No se pudo validar la identificación.',
                         confirmButtonText: 'Aceptar',
+                        allowOutsideClick: false
                     });
-                    console.error("Error al registrar el socio: ", error);
                 });
+
+                // ======= Tu flujo original de creación, encapsulado en función =======
+                function enviarCreacion() {
+                    let formData = new FormData();
+                    const data = {};
+
+                    const commonFields = [
+                        'fecha_ingreso', 'tipo_identificacion', 'tipo_personeria', 'identificacion',
+                        'identificacion_sin_ruc', 'fotoFile', 'razon_social', 'estado_sri',
+                        'tipo_regimen',
+                        'razon_social_nombre', 'fecha_registro_sri', 'fecha_actualizacion_ruc',
+                        'fecha_constitucion', 'agente_retencion', 'contribuyente_especial', 'pais',
+                        'provincia', 'canton', 'parroquia', 'calle', 'manzana', 'numero',
+                        'interseccion', 'referencia', 'hiddenSelectedItems'
+                    ];
+
+                    const requiredFieldsJuridico = commonFields.concat([
+                        'cedula_representante', 'nombre_representante', 'apellido_representante',
+                        'telefono_representante', 'correo_representante',
+                        'fecha_registro_mercantil',
+                        'vencimiento_nombramiento'
+                    ]);
+                    const requiredFieldsNaturalRuc = commonFields.concat([
+                        'correo', 'telefono', 'fecha_nacimiento'
+                    ]);
+
+                    let requiredFields = ($('#tipo_personeria').val() == 3) ?
+                        requiredFieldsJuridico :
+                        requiredFieldsNaturalRuc;
+
+                    requiredFields.forEach(field => {
+                        const value = $(`#${field}`).val();
+                        if (value) {
+                            data[field] = value;
+                        }
+                        formData.append(field, value);
+                    });
+
+                    // Foto
+                    if ($('#fotoFile')[0]?.files?.length > 0) {
+                        formData.append('foto', $('#fotoFile')[0].files[0]);
+                    }
+
+                    // Token + cámara
+                    formData.append('_token', '{{ csrf_token() }}');
+                    formData.append('id_camara', idCamara);
+
+                    Swal.fire({
+                        target: document.getElementById('ModalSocio'),
+                        title: 'Procesando...',
+                        html: 'Por favor espere',
+                        allowOutsideClick: false,
+                        didOpen: () => {
+                            Swal.showLoading();
+                        }
+                    });
+
+                    $.ajax({
+                        url: "{{ route('admin.registrar_socio') }}",
+                        type: "POST",
+                        data: formData,
+                        dataType: 'json',
+                        cache: false,
+                        processData: false,
+                        contentType: false,
+                    }).done(async function(response) {
+                        await Swal.fire({
+                            target: document.getElementById('ModalSocio'),
+                            icon: 'success',
+                            title: 'Éxito',
+                            text: response.message,
+                            showConfirmButton: true,
+                            allowOutsideClick: false,
+                            confirmButtonText: 'Aceptar',
+                        });
+                        $('#ModalSocio').modal('hide');
+                        table.ajax.reload(null, false);
+                    }).fail(function(error) {
+                        Swal.fire({
+                            target: document.getElementById('ModalSocio'),
+                            icon: 'error',
+                            title: 'Error',
+                            text: error.responseJSON?.message ||
+                                "Error al registrar el socio.",
+                            showConfirmButton: true,
+                            allowOutsideClick: false,
+                            confirmButtonText: 'Aceptar',
+                        });
+                        console.error("Error al registrar el socio: ", error);
+                    });
+                }
             });
+
 
             $("#btn_update_socio").click(function() {
                 if (!validarRegistro()) {
@@ -1482,8 +1736,9 @@ function toggleNaturalConRuc(active) {
                 const data = {};
 
                 const commonFields = [
-                    'fecha_ingreso', 'tipo_identificacion', 'tipo_personeria', 'identificacion', 'identificacion_sin_ruc', 
-                    'fotoFile', 'razon_social', 'estado_sri', 'tipo_regimen', 'razon_social_nombre', 
+                    'fecha_ingreso', 'tipo_identificacion', 'tipo_personeria', 'identificacion',
+                    'identificacion_sin_ruc',
+                    'fotoFile', 'razon_social', 'estado_sri', 'tipo_regimen', 'razon_social_nombre',
                     'fecha_registro_sri',
                     'fecha_actualizacion_ruc', 'fecha_constitucion', 'agente_retencion',
                     'contribuyente_especial',
@@ -1553,17 +1808,19 @@ function toggleNaturalConRuc(active) {
                     table.ajax.reload(null, false);
                     console.log("Antes de redirigir");
 
-    // Forzar la recarga de la imagen
-    const imageElement = document.getElementById('image-preview'); // Cambia al ID correcto de tu imagen
-    const currentSrc = imageElement.src;
-    imageElement.src = currentSrc.split('?')[0] + '?noCache=' + new Date().getTime();
+                    // Forzar la recarga de la imagen
+                    const imageElement = document.getElementById(
+                        'image-preview'); // Cambia al ID correcto de tu imagen
+                    const currentSrc = imageElement.src;
+                    imageElement.src = currentSrc.split('?')[0] + '?noCache=' + new Date()
+                        .getTime();
 
-    // Si necesitas recargar la página completa también
-    setTimeout(function() {
-        location.reload(true); // Si sigue siendo necesario
-    }, 100);
-    
-    console.log("Después de redirigir");
+                    // Si necesitas recargar la página completa también
+                    setTimeout(function() {
+                        location.reload(true); // Si sigue siendo necesario
+                    }, 100);
+
+                    console.log("Después de redirigir");
 
                 }).fail(function(error) {
                     Swal.fire({
@@ -1656,6 +1913,7 @@ function toggleNaturalConRuc(active) {
                     });
                 }
             });
+
             $(document).on('click', '.edit-modal', async function() {
                 let button = $(this);
                 socioSelected = button.data('id');
@@ -1702,24 +1960,23 @@ function toggleNaturalConRuc(active) {
                     $('#ModalSocio').find('#vencimiento_nombramiento').val(data
                         .fecha_vencimiento_nombramiento).trigger('change');
                 }
-                //alert('mod');
-                //alert(data.fecha_registro_sri);
+
                 $('#ModalSocio').find('#estado_sri').val(data.estado_sri);
                 $('#ModalSocio').find('#fecha_registro_sri').val(data.fecha_registro_sri).trigger(
                     'change');
                 $('#ModalSocio').find('#fecha_actualizacion_ruc').val(data.fecha_actualizacion_ruc);
-                
+
                 $('#ModalSocio').find('#tipo_regimen').val(data.tipo_regimen);
                 $('#ModalSocio').find('#agente_retencion').val(data.agente_retencion);
                 $('#ModalSocio').find('#contribuyente_especial').val(data.contribuyente_especial);
                 $('#ModalSocio').find('#pais').val(data.id_pais ?? -1).trigger('change');
-                
-                if(data.id_tipo_personeria == 3){
+
+                if (data.id_tipo_personeria == 3) {
                     $('#ModalSocio').find('#fecha_constitucion').val(data.fecha_constitucion).trigger(
                         'change');
                 }
 
-                
+
                 // Construye la ruta completa
                 if (data.logo) {
                     var logoFullPath = "{{ asset('storage') }}/" + data.logo;
@@ -1728,7 +1985,8 @@ function toggleNaturalConRuc(active) {
                     $('#image-link').attr('href', logoFullPath).show(); // Muestra el enlace
                     $('#image-preview').attr('src', logoFullPath).show(); // Muestra la imagen
 
-                    const imageElement = document.getElementById('image-preview'); // Cambia al ID correcto de tu imagen
+                    const imageElement = document.getElementById(
+                        'image-preview'); // Cambia al ID correcto de tu imagen
                     const currentSrc = imageElement.src;
                     imageElement.src = currentSrc.split('?')[0] + '?noCache=' + new Date().getTime();
 
@@ -1773,8 +2031,6 @@ function toggleNaturalConRuc(active) {
                 $('#selectedList').empty();
 
                 console.log('jbuestan: pruebas de actividades economicas');
-                //console.log(data.datos_tributarios);
-                //console.log(data.datos_tributarios.actividades_economicas);
 
                 // Verifica si response.dato_tributario y response.dato_tributario.actividades_economicas tienen valores
                 //if (data.datos_tributarios.actividades_economicas) {
@@ -1847,16 +2103,17 @@ function toggleNaturalConRuc(active) {
                 console.log($("#ModalSocio").length);
                 console.log($("#btn_register_socio").length);
                 console.log($("#btn_update_socio").length);
-                //$('#tab_archivos').show();  
                 $('#ModalSocio').find('#btn_register_socio').hide();
                 $('#ModalSocio').find('#btn_update_socio').show();
 
                 $.ajax({
                     url: "{{ route('admin.get_cedulas_socio') }}",
                     type: "GET",
-                    data: { socio_id: socioSelected },
+                    data: {
+                        socio_id: socioSelected
+                    },
                     success: function(response) {
-                        let container = $("#cedula-container"); 
+                        let container = $("#cedula-container");
                         container.empty(); // Limpiar la sección de documentos
 
                         if (response.length === 0) {
@@ -1873,12 +2130,12 @@ function toggleNaturalConRuc(active) {
                                             `);
                         } else {
                             /*container.append(`
-                                <div class="row"> 
-                                    <div class="col-md-12">
-                                        ${response.length} Documento(s) cargado(s)
-                                    </div>
+                            <div class="row"> 
+                                <div class="col-md-12">
+                                    ${response.length} Documento(s) cargado(s)
                                 </div>
-                            `);*/
+                            </div>
+                        `);*/
 
                             response.forEach(item => {
                                 container.append(`
@@ -1912,9 +2169,11 @@ function toggleNaturalConRuc(active) {
                 $.ajax({
                     url: "{{ route('admin.get_fotos_socio') }}",
                     type: "GET",
-                    data: { socio_id: socioSelected },
+                    data: {
+                        socio_id: socioSelected
+                    },
                     success: function(response) {
-                        let container = $("#foto-container"); 
+                        let container = $("#foto-container");
                         container.empty(); // Limpiar la sección de documentos
 
                         if (response.length === 0) {
@@ -1931,12 +2190,12 @@ function toggleNaturalConRuc(active) {
                                             `);
                         } else {
                             /*container.append(`
-                                <div class="row"> 
-                                    <div class="col-md-12">
-                                        ${response.length} Documento(s) cargado(s)
-                                    </div>
+                            <div class="row"> 
+                                <div class="col-md-12">
+                                    ${response.length} Documento(s) cargado(s)
                                 </div>
-                            `);*/
+                            </div>
+                        `);*/
 
                             response.forEach(item => {
                                 container.append(`
@@ -1970,9 +2229,11 @@ function toggleNaturalConRuc(active) {
                 $.ajax({
                     url: "{{ route('admin.get_nombramientos_socio') }}",
                     type: "GET",
-                    data: { socio_id: socioSelected },
+                    data: {
+                        socio_id: socioSelected
+                    },
                     success: function(response) {
-                        let container = $("#nombramiento-container"); 
+                        let container = $("#nombramiento-container");
                         container.empty(); // Limpiar la sección de documentos
 
                         if (response.length === 0) {
@@ -1989,12 +2250,12 @@ function toggleNaturalConRuc(active) {
                                             `);
                         } else {
                             /*container.append(`
-                                <div class="row"> 
-                                    <div class="col-md-12">
-                                        ${response.length} Documento(s) cargado(s)
-                                    </div>
+                            <div class="row"> 
+                                <div class="col-md-12">
+                                    ${response.length} Documento(s) cargado(s)
                                 </div>
-                            `);*/
+                            </div>
+                        `);*/
 
                             response.forEach(item => {
                                 container.append(`
@@ -2028,9 +2289,11 @@ function toggleNaturalConRuc(active) {
                 $.ajax({
                     url: "{{ route('admin.get_ruc_socio') }}",
                     type: "GET",
-                    data: { socio_id: socioSelected },
+                    data: {
+                        socio_id: socioSelected
+                    },
                     success: function(response) {
-                        let container = $("#ruc-container"); 
+                        let container = $("#ruc-container");
                         container.empty(); // Limpiar la sección de documentos
 
                         if (response.length === 0) {
@@ -2047,12 +2310,12 @@ function toggleNaturalConRuc(active) {
                                             `);
                         } else {
                             /*container.append(`
-                                <div class="row"> 
-                                    <div class="col-md-12">
-                                        ${response.length} Documento(s) cargado(s)
-                                    </div>
+                            <div class="row"> 
+                                <div class="col-md-12">
+                                    ${response.length} Documento(s) cargado(s)
                                 </div>
-                            `);*/
+                            </div>
+                        `);*/
 
                             response.forEach(item => {
                                 container.append(`
@@ -2083,13 +2346,15 @@ function toggleNaturalConRuc(active) {
                     }
                 });
 
-                
+
                 $.ajax({
                     url: "{{ route('admin.get_varios_socio') }}",
                     type: "GET",
-                    data: { socio_id: socioSelected },
+                    data: {
+                        socio_id: socioSelected
+                    },
                     success: function(response) {
-                        let container = $("#varios-container"); 
+                        let container = $("#varios-container");
                         container.empty(); // Limpiar la sección de documentos
 
                         if (response.length === 0) {
@@ -2106,12 +2371,12 @@ function toggleNaturalConRuc(active) {
                                             `);
                         } else {
                             /*container.append(`
-                                <div class="row"> 
-                                    <div class="col-md-12">
-                                        ${response.length} Documento(s) cargado(s)
-                                    </div>
+                            <div class="row"> 
+                                <div class="col-md-12">
+                                    ${response.length} Documento(s) cargado(s)
                                 </div>
-                            `);*/
+                            </div>
+                        `);*/
 
                             response.forEach(item => {
                                 container.append(`
@@ -2142,12 +2407,12 @@ function toggleNaturalConRuc(active) {
                     }
                 });
 
-                $('#tab_archivos').show();  
                 $('#btn_register_socio').hide();
                 $('#btn_update_socio').show();
-                
+
                 $('#ModalSocio').modal('show');
             });
+            
             $('#btn-more-info').on('click', function() {
                 let socio = socios.find(socio => socio.id == socioSelected);
                 let socioLogInsert = socio.logs.insert ?? [];
@@ -2236,11 +2501,10 @@ function toggleNaturalConRuc(active) {
                         '#tipo_personeria, #tipo_regimen, #agente_retencion, #contribuyente_especial, #pais, #provincia, #canton, #parroquia'
                     )
                     .val(-1);
-                $('#tab_archivos').hide();
                 $('a[href="#datos_generales"]').tab('show');
             }
 
-            function validarRegistro() {  //jbuestan  Para validacion de Registro
+            function validarRegistro() { //jbuestan  Para validacion de Registro
                 if ($('#fecha_ingreso').val() == "") {
                     Swal.fire({
                         target: document.getElementById('ModalSocio'),
@@ -2298,7 +2562,7 @@ function toggleNaturalConRuc(active) {
                         $('.nav-tabs a[href="#datos_generales"]').tab('show');
                         $('#razon_social').focus();
                         return false;
-                    } 
+                    }
 
                     //alert('aqui'); 
                     //alert($('#tipo_identificacion').val());
@@ -2319,23 +2583,10 @@ function toggleNaturalConRuc(active) {
                         return false;
                     }
 
-                    /*if (!/^\d{10}$/.test($('#identificacion_sin_ruc').val())) {
-                        Swal.fire({
-                            target: document.getElementById('ModalSocio'),
-                            icon: 'error',
-                            title: 'Error',
-                            showConfirmButton: true,
-                            allowOutsideClick: false,
-                            confirmButtonText: 'Aceptar',
-                            text: 'La Identificación debe tener 10 dígitos.',
-                        });
-                        $('.nav-tabs a[href="#datos_generales"]').tab('show');
-                        $('#identificacion_sin_ruc').focus();
-                        return false;
-                    }*/
+
                 }
 
-                if ($('#tipo_personeria').val() == 2 || $('#tipo_personeria').val() == 3){
+                if ($('#tipo_personeria').val() == 2 || $('#tipo_personeria').val() == 3) {
 
                     if ($('#identificacion').val() == "") {
                         Swal.fire({
@@ -2350,7 +2601,7 @@ function toggleNaturalConRuc(active) {
                         $('.nav-tabs a[href="#datos_generales"]').tab('show');
                         $('#identificacion').focus();
                         return false;
-                    } 
+                    }
 
                     if ($('#razon_social').val() == "") {
                         Swal.fire({
@@ -2383,10 +2634,10 @@ function toggleNaturalConRuc(active) {
                     }
 
                 }
-                
-                
-                
-                
+
+
+
+
                 if ($('#tipo_personeria').val() == 3) {
                     if ($('#nombre_representante').val() == "") {
                         Swal.fire({
@@ -2572,7 +2823,7 @@ function toggleNaturalConRuc(active) {
                     }
                 }
 
-                if ($('#tipo_personeria').val() == 2 || $('#tipo_personeria').val() == 3){
+                if ($('#tipo_personeria').val() == 2 || $('#tipo_personeria').val() == 3) {
 
                     if ($('#estado_sri').val() == -1) {
                         Swal.fire({
@@ -2658,7 +2909,7 @@ function toggleNaturalConRuc(active) {
                         $('#fecha_actualizacion_ruc').focus();
                         return false;
                     }
-                    if($('#tipo_personeria').val() == 3){
+                    if ($('#tipo_personeria').val() == 3) {
                         if ($('#fecha_constitucion').val() == "") {
                             Swal.fire({
                                 target: document.getElementById('ModalSocio'),
@@ -2687,8 +2938,8 @@ function toggleNaturalConRuc(active) {
                             $('#fecha_constitucion').focus();
                             return false;
                         }
-                    } 
-                    
+                    }
+
                     if ($('#agente_retencion').val() == -1) {
                         Swal.fire({
                             target: document.getElementById('ModalSocio'),
@@ -2831,22 +3082,22 @@ function toggleNaturalConRuc(active) {
                     }
 
                     if ($('#hiddenSelectedItems').val() == "") {
-                    //alert('Debe seleccionar al menos una Actividad Económica');
-                    Swal.fire({
-                        target: document.getElementById('ModalSocio'),
-                        icon: 'error',
-                        title: 'Error',
-                        text: 'Debe seleccionar al menos una Actividad Económica',
-                        confirmButtonText: 'Aceptar',
-                        allowOutsideClick: false
-                    });
-                    $('.nav-tabs a[href="#datos_tributarios_mod"]').tab('show');
-                    $('#hiddenSelectedItems').focus();
-                    return;
-                }
+                        //alert('Debe seleccionar al menos una Actividad Económica');
+                        Swal.fire({
+                            target: document.getElementById('ModalSocio'),
+                            icon: 'error',
+                            title: 'Error',
+                            text: 'Debe seleccionar al menos una Actividad Económica',
+                            confirmButtonText: 'Aceptar',
+                            allowOutsideClick: false
+                        });
+                        $('.nav-tabs a[href="#datos_tributarios_mod"]').tab('show');
+                        $('#hiddenSelectedItems').focus();
+                        return;
+                    }
 
                 }
-                
+
                 return true;
             }
 
@@ -2910,9 +3161,9 @@ function toggleNaturalConRuc(active) {
                     let value = $(this).val();
 
                     if (value && !esFechaValida(value)) {
-                        $('#'+error).show();
-                    }else{
-                        $('#'+error).hide();
+                        $('#' + error).show();
+                    } else {
+                        $('#' + error).hide();
                     }
                 });
             }
@@ -3077,13 +3328,13 @@ function toggleNaturalConRuc(active) {
 
                         if (fechaFin >= fechaInicio) {
                             $('#' + id_fin).val('');
-                            $('#'+alertText).show();
+                            $('#' + alertText).show();
                             return;
-                        }else{
-                            $('#'+alertText).hide();
+                        } else {
+                            $('#' + alertText).hide();
                         }
 
-                        
+
                     }
 
                     if (vencimiento) {
@@ -3153,8 +3404,8 @@ function toggleNaturalConRuc(active) {
 
             calcularDuracion('fecha_registro_sri', 'fecha_nacimiento',
                 'error-fecha-fecha-nacimiento-mayor', 'anios_edad'
-            );  
-            
+            );
+
         });
     </script>
 @endsection
