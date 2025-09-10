@@ -233,7 +233,7 @@ class SocioController extends Controller
 
                 // Texto de estado (igual que tenías)
                 $tipo_personeria = $socio->tipo_personeria->descripcion ?? '';
-                $estado = (int)($socio->estado ?? 0);
+                $estado = (int)($socio->estado_camara ?? 0);
                 $badgeEstadoCamara = $estado === 1
                     ? '<span class="badge bg-success text-light">ACTIVO</span>'
                     : '<span class="badge bg-secondary text-light">INACTIVO</span>';
@@ -634,10 +634,22 @@ class SocioController extends Controller
                 $pivot = DB::table('camaras_socios')
                     ->where('id_camara', $idCamara)
                     ->where('id_socio',  $socioExiste->id)
+                    ->lockForUpdate()
                     ->first();
 
                 if ($pivot) {
                     if ((int)($pivot->estado ?? 0) === 0) {
+                        // si aún NO viene la confirmación desde el front, devolvemos 409 para que el front pregunte
+                        if (!$request->boolean('confirm_reactivate')) {
+                            DB::rollBack();
+                            return response()->json([
+                                'code'     => 'INACTIVE_IN_CAMARA',
+                                'socio_id' => $socioExiste->id,
+                                'message'  => 'El socio existe pero está inactivo en esta cámara. ¿Desea reactivarlo?',
+                            ], 409);
+                        }
+
+                        // ya confirmado -> reactivar
                         DB::table('camaras_socios')
                             ->where('id_camara', $idCamara)
                             ->where('id_socio',  $socioExiste->id)

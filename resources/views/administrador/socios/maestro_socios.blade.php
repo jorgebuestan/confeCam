@@ -132,6 +132,7 @@
                                                     <th>IDENTIFICACIÓN</th>
                                                     <th>RAZÓN SOCIAL</th>
                                                     <th>TIPO DE PERSONERÍA</th>
+                                                    <th>ESTADO</th>
                                                     <th>ACCIONES</th>
                                                 </tr>
                                             </thead>
@@ -816,10 +817,14 @@
                         data: 'tipo_personeria',
                         width: '12%'
                     },
-                     
+                    {
+                        data: 'estado_camara_badge',
+                        width: '8%',
+                        orderable: false,
+                    },
                     {
                         data: 'btn',
-                        width: '10%',
+                        width: '12%',
                         sortable: false,
                     }
                 ],
