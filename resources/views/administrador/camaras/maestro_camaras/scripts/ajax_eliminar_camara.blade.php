@@ -3,6 +3,8 @@
 
         /*----------------------------------------------------
                  EVENTO AJAX PARA ELIMINAR UNA CAMARA
+                 ACTUALMENTE NO ESTA OPERATIVO YA QUE
+                 NO TENEMOS BOTON DE ELIMINAR EN EL FRONT
         ----------------------------------------------------*/
 
         // Instancia del DataTable

@@ -62,6 +62,22 @@ class SocioPolicy
         return $this->intersectaConCamarasDelUsuario($user, $socio);
     }
 
+    public function deleteInCamara(User $user, int $idCamara): bool
+    {
+        // Debe tener permiso de eliminar
+        if (!$user->can('Socios - Mantenimiento - Eliminar')) {
+            return false;
+        }
+
+        // Superadmin o puede ver todas -> permitido
+        if ($user->hasRole('Superadministrador') || $user->can('Camaras - Modulo - Ver Todas')) {
+            return true;
+        }
+
+        // Caso normal: solo su cámara
+        return (int)($user->camara_id ?? 0) === (int)$idCamara;
+    }
+
     public function accessFiles(User $user, Socio $socio): bool
     {
         if (!$user->can('Socios - Mantenimiento - Acceder_Archivos')) return false;

@@ -816,6 +816,7 @@
                         data: 'tipo_personeria',
                         width: '12%'
                     },
+                     
                     {
                         data: 'btn',
                         width: '10%',
@@ -1372,7 +1373,7 @@
                 const $sel = $('#actividad_economica');
                 const $list = $('#selectedList');
 
-                // Init Select2 (en modal) — si ya está inicializado por la plantilla, puedes omitir esto
+                // Init Select2 (en modal)
                 try {
                     if (!$sel.data('select2')) {
                         $sel.select2({
@@ -1501,6 +1502,10 @@
                 $('#ModalSocio').modal('hide');
             });
 
+            /*----------------------------------------------------------
+                      PROCESO COMPLETO PARA EL REGISTRO DE UN NUEVO SOCIO
+                     (VERIFICA ANTES SI EL REGISTRO YA EXISTE EN OTRA CAMARA)
+                 -----------------------------------------------------------*/
 
             $("#btn_register_socio").click(function() {
                 if (!validarRegistro()) {
@@ -1583,7 +1588,8 @@
                         fd.append('id_camara', idCamara);
                         fd.append('vincular_existente', '1');
                         fd.append('socio_id', res.socio_id);
-                        fd.append('fecha_ingreso', $('#fecha_ingreso').val()); // formato d/m/Y
+                        fd.append('fecha_ingreso', $('#fecha_ingreso')
+                            .val()); // formato d/m/Y
 
                         Swal.fire({
                             title: 'Procesando...',
@@ -1635,7 +1641,7 @@
                     });
                 });
 
-                // ======= Tu flujo original de creación, encapsulado en función =======
+                // ======= Flujo original de creación, encapsulado en función =======
                 function enviarCreacion() {
                     let formData = new FormData();
                     const data = {};
@@ -1728,191 +1734,9 @@
             });
 
 
-            $("#btn_update_socio").click(function() {
-                if (!validarRegistro()) {
-                    return;
-                }
-                let formData = new FormData();
-                const data = {};
-
-                const commonFields = [
-                    'fecha_ingreso', 'tipo_identificacion', 'tipo_personeria', 'identificacion',
-                    'identificacion_sin_ruc',
-                    'fotoFile', 'razon_social', 'estado_sri', 'tipo_regimen', 'razon_social_nombre',
-                    'fecha_registro_sri',
-                    'fecha_actualizacion_ruc', 'fecha_constitucion', 'agente_retencion',
-                    'contribuyente_especial',
-                    'pais', 'provincia', 'canton', 'parroquia', 'calle',
-                    'manzana',
-                    'numero',
-                    'interseccion', 'referencia', 'hiddenSelectedItems'
-                ];
-
-                const requiredFieldsJuridico = commonFields.concat([
-                    'cedula_representante', 'nombre_representante', 'apellido_representante',
-                    'telefono_representante', 'correo_representante', 'fecha_registro_mercantil',
-                    'vencimiento_nombramiento'
-                ]);
-                const requiredFieldsNaturalRuc = commonFields.concat([
-                    'correo', 'telefono', , 'fecha_nacimiento'
-                ]);
-
-                let requiredFields = $('#tipo_personeria').val() == 3 ? requiredFieldsJuridico :
-                    requiredFieldsNaturalRuc;
-
-
-                requiredFields.forEach(field => {
-                    const value = $(`#${field}`).val();
-                    if (value) {
-                        data[field] = value;
-                    }
-                    formData.append(field, value);
-                });
-                if ($('#fotoFile')[0].files.length > 0) {
-                    formData.append('foto', $('#fotoFile')[0].files[0]);
-                }
-                formData.append('_token', '{{ csrf_token() }}');
-                formData.append('socio_id', socioSelected);
-                let loadingSwal = Swal.fire({
-                    target: document.getElementById('ModalSocio'),
-                    title: 'Cargando',
-                    text: 'Por favor espere',
-                    icon: 'info',
-                    allowOutsideClick: false,
-                    didOpen: () => {
-                        Swal.showLoading()
-                    }
-                });
-                $.ajax({
-                    url: "{{ route('admin.actualizar_socio') }}",
-                    type: "post",
-                    data: formData,
-                    processData: false,
-                    contentType: false,
-                    headers: {
-                        'X-CSRF-TOKEN': $('meta[name="csrf-token"]').attr(
-                            'content') // Ensure CSRF token is passed if needed
-                    },
-                }).done(async function(response) {
-                    loadingSwal.close();
-                    await Swal.fire({
-                        target: document.getElementById('ModalSocio'),
-                        icon: 'success',
-                        title: 'Éxito',
-                        text: response.message,
-                        showConfirmButton: true,
-                        allowOutsideClick: false,
-                        confirmButtonText: 'Aceptar',
-                    });
-                    $('#ModalSocio').modal('hide');
-                    table.ajax.reload(null, false);
-                    console.log("Antes de redirigir");
-
-                    // Forzar la recarga de la imagen
-                    const imageElement = document.getElementById(
-                        'image-preview'); // Cambia al ID correcto de tu imagen
-                    const currentSrc = imageElement.src;
-                    imageElement.src = currentSrc.split('?')[0] + '?noCache=' + new Date()
-                        .getTime();
-
-                    // Si necesitas recargar la página completa también
-                    setTimeout(function() {
-                        location.reload(true); // Si sigue siendo necesario
-                    }, 100);
-
-                    console.log("Después de redirigir");
-
-                }).fail(function(error) {
-                    Swal.fire({
-                        target: document.getElementById('ModalSocio'),
-                        icon: 'error',
-                        title: 'Error',
-                        showConfirmButton: true,
-                        allowOutsideClick: false,
-                        confirmButtonText: 'Aceptar',
-                        text: error.responseJSON?.message ||
-                            "Error al actualizar el socio.",
-                    }).then((result) => {
-                        if (result.isConfirmed) {
-                            console.error("Error al actualizar los datos: ", error);
-                        }
-                    });
-                    return;
-                });
-            });
-
-            $(document).on('click', '.delete-socio', async function() {
-                let button = $(this);
-                let socioId = button.data('id');
-
-                const {
-                    value: motivo
-                } = await Swal.fire({
-                    title: '¿Está seguro de eliminar el socio?',
-                    text: "Indiquenos el motivo de la eliminación",
-                    input: 'textarea',
-                    inputAttributes: {
-                        maxlength: "140",
-                        inputAutoTrim: true,
-                        inputAutoFocus: true,
-                        style: 'text-transform: uppercase;',
-                    },
-                    icon: 'warning',
-                    showCancelButton: true,
-                    confirmButtonColor: '#d33',
-                    cancelButtonColor: '#3085d6',
-                    confirmButtonText: 'Aceptar',
-                    cancelButtonText: 'Cancelar',
-                    allowOutsideClick: false,
-                });
-                if (motivo) {
-                    let loadingSwal = Swal.fire({
-                        title: 'Cargando',
-                        text: 'Por favor espere',
-                        icon: 'info',
-                        allowOutsideClick: false,
-                        didOpen: () => {
-                            Swal.showLoading()
-                        }
-                    });
-                    $.ajax({
-                        url: "{{ route('admin.eliminar_socio') }}",
-                        type: "POST",
-                        data: {
-                            socio_id: socioId,
-                            motivo: motivo.toUpperCase(),
-                            _token: '{{ csrf_token() }}'
-                        },
-                    }).done(async function(response) {
-                        loadingSwal.close();
-                        await Swal.fire({
-                            icon: 'success',
-                            title: 'Éxito',
-                            text: response.message,
-                            showConfirmButton: true,
-                            allowOutsideClick: false,
-                            confirmButtonText: 'Aceptar',
-                        });
-                        table.ajax.reload(null, false);
-                    }).fail(function(error) {
-                        loadingSwal.close();
-                        Swal.fire({
-                            icon: 'error',
-                            title: 'Error',
-                            showConfirmButton: true,
-                            allowOutsideClick: false,
-                            confirmButtonText: 'Aceptar',
-                            text: error.responseJSON?.message ||
-                                "Error al eliminar el socio.",
-                        }).then((result) => {
-                            if (result.isConfirmed) {
-                                console.error("Error al cargar los datos: ", error);
-                            }
-                        });
-                        return;
-                    });
-                }
-            });
+            /*----------------------------------------------------
+             FLUJO DE EDICION DE SOCIOS (INCLUYE LLENADO DEL MODAL)
+            ----------------------------------------------------*/
 
             $(document).on('click', '.edit-modal', async function() {
                 let button = $(this);
@@ -1922,15 +1746,24 @@
                 $('#estado_sri').prop('readonly', false);
                 $('#btn-more-info').show();
 
-
                 $('.nav-tabs a[href="#datos_generales"]').tab('show');
 
                 let data = socios.find(socio => socio.id == socioSelected);
+
+                // Logo (preview + no-cache)
                 if (data.logo) {
-                    let logoPath = data.logo;
-                    //Logic to show the image in the modal
+                    var logoFullPath = "{{ asset('storage') }}/" + data.logo;
+                    $('#image-link').attr('href', logoFullPath).show();
+                    $('#image-preview').attr('src', logoFullPath).show();
+                    const imageElement = document.getElementById('image-preview');
+                    const currentSrc = imageElement.src;
+                    imageElement.src = currentSrc.split('?')[0] + '?noCache=' + new Date().getTime();
+                } else {
+                    $('#image-link').hide();
+                    $('#image-preview').hide();
                 }
-                // Populate modal fields with the row data
+
+                // Campos generales
                 $('#ModalSocio').find('#fecha_ingreso').val(data.fecha_ingreso);
                 $('#ModalSocio').find('#tipo_personeria').val(data.id_tipo_personeria).trigger(
                     'change');
@@ -1939,22 +1772,21 @@
                 $('#ModalSocio').find('#tipo_identificacion').val(data.id_tipo_identificacion);
                 $('#ModalSocio').find('#razon_social').val(data.razon_social);
                 $('#ModalSocio').find('#razon_social_nombre').val(data.razon_social);
+
                 if (data.id_tipo_personeria == 2) {
                     $('#ModalSocio').find('#telefono').val(data.telefono);
                     $('#ModalSocio').find('#correo').val(data.correo);
                     $('#ModalSocio').find('#fecha_nacimiento').val(data.fecha_nacimiento).trigger(
                         'change');
                 } else if (data.id_tipo_personeria == 3) {
-                    $('#ModalSocio').find('#cedula_representante').val(data
-                        .cedula_representante_legal);
+                    $('#ModalSocio').find('#cedula_representante').val(data.cedula_representante_legal);
                     $('#ModalSocio').find('#nombre_representante').val(data
                         .nombres_representante_legal);
                     $('#ModalSocio').find('#apellido_representante').val(data
                         .apellidos_representante_legal);
                     $('#ModalSocio').find('#telefono_representante').val(data
                         .telefono_representante_legal);
-                    $('#ModalSocio').find('#correo_representante').val(data
-                        .correo_representante_legal);
+                    $('#ModalSocio').find('#correo_representante').val(data.correo_representante_legal);
                     $('#ModalSocio').find('#fecha_registro_mercantil').val(data
                         .fecha_registro_mercantil);
                     $('#ModalSocio').find('#vencimiento_nombramiento').val(data
@@ -1969,450 +1801,374 @@
                 $('#ModalSocio').find('#tipo_regimen').val(data.tipo_regimen);
                 $('#ModalSocio').find('#agente_retencion').val(data.agente_retencion);
                 $('#ModalSocio').find('#contribuyente_especial').val(data.contribuyente_especial);
-                $('#ModalSocio').find('#pais').val(data.id_pais ?? -1).trigger('change');
 
+                // País/Provincia/Cantón/Parroquia
+                $('#ModalSocio').find('#pais').val(data.id_pais ?? -1).trigger('change');
                 if (data.id_tipo_personeria == 3) {
                     $('#ModalSocio').find('#fecha_constitucion').val(data.fecha_constitucion).trigger(
                         'change');
                 }
 
+                // Cargar ubicaciones en cascada
+                await cargarProvincias(data.id_pais ?? -1);
+                $('#provincia').val(data.id_provincia ?? -1).trigger('change');
+                await cargarCantones(data.id_pais, data.id_provincia);
+                $('#canton').val(data.id_canton ?? -1).trigger('change');
+                await cargarParroquias(data.id_pais, data.id_provincia, data.id_canton);
+                $('#parroquia').val(data.id_parroquia ?? -1);
 
-                // Construye la ruta completa
-                if (data.logo) {
-                    var logoFullPath = "{{ asset('storage') }}/" + data.logo;
-
-                    // Actualiza el enlace y la imagen
-                    $('#image-link').attr('href', logoFullPath).show(); // Muestra el enlace
-                    $('#image-preview').attr('src', logoFullPath).show(); // Muestra la imagen
-
-                    const imageElement = document.getElementById(
-                        'image-preview'); // Cambia al ID correcto de tu imagen
-                    const currentSrc = imageElement.src;
-                    imageElement.src = currentSrc.split('?')[0] + '?noCache=' + new Date().getTime();
-
-                } else {
-                    // Si no hay logo, asegúrate de ocultar la imagen y el enlace
-                    $('#image-link').hide();
-                    $('#image-preview').hide();
-                }
-
-                // Cargar provincias y asignar provincia
-                cargarProvincias(data.id_pais ?? -1).then(() => {
-                    $('#provincia').val(data.id_provincia ?? -1).trigger('change');
-
-                    // Cargar cantones y asignar cantón
-                    cargarCantones(data.id_pais, data
-                        .id_provincia).then(() => {
-                        $('#canton').val(data.id_canton ?? -1).trigger('change');
-
-                        // Cargar parroquias y asignar parroquia
-                        cargarParroquias(
-                            data.id_pais,
-                            data.id_provincia,
-                            data.id_canton
-                        ).then(() => {
-                            $('#parroquia').val(data
-                                .id_parroquia ?? -1);
-                        });
-                    });
-                });
+                // Dirección
                 $('#ModalSocio').find('#calle').val(data.calle);
                 $('#ModalSocio').find('#manzana').val(data.manzana);
                 $('#ModalSocio').find('#numero').val(data.numero);
                 $('#ModalSocio').find('#interseccion').val(data.interseccion);
                 $('#ModalSocio').find('#referencia').val(data.referencia);
 
+                // Totales de establecimientos
                 $('#abiertos-count').text(data.establecimientos?.estado_1 || 0);
                 $('#cerrados-count').text(data.establecimientos?.estado_2 || 0);
 
-
-                // Limpia la lista visual y el array
-                selectedItems = [];
-                $('#selectedList').empty();
-
-                console.log('jbuestan: pruebas de actividades economicas');
-
-                // Verifica si response.dato_tributario y response.dato_tributario.actividades_economicas tienen valores
-                //if (data.datos_tributarios.actividades_economicas) {
-                if (data.datos_tributarios?.actividades_economicas) {
-                    // Decodifica el JSON si es necesario
-                    let actividadesEconomicas = data.datos_tributarios.actividades_economicas;
-
-                    // Verifica si es un string y necesita ser decodificado
-                    if (typeof actividadesEconomicas === 'string') {
-                        try {
-                            actividadesEconomicas = JSON.parse(actividadesEconomicas);
-                            console.log(actividadesEconomicas);
-                        } catch (error) {
-                            console.error(
-                                "Error al decodificar actividades_economicas:",
-                                error);
-                            actividadesEconomicas = [];
+                // === Actividades económicas (aplicar selección existente) ===
+                (function aplicarActividadesDesdeFila() {
+                    let acts = [];
+                    try {
+                        // puede venir como string JSON o como array
+                        if (typeof data.actividades_economicas === 'string' && data
+                            .actividades_economicas.length) {
+                            acts = JSON.parse(data.actividades_economicas);
+                        } else if (Array.isArray(data.actividades_economicas)) {
+                            acts = data.actividades_economicas;
                         }
+                    } catch (e) {
+                        acts = [];
                     }
 
-                    // Asegúrate de que ahora sea un array
-                    if (Array.isArray(actividadesEconomicas) && actividadesEconomicas
-                        .length > 0) {
-                        console.log("Actividades económicas recibidas:",
-                            actividadesEconomicas);
-
-                        actividadesEconomicas.forEach(function(id) {
-                            id = parseInt(
-                                id); // Asegúrate de que el ID es un entero
-
-                            // Obtener el texto de la opción seleccionada
-                            var optionText = $(
-                                `#actividad_economica option[value=${id}]`
-                            ).text();
-
-                            // Añadir ID al array de elementos seleccionados
-                            console.log('ID:', id);
-                            console.log(typeof id);
-                            selectedItems.push(id);
-
-                            // Añadir el badge visualmente en la lista
-                            $('#selectedList').append(`
-                            <span class="badge bg-primary me-2 selected-item" data-id=${id}>
-                                ${optionText} <span class="remove-item" style="cursor: pointer;">&times;</span>
-                            </span>
-                        `);
-
-                            // Marcar la opción como seleccionada
-                            $(`#actividad_economica option[value=${id}]`)
-                                .prop('selected', true);
-                        });
-
-                        // Actualiza el input oculto para sincronizar
-                        syncHiddenInput();
-
-                        // Activa Select2 y muestra los valores seleccionados
-                        $('#actividad_economica').val(null).trigger('change');
-                    } else {
-                        console.warn(
-                            "No se recibieron actividades económicas o el array está vacío."
-                        );
+                    // Si tienes un helper global ya hecho, úsalo:
+                    if (typeof window.aplicarActividadesEconomicas === 'function') {
+                        window.aplicarActividadesEconomicas(acts);
+                    } else if ($('#actividadesEconomicas').length) {
+                        // fallback: multiselect con id #actividadesEconomicas
+                        $('#actividadesEconomicas').val(acts).trigger('change');
                     }
-                } else {
-                    console.warn(
-                        "No se encontraron actividades económicas en dato_tributario."
-                    );
-                }
+                    // mantener sincronizado el hidden
+                    $('#hiddenSelectedItems').val(Array.isArray(acts) ? acts.join(',') : '');
+                })();
 
-                console.log("Ejecutando cambio de botones");
-                console.log($("#ModalSocio").length);
-                console.log($("#btn_register_socio").length);
-                console.log($("#btn_update_socio").length);
+                // Botones del modal
                 $('#ModalSocio').find('#btn_register_socio').hide();
                 $('#ModalSocio').find('#btn_update_socio').show();
-
-                $.ajax({
-                    url: "{{ route('admin.get_cedulas_socio') }}",
-                    type: "GET",
-                    data: {
-                        socio_id: socioSelected
-                    },
-                    success: function(response) {
-                        let container = $("#cedula-container");
-                        container.empty(); // Limpiar la sección de documentos
-
-                        if (response.length === 0) {
-                            container.append(`<div class="row">
-                                                <div class="col-md-12">
-                                                    No hay Documentos cargados
-                                              </div>
-                                              </div>
-                                                <div class="row">
-                                                    <div class="col-md-12">
-                                                    &nbsp;
-                                                    </div>
-                                              </div>  
-                                            `);
-                        } else {
-                            /*container.append(`
-                            <div class="row"> 
-                                <div class="col-md-12">
-                                    ${response.length} Documento(s) cargado(s)
-                                </div>
-                            </div>
-                        `);*/
-
-                            response.forEach(item => {
-                                container.append(`
-                                    <div class="row">
-                                        <div class="col-md-12">
-                                            ${item.titulo}
-                                        </div>
-                                    </div>
-                                    <div class="row">
-                                        <div class="col-md-3">
-                                             &nbsp;
-                                        </div> 
-                                        <div class="col-md-6 boton-container boton-cedula">
-                                            <button type="button" class="btn btn-info" onclick="showFile('${item.id}')">Ver</button>
-                                        </div> 
-                                        <div class="col-md-4">
-                                             &nbsp;
-                                        </div>
-                                    </div> 
-                                    <div class="row">
-                                        <div class="col-md-12">
-                                            &nbsp;
-                                        </div>
-                                    </div>
-                                `);
-                            });
-                        }
-                    }
-                });
-
-                $.ajax({
-                    url: "{{ route('admin.get_fotos_socio') }}",
-                    type: "GET",
-                    data: {
-                        socio_id: socioSelected
-                    },
-                    success: function(response) {
-                        let container = $("#foto-container");
-                        container.empty(); // Limpiar la sección de documentos
-
-                        if (response.length === 0) {
-                            container.append(`<div class="row">
-                                                <div class="col-md-12">
-                                                    No hay Documentos cargados
-                                              </div>
-                                              </div>
-                                                <div class="row">
-                                                    <div class="col-md-12">
-                                                    &nbsp;
-                                                    </div>
-                                              </div>  
-                                            `);
-                        } else {
-                            /*container.append(`
-                            <div class="row"> 
-                                <div class="col-md-12">
-                                    ${response.length} Documento(s) cargado(s)
-                                </div>
-                            </div>
-                        `);*/
-
-                            response.forEach(item => {
-                                container.append(`
-                                    <div class="row">
-                                        <div class="col-md-12">
-                                            ${item.titulo}
-                                        </div>
-                                    </div>
-                                    <div class="row">
-                                        <div class="col-md-3">
-                                             &nbsp;
-                                        </div> 
-                                        <div class="col-md-6 boton-container boton-foto">
-                                            <button type="button" class="btn btn-info" onclick="showFile('${item.id}')">Ver</button>
-                                        </div> 
-                                        <div class="col-md-4">
-                                             &nbsp;
-                                        </div>
-                                    </div> 
-                                    <div class="row">
-                                        <div class="col-md-12">
-                                            &nbsp;
-                                        </div>
-                                    </div>
-                                `);
-                            });
-                        }
-                    }
-                });
-
-                $.ajax({
-                    url: "{{ route('admin.get_nombramientos_socio') }}",
-                    type: "GET",
-                    data: {
-                        socio_id: socioSelected
-                    },
-                    success: function(response) {
-                        let container = $("#nombramiento-container");
-                        container.empty(); // Limpiar la sección de documentos
-
-                        if (response.length === 0) {
-                            container.append(`<div class="row">
-                                                <div class="col-md-12">
-                                                    No hay Documentos cargados
-                                              </div>
-                                              </div>
-                                                <div class="row">
-                                                    <div class="col-md-12">
-                                                    &nbsp;
-                                                    </div>
-                                              </div>  
-                                            `);
-                        } else {
-                            /*container.append(`
-                            <div class="row"> 
-                                <div class="col-md-12">
-                                    ${response.length} Documento(s) cargado(s)
-                                </div>
-                            </div>
-                        `);*/
-
-                            response.forEach(item => {
-                                container.append(`
-                                    <div class="row">
-                                        <div class="col-md-12">
-                                            ${item.titulo}
-                                        </div>
-                                    </div>
-                                    <div class="row">
-                                        <div class="col-md-3">
-                                             &nbsp;
-                                        </div> 
-                                        <div class="col-md-6 boton-container boton-nombramiento">
-                                            <button type="button" class="btn btn-info" onclick="showFile('${item.id}')">Ver</button>
-                                        </div> 
-                                        <div class="col-md-4">
-                                             &nbsp;
-                                        </div>
-                                    </div> 
-                                    <div class="row">
-                                        <div class="col-md-12">
-                                            &nbsp;
-                                        </div>
-                                    </div>
-                                `);
-                            });
-                        }
-                    }
-                });
-
-                $.ajax({
-                    url: "{{ route('admin.get_ruc_socio') }}",
-                    type: "GET",
-                    data: {
-                        socio_id: socioSelected
-                    },
-                    success: function(response) {
-                        let container = $("#ruc-container");
-                        container.empty(); // Limpiar la sección de documentos
-
-                        if (response.length === 0) {
-                            container.append(`<div class="row">
-                                                <div class="col-md-12">
-                                                    No hay Documentos cargados
-                                              </div>
-                                              </div>
-                                                <div class="row">
-                                                    <div class="col-md-12">
-                                                    &nbsp;
-                                                    </div>
-                                              </div>  
-                                            `);
-                        } else {
-                            /*container.append(`
-                            <div class="row"> 
-                                <div class="col-md-12">
-                                    ${response.length} Documento(s) cargado(s)
-                                </div>
-                            </div>
-                        `);*/
-
-                            response.forEach(item => {
-                                container.append(`
-                                    <div class="row">
-                                        <div class="col-md-12">
-                                            ${item.titulo}
-                                        </div>
-                                    </div>
-                                    <div class="row">
-                                        <div class="col-md-3">
-                                             &nbsp;
-                                        </div> 
-                                        <div class="col-md-6 boton-container boton-ruc">
-                                            <button type="button" class="btn btn-info" onclick="showFile('${item.id}')">Ver</button>
-                                        </div> 
-                                        <div class="col-md-4">
-                                             &nbsp;
-                                        </div>
-                                    </div> 
-                                    <div class="row">
-                                        <div class="col-md-12">
-                                            &nbsp;
-                                        </div>
-                                    </div>
-                                `);
-                            });
-                        }
-                    }
-                });
-
-
-                $.ajax({
-                    url: "{{ route('admin.get_varios_socio') }}",
-                    type: "GET",
-                    data: {
-                        socio_id: socioSelected
-                    },
-                    success: function(response) {
-                        let container = $("#varios-container");
-                        container.empty(); // Limpiar la sección de documentos
-
-                        if (response.length === 0) {
-                            container.append(`<div class="row">
-                                                <div class="col-md-12">
-                                                    No hay Documentos cargados
-                                              </div>
-                                              </div>
-                                                <div class="row">
-                                                    <div class="col-md-12">
-                                                    &nbsp;
-                                                    </div>
-                                              </div>  
-                                            `);
-                        } else {
-                            /*container.append(`
-                            <div class="row"> 
-                                <div class="col-md-12">
-                                    ${response.length} Documento(s) cargado(s)
-                                </div>
-                            </div>
-                        `);*/
-
-                            response.forEach(item => {
-                                container.append(`
-                                    <div class="row">
-                                        <div class="col-md-12">
-                                            ${item.titulo}
-                                        </div>
-                                    </div>
-                                    <div class="row">
-                                        <div class="col-md-3">
-                                             &nbsp;
-                                        </div> 
-                                        <div class="col-md-6 boton-container boton-varios">
-                                            <button type="button" class="btn btn-info" onclick="showFile('${item.id}')">Ver</button>
-                                        </div> 
-                                        <div class="col-md-4">
-                                             &nbsp;
-                                        </div>
-                                    </div> 
-                                    <div class="row">
-                                        <div class="col-md-12">
-                                            &nbsp;
-                                        </div>
-                                    </div>
-                                `);
-                            });
-                        }
-                    }
-                });
-
                 $('#btn_register_socio').hide();
                 $('#btn_update_socio').show();
 
+
+                // === ACTIVIDADES ECONÓMICAS: hidratar selección para edición ===
+                (function hydrateAEFromRow() {
+                    // Puede venir en data.datos_tributarios.actividades_economicas (JSON string) o en data.actividades_economicas
+                    let raw = (data.datos_tributarios && data.datos_tributarios
+                            .actividades_economicas) ?
+                        data.datos_tributarios.actividades_economicas :
+                        (data.actividades_economicas || '[]');
+
+                    let ids = [];
+                    try {
+                        ids = Array.isArray(raw) ? raw : JSON.parse(raw || '[]');
+                    } catch (e) {
+                        ids = [];
+                    }
+
+                    const $sel = $('#actividad_economica');
+
+                    // Limpia selección previa y marca las opciones existentes
+                    $sel.val(null).trigger('change');
+                    ids.forEach(id => {
+                        $sel.find(`option[value="${id}"]`).prop('selected', true);
+                    });
+
+                    // IMPORTANTE: el bind y el render de badges ya los haces en el hook 'shown.bs.modal'
+                    // (#ModalSocio.on('shown.bs.modal', ...) -> bindSocioAE() + renderBadgesFromSelectSocio())
+                    // Así que aquí solo aseguramos que las options queden 'selected' antes de abrir el modal.
+                })();
+
+
                 $('#ModalSocio').modal('show');
             });
-            
+
+
+            $('#btn_update_socio').off('click.socioUpdate').on('click.socioUpdate', function(e) {
+                e.preventDefault();
+
+                // 1) Validación
+                const tipo = String($('#tipo_personeria').val() ?? '');
+                let ok = true;
+                if (typeof validarRegistro === 'function') {
+                    try {
+                        ok = !!validarRegistro();
+                    } catch (err) {
+                        ok = false;
+                    }
+                }
+                if (!ok) {
+                    Swal.fire({
+                        icon: 'warning',
+                        title: 'Campos obligatorios incompletos',
+                        text: (tipo === '3') ?
+                            'Completa representante legal, fechas mercantiles y datos de contacto.' :
+                            (tipo === '2' ? 'Completa correo, teléfono y fecha de nacimiento.' :
+                                'Revisa los campos requeridos.'),
+                        confirmButtonText: 'Aceptar',
+                        allowOutsideClick: false
+                    });
+                    return;
+                }
+
+                // 2) Sincroniza actividades económicas al hidden
+                (function syncHiddenBeforeSubmit() {
+                    const badges = $('#selectedList .selected-item');
+                    let ids = badges.map((i, el) => {
+                        const raw = (el && el.dataset && el.dataset.id) ? el.dataset.id : ($(el)
+                            .attr('data-id') ?? $(el).data('id'));
+                        const n = parseInt(raw, 10);
+                        return Number.isFinite(n) ? n : null;
+                    }).get().filter(n => n !== null);
+                    if (!ids.length && $('#actividad_economica').length) {
+                        ids = ($('#actividad_economica').val() || []).map(v => parseInt(v, 10)).filter(
+                            Number.isFinite);
+                    }
+                    $('#hiddenSelectedItems').val(ids.join(','));
+                })();
+
+                // 3) Arma FormData (todo en scope local — NO global)
+                const formData = new FormData();
+
+                const commonFields = [
+                    'fecha_ingreso', 'tipo_personeria',
+                    // Identificación/razón social (se filtran abajo):
+                    'identificacion', 'identificacion_sin_ruc', 'razon_social', 'razon_social_nombre',
+                    // Comunes
+                    'fotoFile', 'estado_sri', 'tipo_regimen',
+                    'fecha_registro_sri', 'fecha_actualizacion_ruc', 'fecha_constitucion',
+                    'agente_retencion', 'contribuyente_especial',
+                    'pais', 'provincia', 'canton', 'parroquia', 'calle', 'manzana', 'numero',
+                    'interseccion', 'referencia', 'hiddenSelectedItems'
+                ];
+
+                const requiredFieldsJuridico = commonFields.concat([
+                    'cedula_representante', 'nombre_representante', 'apellido_representante',
+                    'telefono_representante', 'correo_representante', 'fecha_registro_mercantil',
+                    'vencimiento_nombramiento'
+                ]);
+
+                const requiredFieldsNaturalRuc = commonFields.concat([
+                    'correo', 'telefono', 'fecha_nacimiento'
+                ]);
+
+                const requiredFieldsNaturalSinRuc = commonFields.concat([
+                    'tipo_identificacion', 'identificacion_sin_ruc', 'razon_social_nombre'
+                ]);
+
+                let requiredFields = [];
+                if (tipo === '1') {
+                    requiredFields = requiredFieldsNaturalSinRuc;
+                } else if (tipo === '3') {
+                    requiredFields = requiredFieldsJuridico.concat(['identificacion', 'razon_social']);
+                } else {
+                    // tipo === '2'
+                    requiredFields = requiredFieldsNaturalRuc.concat(['identificacion', 'razon_social']);
+                }
+
+                requiredFields.forEach(field => {
+                    // Filtros por tipo (evita mandar campos que no aplican)
+                    if (tipo !== '1' && field === 'tipo_identificacion') return;
+                    if (tipo === '1' && field === 'identificacion') return;
+                    if (tipo !== '1' && field === 'identificacion_sin_ruc') return;
+                    if (tipo === '1' && field === 'razon_social') return;
+                    if (tipo !== '1' && field === 'razon_social_nombre') return;
+
+                    const $el = $('#' + field);
+                    if (!$el.length) return;
+                    const value = $el.val();
+                    if (value !== undefined && value !== null && String(value).trim() !== '') {
+                        formData.append(field, value);
+                    }
+                });
+
+                if ($('#fotoFile')[0] && $('#fotoFile')[0].files.length > 0) {
+                    formData.append('foto', $('#fotoFile')[0].files[0]);
+                }
+
+                formData.append('_token', '{{ csrf_token() }}');
+                formData.append('socio_id', socioSelected);
+
+                const loadingSwal = Swal.fire({
+                    target: document.getElementById('ModalSocio'),
+                    title: 'Cargando',
+                    text: 'Por favor espere',
+                    icon: 'info',
+                    allowOutsideClick: false,
+                    didOpen: () => Swal.showLoading()
+                });
+
+                $.ajax({
+                        url: "{{ route('admin.actualizar_socio') }}",
+                        type: "POST",
+                        data: formData,
+                        processData: false,
+                        contentType: false,
+                        headers: {
+                            'X-CSRF-TOKEN': $('meta[name="csrf-token"]').attr('content')
+                        }
+                    })
+                    .done(async (res) => {
+                        loadingSwal.close();
+                        await Swal.fire({
+                            target: document.getElementById('ModalSocio'),
+                            icon: 'success',
+                            title: 'Éxito',
+                            text: res.message,
+                            confirmButtonText: 'Aceptar',
+                            allowOutsideClick: false
+                        });
+                        table.ajax.reload(null, false);
+                        const img = document.getElementById('image-preview');
+                        if (img && img.src) img.src = img.src.split('?')[0] + '?noCache=' + Date
+                            .now();
+                        $('#ModalSocio').modal('hide');
+                    })
+                    .fail((xhr) => {
+                        loadingSwal.close();
+                        Swal.fire({
+                            target: document.getElementById('ModalSocio'),
+                            icon: 'error',
+                            title: 'Error',
+                            text: xhr.responseJSON?.message || 'Error al actualizar el socio.',
+                            confirmButtonText: 'Aceptar',
+                            allowOutsideClick: false
+                        });
+                        console.error('update error:', xhr);
+                    });
+            });
+
+
+            /*----------------------------------------------------
+              FLUJO DE ELIMINACION DE SOCIOS (SOFT DELETE)
+             ----------------------------------------------------*/
+
+
+            // Eliminar socio (solo en la cámara seleccionada)
+            $(document).on('click', '.delete-socio', async function() {
+                const $btn = $(this);
+                const socioId = $btn.data('id');
+                const idCamara = $('#camara').val(); // <-- el <select> de cámaras del listado
+
+                if (!idCamara) {
+                    await Swal.fire({
+                        icon: 'info',
+                        title: 'Seleccione una cámara',
+                        text: 'Para eliminar por cámara, primero elija una.',
+                        showConfirmButton: true,
+                        allowOutsideClick: false,
+                        confirmButtonText: 'Aceptar'
+                    });
+                    return;
+                }
+
+                const {
+                    value: motivoRaw,
+                    isConfirmed
+                } = await Swal.fire({
+                    title: '¿Está seguro de eliminar el socio en esta cámara?',
+                    text: 'Indíquenos el motivo de la eliminación',
+                    input: 'textarea',
+                    inputAttributes: {
+                        maxlength: '140',
+                        inputAutoTrim: true,
+                        inputAutoFocus: true,
+                        style: 'text-transform: uppercase;'
+                    },
+                    icon: 'warning',
+                    showCancelButton: true,
+                    confirmButtonColor: '#d33',
+                    cancelButtonColor: '#3085d6',
+                    confirmButtonText: 'Aceptar',
+                    cancelButtonText: 'Cancelar',
+                    allowOutsideClick: false
+                });
+
+                if (!isConfirmed) return;
+
+                const motivo = (motivoRaw || '').trim();
+                if (motivo.length < 3) {
+                    await Swal.fire({
+                        icon: 'info',
+                        title: 'Motivo requerido',
+                        text: 'El motivo debe tener al menos 3 caracteres.',
+                        showConfirmButton: true,
+                        allowOutsideClick: false,
+                        confirmButtonText: 'Aceptar'
+                    });
+                    return;
+                }
+
+                $btn.prop('disabled', true);
+
+                let loadingSwal = Swal.fire({
+                    title: 'Cargando',
+                    text: 'Por favor espere',
+                    icon: 'info',
+                    allowOutsideClick: false,
+                    didOpen: () => Swal.showLoading()
+                });
+
+                $.ajax({
+                        url: "{{ route('admin.eliminar_socio') }}",
+                        type: "POST",
+                        data: {
+                            socio_id: socioId,
+                            motivo: motivo.toUpperCase(),
+                            id_camara: idCamara,
+                            _token: '{{ csrf_token() }}'
+                        }
+                    })
+                    .done(async function(response) {
+                        loadingSwal.close();
+                        await Swal.fire({
+                            icon: 'success',
+                            title: 'Éxito',
+                            text: response.message ||
+                                'Socio eliminado de la cámara correctamente.',
+                            showConfirmButton: true,
+                            allowOutsideClick: false,
+                            confirmButtonText: 'Aceptar'
+                        });
+                        // Asumiendo que tu instancia DataTable se llama `table`
+                        if (window.table && typeof table.ajax?.reload === 'function') {
+                            table.ajax.reload(null, false);
+                        }
+                    })
+                    .fail(function(error) {
+                        loadingSwal.close();
+                        const msg = error?.responseJSON?.message ||
+                            "Error al eliminar el socio de la cámara.";
+                        Swal.fire({
+                            icon: 'error',
+                            title: 'Error',
+                            text: msg,
+                            showConfirmButton: true,
+                            allowOutsideClick: false,
+                            confirmButtonText: 'Aceptar'
+                        });
+                        console.error('Error al eliminar:', error);
+                    })
+                    .always(function() {
+                        $btn.prop('disabled', false);
+                    });
+            });
+
+
+
+
+
+
             $('#btn-more-info').on('click', function() {
                 let socio = socios.find(socio => socio.id == socioSelected);
                 let socioLogInsert = socio.logs.insert ?? [];
