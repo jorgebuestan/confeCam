@@ -75,8 +75,8 @@ Route::middleware(['auth', SetCurrentCamaraContext::class])->group(function () {
     Route::get('/get-parroquias', [FuncionesGeneralesController::class, 'get_parroquias'])->name('funciones_generales.get_parroquias');
 
     // Route::get('/get-obligaciones-camaras', [FuncionesGeneralesController::class, 'get_obligaciones_camara'])->name('funciones_generales.get_obligaciones_camara');
-     Route::get('/get-obligaciones-socios', [FuncionesGeneralesController::class, 'get_obligaciones_socio'])->name('funciones_generales.get_obligaciones_socio');
-     Route::get('/get-camaras-socios', [FuncionesGeneralesController::class, 'get_socios_por_camara'])->name('funciones_generales.get_socios_por_camara');
+    Route::get('/get-obligaciones-socios', [FuncionesGeneralesController::class, 'get_obligaciones_socio'])->name('funciones_generales.get_obligaciones_socio');
+    Route::get('/get-camaras-socios', [FuncionesGeneralesController::class, 'get_socios_por_camara'])->name('funciones_generales.get_socios_por_camara');
 
     Route::get('/get-establecimientos-camara', [FuncionesGeneralesController::class, 'get_establecimientos_camara'])->name('funciones_generales.get_establecimientos_camara');
     Route::get('/get-entidades-establecimiento', [FuncionesGeneralesController::class, 'get_entidades_establecimientos'])->name('funciones_generales.get_entidades_establecimientos');
@@ -276,19 +276,41 @@ Route::middleware(['auth', SetCurrentCamaraContext::class])->group(function () {
               MODULO SOCIOS - SUBMODULO MANTENIMIENTO
        ----------------------------------------------------*/
 
-       //Maestro de Socios
-        Route::get('/administrador/maestro_socios', [SocioController::class, 'maestro_socios'])->name('admin.maestro_socios');
-        Route::get('/administrador/obtener_listado_socios', [SocioController::class, 'obtener_listado_socios'])->name('admin.obtener_listado_socios');
-        Route::post('/administrador/registrar_socio', [SocioController::class, 'registrar_socio'])->name('admin.registrar_socio');
-        Route::post('/administrador/actualizar_socio', [SocioController::class, 'modificar_socio'])->name('admin.actualizar_socio');
-        Route::post('/administrador/eliminar_socio', [SocioController::class, 'eliminar_socio'])->name('admin.eliminar_socio');
+    //Maestro de Socios
+    Route::get('/administrador/maestro_socios', [SocioController::class, 'maestro_socios'])->name('admin.maestro_socios');
+    Route::get('/administrador/obtener_listado_socios', [SocioController::class, 'obtener_listado_socios'])->name('admin.obtener_listado_socios');
+    Route::post('/administrador/registrar_socio', [SocioController::class, 'registrar_socio'])->name('admin.registrar_socio');
+    Route::post('/administrador/actualizar_socio', [SocioController::class, 'modificar_socio'])->name('admin.actualizar_socio');
+    Route::post('/administrador/eliminar_socio', [SocioController::class, 'eliminar_socio'])->name('admin.eliminar_socio');
 
-        Route::get('administrador/socios/precheck', [SocioController::class, 'precheck_identificacion'])->name('admin.socios.precheck');
-
-
+    Route::get('administrador/socios/precheck', [SocioController::class, 'precheck_identificacion'])->name('admin.socios.precheck');
 
 
+    /*----------------------------------------------------
+              MODULO SOCIOS - MANEJO DE DOCUMENTOS POR SOCIO
+       ----------------------------------------------------*/
 
+    //Para manejo de Documentos por Socio
+    Route::get('/administrador/socio/documentos/{id}', [DocumentoSocioController::class, 'documentos_socio'])->name('admin.documentos_socio');
+    Route::post('/administrador/socio/documentos/registrar_documento', [DocumentoSocioController::class, 'registrar_documento_socio'])->name('admin.registrar_documento_socio');
+    Route::get('/administrador/socio/file/ver/{id}', [DocumentoSocioController::class, 'ver_doc_socio'])->name('admin.ver_doc_socio');
+    Route::post('/administrador/socio/file/eliminar/{id}', [DocumentoSocioController::class, 'eliminar_archivo_socio'])->name('admin.eliminar_archivo_socio');
+
+    // Route::get('/administrador/socio/archivos/get_cedulas_socio', [DocumentoSocioController::class, 'get_cedulas_socio'])->name('admin.get_cedulas_socio');
+    // Route::get('/administrador/socio/archivos/get_fotos_socio', [DocumentoSocioController::class, 'get_fotos_socio'])->name('admin.get_fotos_socio');
+    // Route::get('/administrador/socio/archivos/get_nombramientos_socio', [DocumentoSocioController::class, 'get_nombramientos_socio'])->name('admin.get_nombramientos_socio');
+    // Route::get('/administrador/socio/archivos/get_ruc_socio', [DocumentoSocioController::class, 'get_ruc_socio'])->name('admin.get_ruc_socio');
+    // Route::get('/administrador/socio/archivos/get_varios_socio', [DocumentoSocioController::class, 'get_varios_socio'])->name('admin.get_varios_socio');
+
+
+    /*----------------------------------------------------
+             MODULO SOCIOS - SUBMODULO SOLICITUDES
+       ----------------------------------------------------*/
+
+     //Manejo de Solicitudes de Nuevos Socios
+        Route::get('/administrador/maestro_solicitudes', [SolicitudController::class, 'index'])->name('admin.maestro_solicitudes');
+        Route::get('/administrador/obtener_listado_solicitudes', [SolicitudController::class, 'obtener_listado_solicitudes'])->name('admin.obtener_listado_solicitudes');
+        Route::get('/administrador/solicitud/detalle/{id}', [SolicitudController::class, 'detalle_solicitud'])->name('admin.detalle_solicitud');
 
 
 
@@ -407,12 +429,7 @@ Route::middleware(['auth', SetCurrentCamaraContext::class])->group(function () {
         Route::post('/camara/archivos/guardar_archivo_socio', [ArchivoObligacionSocioController::class, 'guardar_archivo_socio'])->name('socio.guardar_archivo_socio');
     });
 
-    //Manejo de Solicitudes de Nuevos Socios
-    Route::middleware(['auth', 'can:Socios - Ver Solicitudes'])->group(function () {
-        Route::get('/administrador/maestro_solicitudes', [SolicitudController::class, 'index'])->name('admin.maestro_solicitudes');
-        Route::get('/administrador/obtener_listado_solicitudes', [SolicitudController::class, 'obtener_listado_solicitudes'])->name('admin.obtener_listado_solicitudes');
-        Route::get('/administrador/solicitud/detalle/{id}', [SolicitudController::class, 'detalle_solicitud'])->name('admin.detalle_solicitud');
-    });
+   
 
 
 
@@ -425,19 +442,6 @@ Route::middleware(['auth', SetCurrentCamaraContext::class])->group(function () {
         Route::get('/administrador/obligacion_establecimiento_socio/detalle/{id}', [EstablecimientoSocioObligacionController::class, 'detalle_obligacion_establecimiento_socio'])->name('admin.detalle_obligacion_establecimiento_socio');
         Route::post('/administrador/obligacion_socio/modificar_obligacion_establecimiento', [EstablecimientoSocioObligacionController::class, 'modificar_obligacion_establecimiento_socio'])->name('admin.modificar_obligacion_establecimiento_socio');
     });
-
-
-    //Para manejo de Documentos por Socio
-    Route::get('/administrador/socio/documentos/{id}', [DocumentoSocioController::class, 'documentos_socio'])->name('admin.documentos_socio');
-    Route::post('/administrador/socio/documentos/registrar_documento', [DocumentoSocioController::class, 'registrar_documento_socio'])->name('admin.registrar_documento_socio');
-    Route::get('/administrador/socio/file/ver/{id}', [DocumentoSocioController::class, 'ver_doc_socio'])->name('admin.ver_doc_socio');
-    Route::get('/administrador/socio/file/eliminar/{id}', [DocumentoSocioController::class, 'eliminar_archivo_socio'])->name('admin.eliminar_archivo_socio');
-
-    Route::get('/administrador/socio/archivos/get_cedulas_socio', [DocumentoSocioController::class, 'get_cedulas_socio'])->name('admin.get_cedulas_socio');
-    Route::get('/administrador/socio/archivos/get_fotos_socio', [DocumentoSocioController::class, 'get_fotos_socio'])->name('admin.get_fotos_socio');
-    Route::get('/administrador/socio/archivos/get_nombramientos_socio', [DocumentoSocioController::class, 'get_nombramientos_socio'])->name('admin.get_nombramientos_socio');
-    Route::get('/administrador/socio/archivos/get_ruc_socio', [DocumentoSocioController::class, 'get_ruc_socio'])->name('admin.get_ruc_socio');
-    Route::get('/administrador/socio/archivos/get_varios_socio', [DocumentoSocioController::class, 'get_varios_socio'])->name('admin.get_varios_socio');
 });
 
 require __DIR__ . '/auth.php';

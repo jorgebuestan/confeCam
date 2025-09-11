@@ -5,6 +5,7 @@ namespace App\Policies;
 use App\Models\User;
 use App\Models\Socio;
 use Illuminate\Support\Facades\DB;
+use App\Models\DocumentoSocio;
 
 class SocioPolicy
 {
@@ -94,6 +95,35 @@ class SocioPolicy
             $this->puedeAccederCamara($user, $idCamara)
         );
     }
+
+    /**
+     * Eliminar (soft) un archivo de un socio.
+     * Requisitos:
+     *  - Permisos: Acceder_Archivos y Eliminar
+     *  - Y pertenecer a una cámara accesible, salvo Superadmin / Ver Todas.
+     */
+    public function deleteFile(User $user, DocumentoSocio $doc): bool
+    {
+        // Permisos específicos del submódulo
+        if (!$user->can('Socios - Mantenimiento - Acceder_Archivos')) return false;
+        if (!$user->can('Socios - Mantenimiento - Eliminar')) return false;
+
+        // Superadmin o permiso de ver todas las cámaras => OK
+        if ($user->hasRole('Superadministrador') || $user->can('Camaras - Modulo - Ver Todas')) {
+            return true;
+        }
+
+        // Cámaras del usuario
+        $accesibles = $this->userCamaraIds($user);
+        if ($accesibles->isEmpty()) return false;
+
+        // ¿El socio (dueño del documento) está en alguna cámara accesible?
+        return DB::table('camaras_socios')
+            ->where('id_socio', $doc->id_socio)
+            ->whereIn('id_camara', $accesibles->all())
+            ->exists();
+    }
+
 
     /* ----------------- Helpers ----------------- */
 

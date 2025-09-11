@@ -133,6 +133,12 @@
             </section>
         </div>
     </div>
+
+
+
+
+
+    
     <div class="container">
     <form enctype="multipart/form-data" class="modal fade" id="ModalSocio" tabindex="-1"
             aria-labelledby="ModalSocioLabel" aria-hidden="true">

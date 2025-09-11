@@ -101,7 +101,7 @@
                                 <li><a href="{{ route('admin.maestro_socios') }}"
                                         class="block text-gray-300 hover:text-white">Mantenimiento de Socios</a></li>
                             @endcan
-                            @can('Socios - Ver Solicitudes')
+                            @can('Socios - Solicitudes - Ver')
                                 <li><a href="{{ route('admin.maestro_solicitudes') }}"
                                         class="block text-gray-300 hover:text-white">Ver Solicitudes</a></li>
                             @endcan

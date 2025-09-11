@@ -675,45 +675,13 @@
     </div>
 
 
-    {{-- <script src="https://code.jquery.com/jquery-3.5.1.slim.min.js"></script>
-    <script src="https://cdn.jsdelivr.net/npm/bootstrap@4.5.3/dist/js/bootstrap.bundle.min.js"></script>
-    <script src="https://code.jquery.com/jquery-1.11.1.min.js"></script>
-    <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script> --}}
-
-
     <script>
-        function showFile(id) {
-            $.ajax({
-                url: "{{ url('/administrador/socio/file/ver/') }}/" + id,
-                type: "GET",
-                dataType: "html",
-                contentType: false,
-                processData: false
-            }).done(function(res) {
-                console.log("Respuesta AJAX:", res);
-
-                try {
-                    let response = JSON.parse(res);
-                    console.log("Objeto parseado:", response);
-
-                    if (response.response && response.response.url) {
-                        let fileUrl = "{{ env('APP_URL') }}/storage/" + response.response.url;
-                        console.log("Abriendo archivo en:", fileUrl);
-                        window.open(fileUrl, '_blank');
-                    } else {
-                        alert("No se pudo cargar el archivo.");
-                    }
-                } catch (e) {
-                    console.error("Error al parsear JSON:", e, res);
-                    alert("Error en la respuesta del servidor.");
-                }
-            }).fail(function(error) {
-                console.error("Error en la petición AJAX:", error);
-                alert("Error al obtener el archivo.");
-            });
-        }
+        $(document).on('click', '.btn-archivos', function() {
+            const id = $(this).data('id');
+            const url = "{{ route('admin.documentos_socio', ['id' => '__ID__']) }}".replace('__ID__', id);
+            window.location.href = url;
+        });
     </script>
-
 
     <script>
         $(document).ready(function() {
@@ -1512,10 +1480,36 @@
                      (VERIFICA ANTES SI EL REGISTRO YA EXISTE EN OTRA CAMARA)
                  -----------------------------------------------------------*/
 
-            $("#btn_register_socio").click(function() {
-                if (!validarRegistro()) {
-                    return;
-                }
+            /* ========== Helpers reutilizables ========== */
+            function showLoader(targetId) {
+                Swal.fire({
+                    target: targetId ? document.getElementById(targetId) : undefined,
+                    title: 'Procesando...',
+                    html: 'Por favor espere',
+                    allowOutsideClick: false,
+                    didOpen: () => Swal.showLoading()
+                });
+            }
+
+            function hideLoader() {
+                Swal.close();
+            }
+
+            function postRegistrarSocio(fd) {
+                return $.ajax({
+                    url: "{{ route('admin.registrar_socio') }}",
+                    type: "POST",
+                    data: fd,
+                    dataType: 'json',
+                    cache: false,
+                    processData: false,
+                    contentType: false
+                });
+            }
+
+            /* ========== Click Registrar ========== */
+            $("#btn_register_socio").off('click.sociosCreate').on('click.sociosCreate', function() {
+                if (!validarRegistro()) return;
 
                 const idCamara = String($('#camara').val() ?? '').trim();
                 if (!idCamara) {
@@ -1528,7 +1522,7 @@
                     return;
                 }
 
-                // Detecta identificación según tipo de personería
+                // Detectar identificación según personería
                 const tipo_personeria = String($('#tipo_personeria').val() ?? '');
                 const identificacion = (tipo_personeria === '1') ?
                     String($('#identificacion_sin_ruc').val() ?? '').trim() :
@@ -1544,113 +1538,165 @@
                     return;
                 }
 
-                // Precheck antes de enviar
+                // === Precheck (existe / cámara actual / otras cámaras) ===
                 $.ajax({
-                    url: "{{ route('admin.socios.precheck') }}",
-                    type: "GET",
-                    data: {
-                        identificacion: identificacion,
-                        id_camara: idCamara
-                    },
-                    dataType: 'json'
-                }).done(function(res) {
-                    // Caso 1: NO existe => continuar con tu flujo de creación normal
-                    if (!res.exists) {
-                        enviarCreacion
-                            (); // función (debajo) que contiene tu código original de envío
-                        return;
-                    }
-
-                    // Caso 2: Existe y YA está en esta cámara
-                    if (res.ya_en_camara) {
-                        Swal.fire({
-                            icon: 'info',
-                            title: 'Ya afiliado',
-                            text: 'El socio ya se encuentra afiliado en esta cámara.',
-                            confirmButtonText: 'Aceptar'
-                        });
-                        return;
-                    }
-
-                    // Caso 3: Existe en OTRA(s) cámara(s) => confirmar vinculación
-                    const camTxt = res.camaras_texto || 'otra cámara';
-                    Swal.fire({
-                        icon: 'question',
-                        title: 'Socio ya existe',
-                        html: `El socio se encuentra afiliado en la(s) cámara(s): <b>${camTxt}</b>.<br><br>¿Desea usar los datos para este registro?`,
-                        showCancelButton: true,
-                        confirmButtonText: 'Aceptar',
-                        cancelButtonText: 'Cancelar',
-                        reverseButtons: true,
-                    }).then(function(result) {
-                        if (!result.isConfirmed) {
-                            return; // usuario canceló
+                        url: "{{ route('admin.socios.precheck') }}",
+                        type: "GET",
+                        data: {
+                            identificacion: identificacion,
+                            id_camara: idCamara
+                        },
+                        dataType: 'json'
+                    })
+                    .done(function(res) {
+                        if (!res.exists) {
+                            enviarCreacion();
+                            return;
                         }
 
-                        // Vincular existente: enviamos solo banderas mínimas
-                        const fd = new FormData();
-                        fd.append('_token', '{{ csrf_token() }}');
-                        fd.append('id_camara', idCamara);
-                        fd.append('vincular_existente', '1');
-                        fd.append('socio_id', res.socio_id);
-                        fd.append('fecha_ingreso', $('#fecha_ingreso')
-                            .val()); // formato d/m/Y
-
-                        Swal.fire({
-                            title: 'Procesando...',
-                            html: 'Por favor espere',
-                            allowOutsideClick: false,
-                            didOpen: () => Swal.showLoading(),
-                        });
-
-                        $.ajax({
-                            url: "{{ route('admin.registrar_socio') }}",
-                            type: "POST",
-                            data: fd,
-                            dataType: 'json',
-                            cache: false,
-                            processData: false,
-                            contentType: false,
-                        }).done(async function(response) {
-                            await Swal.fire({
-                                icon: 'success',
-                                title: 'Éxito',
-                                text: response.message ||
-                                    'Socio vinculado correctamente.',
-                                confirmButtonText: 'Aceptar',
-                                allowOutsideClick: false
-                            });
-                            $('#ModalSocio').modal('hide');
-                            table.ajax.reload(null, false);
-                        }).fail(function(error) {
+                        // a) Ya activo en esta cámara
+                        if (res.ya_en_camara === true) {
                             Swal.fire({
-                                icon: 'error',
-                                title: 'Error',
-                                text: error.responseJSON?.message ||
-                                    'No se pudo vincular el socio.',
-                                confirmButtonText: 'Aceptar',
-                                allowOutsideClick: false
+                                icon: 'info',
+                                title: 'Ya afiliado',
+                                text: 'El socio ya se encuentra afiliado y activo en esta cámara.',
+                                confirmButtonText: 'Aceptar'
                             });
-                            console.error('Error al vincular el socio: ', error);
+                            return;
+                        }
+
+                        // b) Existe pero INACTIVO en esta cámara -> reactivar directamente por "vincular_existente"
+                        if (res.inactiva_en_camara === true) {
+                            Swal.fire({
+                                icon: 'question',
+                                title: 'Socio inactivo',
+                                text: 'El socio existe pero está inactivo en esta cámara. ¿Desea reactivarlo?',
+                                showCancelButton: true,
+                                confirmButtonText: 'Aceptar',
+                                cancelButtonText: 'Cancelar',
+                                reverseButtons: true
+                            }).then(function(r) {
+                                if (!r.isConfirmed) return;
+
+                                const fd = new FormData();
+                                fd.append('_token', '{{ csrf_token() }}');
+                                fd.append('id_camara', idCamara);
+                                fd.append('vincular_existente', '1');
+                                fd.append('socio_id', res.socio_id);
+                                fd.append('fecha_ingreso', $('#fecha_ingreso').val()); // d/m/Y
+
+                                Swal.fire({
+                                    title: 'Procesando...',
+                                    allowOutsideClick: false,
+                                    didOpen: () => Swal.showLoading()
+                                });
+
+                                $.ajax({
+                                        url: "{{ route('admin.registrar_socio') }}",
+                                        type: "POST",
+                                        data: fd,
+                                        dataType: 'json',
+                                        cache: false,
+                                        processData: false,
+                                        contentType: false,
+                                    })
+                                    .done(async function(resp) {
+                                        await Swal.fire({
+                                            icon: 'success',
+                                            title: 'Éxito',
+                                            text: resp.message ||
+                                                'Socio reactivado.',
+                                            confirmButtonText: 'Aceptar'
+                                        });
+                                        $('#ModalSocio').modal('hide');
+                                        table.ajax.reload(null, false);
+                                    })
+                                    .fail(function(err) {
+                                        Swal.fire({
+                                            icon: 'error',
+                                            title: 'Error',
+                                            text: err.responseJSON?.message ||
+                                                'No se pudo reactivar el socio.'
+                                        });
+                                        console.error(err);
+                                    });
+                            });
+                            return;
+                        }
+
+                        // c) Existe en otras cámaras (no en la actual) -> tu confirmación de "usar datos"
+                        const camTxt = (res.camaras_activas_texto || res.camaras_inactivas_texto ||
+                            'otra cámara');
+                        Swal.fire({
+                            icon: 'question',
+                            title: 'Socio ya existe',
+                            html: `El socio se encuentra afiliado en: <b>${camTxt}</b>.<br><br>¿Desea usar los datos para esta cámara?`,
+                            showCancelButton: true,
+                            confirmButtonText: 'Aceptar',
+                            cancelButtonText: 'Cancelar',
+                            reverseButtons: true,
+                        }).then(function(result) {
+                            if (!result.isConfirmed) return;
+
+                            const fd = new FormData();
+                            fd.append('_token', '{{ csrf_token() }}');
+                            fd.append('id_camara', idCamara);
+                            fd.append('vincular_existente', '1');
+                            fd.append('socio_id', res.socio_id);
+                            fd.append('fecha_ingreso', $('#fecha_ingreso').val());
+
+                            Swal.fire({
+                                title: 'Procesando...',
+                                allowOutsideClick: false,
+                                didOpen: () => Swal.showLoading()
+                            });
+
+                            $.ajax({
+                                    url: "{{ route('admin.registrar_socio') }}",
+                                    type: "POST",
+                                    data: fd,
+                                    dataType: 'json',
+                                    cache: false,
+                                    processData: false,
+                                    contentType: false,
+                                })
+                                .done(async function(resp) {
+                                    await Swal.fire({
+                                        icon: 'success',
+                                        title: 'Éxito',
+                                        text: resp.message ||
+                                            'Socio vinculado correctamente.',
+                                        confirmButtonText: 'Aceptar'
+                                    });
+                                    $('#ModalSocio').modal('hide');
+                                    table.ajax.reload(null, false);
+                                })
+                                .fail(function(err) {
+                                    Swal.fire({
+                                        icon: 'error',
+                                        title: 'Error',
+                                        text: err.responseJSON?.message ||
+                                            'No se pudo vincular el socio.'
+                                    });
+                                    console.error(err);
+                                });
+                        });
+                    })
+                    .fail(function(error) {
+                        Swal.fire({
+                            icon: 'error',
+                            title: 'Error',
+                            text: error.responseJSON?.message ||
+                                'No se pudo validar la identificación.',
+                            confirmButtonText: 'Aceptar',
+                            allowOutsideClick: false
                         });
                     });
 
-                }).fail(function(error) {
-                    Swal.fire({
-                        icon: 'error',
-                        title: 'Error',
-                        text: error.responseJSON?.message ||
-                            'No se pudo validar la identificación.',
-                        confirmButtonText: 'Aceptar',
-                        allowOutsideClick: false
-                    });
-                });
 
-                // ======= Flujo original de creación, encapsulado en función =======
+                /* ======= Envío de creación (normal) ======= */
                 function enviarCreacion() {
-                    let formData = new FormData();
-                    const data = {};
-
+                    const formData = new FormData();
                     const commonFields = [
                         'fecha_ingreso', 'tipo_identificacion', 'tipo_personeria', 'identificacion',
                         'identificacion_sin_ruc', 'fotoFile', 'razon_social', 'estado_sri',
@@ -1660,85 +1706,163 @@
                         'provincia', 'canton', 'parroquia', 'calle', 'manzana', 'numero',
                         'interseccion', 'referencia', 'hiddenSelectedItems'
                     ];
-
                     const requiredFieldsJuridico = commonFields.concat([
                         'cedula_representante', 'nombre_representante', 'apellido_representante',
                         'telefono_representante', 'correo_representante',
-                        'fecha_registro_mercantil',
-                        'vencimiento_nombramiento'
+                        'fecha_registro_mercantil', 'vencimiento_nombramiento'
                     ]);
                     const requiredFieldsNaturalRuc = commonFields.concat([
                         'correo', 'telefono', 'fecha_nacimiento'
                     ]);
 
-                    let requiredFields = ($('#tipo_personeria').val() == 3) ?
-                        requiredFieldsJuridico :
+                    const req = ($('#tipo_personeria').val() == 3) ? requiredFieldsJuridico :
                         requiredFieldsNaturalRuc;
+                    req.forEach(f => formData.append(f, $(`#${f}`).val()));
 
-                    requiredFields.forEach(field => {
-                        const value = $(`#${field}`).val();
-                        if (value) {
-                            data[field] = value;
-                        }
-                        formData.append(field, value);
-                    });
-
-                    // Foto
                     if ($('#fotoFile')[0]?.files?.length > 0) {
                         formData.append('foto', $('#fotoFile')[0].files[0]);
                     }
-
-                    // Token + cámara
                     formData.append('_token', '{{ csrf_token() }}');
                     formData.append('id_camara', idCamara);
 
-                    Swal.fire({
-                        target: document.getElementById('ModalSocio'),
-                        title: 'Procesando...',
-                        html: 'Por favor espere',
-                        allowOutsideClick: false,
-                        didOpen: () => {
-                            Swal.showLoading();
-                        }
-                    });
+                    showLoader('ModalSocio');
+                    postRegistrarSocio(formData)
+                        .done(async function(response) {
+                            hideLoader();
+                            await Swal.fire({
+                                target: document.getElementById('ModalSocio'),
+                                icon: 'success',
+                                title: 'Éxito',
+                                text: response.message,
+                                confirmButtonText: 'Aceptar',
+                                allowOutsideClick: false
+                            });
+                            $('#ModalSocio').modal('hide');
+                            table.ajax.reload(null, false);
+                        })
+                        .fail(async function(error) {
+                            hideLoader();
+                            const j = error.responseJSON || {};
 
-                    $.ajax({
-                        url: "{{ route('admin.registrar_socio') }}",
-                        type: "POST",
-                        data: formData,
-                        dataType: 'json',
-                        cache: false,
-                        processData: false,
-                        contentType: false,
-                    }).done(async function(response) {
-                        await Swal.fire({
-                            target: document.getElementById('ModalSocio'),
-                            icon: 'success',
-                            title: 'Éxito',
-                            text: response.message,
-                            showConfirmButton: true,
-                            allowOutsideClick: false,
-                            confirmButtonText: 'Aceptar',
+                            // A) Inactivo en esta cámara -> confirmar reactivación y reintentar
+                            if (error.status === 409 && j.code === 'INACTIVE_IN_CAMARA') {
+                                const r = await Swal.fire({
+                                    target: document.getElementById('ModalSocio'),
+                                    icon: 'question',
+                                    title: 'Socio inactivo en esta cámara',
+                                    text: j.message ||
+                                        'El socio existe pero está inactivo en esta cámara. ¿Desea reactivarlo?',
+                                    showCancelButton: true,
+                                    confirmButtonText: 'Reactivar',
+                                    cancelButtonText: 'Cancelar',
+                                    allowOutsideClick: false
+                                });
+                                if (!r.isConfirmed) return;
+
+                                formData.set('confirm_reactivate', '1');
+                                if (j.socio_id) formData.set('socio_id', String(j.socio_id));
+
+                                showLoader('ModalSocio');
+                                postRegistrarSocio(formData)
+                                    .done(async function(resp2) {
+                                        hideLoader();
+                                        await Swal.fire({
+                                            target: document.getElementById(
+                                                'ModalSocio'),
+                                            icon: 'success',
+                                            title: 'Éxito',
+                                            text: resp2.message ||
+                                                'Socio reactivado.',
+                                            confirmButtonText: 'Aceptar',
+                                            allowOutsideClick: false
+                                        });
+                                        $('#ModalSocio').modal('hide');
+                                        table.ajax.reload(null, false);
+                                    })
+                                    .fail(function(err2) {
+                                        hideLoader();
+                                        Swal.fire({
+                                            target: document.getElementById(
+                                                'ModalSocio'),
+                                            icon: 'error',
+                                            title: 'Error',
+                                            text: err2.responseJSON?.message ||
+                                                'No se pudo reactivar el socio.',
+                                            confirmButtonText: 'Aceptar',
+                                            allowOutsideClick: false
+                                        });
+                                    });
+                                return;
+                            }
+
+                            // B) Existe global pero no en esta cámara (por si no pasó por precheck)
+                            if (error.status === 409 && j.code === 'EXISTS_GLOBAL') {
+                                const r = await Swal.fire({
+                                    target: document.getElementById('ModalSocio'),
+                                    icon: 'question',
+                                    title: 'Socio ya existe',
+                                    text: j.message ||
+                                        'El socio existe en el sistema. ¿Desea usar sus datos para esta cámara?',
+                                    showCancelButton: true,
+                                    confirmButtonText: 'Usar datos',
+                                    cancelButtonText: 'Cancelar',
+                                    allowOutsideClick: false
+                                });
+                                if (!r.isConfirmed) return;
+
+                                const fd = new FormData();
+                                fd.append('_token', '{{ csrf_token() }}');
+                                fd.append('id_camara', idCamara);
+                                fd.append('vincular_existente', '1');
+                                fd.append('socio_id', String(j.socio_id));
+                                fd.append('fecha_ingreso', $('#fecha_ingreso').val()); // d/m/Y
+
+                                showLoader('ModalSocio');
+                                postRegistrarSocio(fd)
+                                    .done(async function(resp2) {
+                                        hideLoader();
+                                        await Swal.fire({
+                                            target: document.getElementById(
+                                                'ModalSocio'),
+                                            icon: 'success',
+                                            title: 'Éxito',
+                                            text: resp2.message ||
+                                                'Socio vinculado correctamente.',
+                                            confirmButtonText: 'Aceptar',
+                                            allowOutsideClick: false
+                                        });
+                                        $('#ModalSocio').modal('hide');
+                                        table.ajax.reload(null, false);
+                                    })
+                                    .fail(function(err2) {
+                                        hideLoader();
+                                        Swal.fire({
+                                            target: document.getElementById(
+                                                'ModalSocio'),
+                                            icon: 'error',
+                                            title: 'Error',
+                                            text: err2.responseJSON?.message ||
+                                                'No se pudo vincular el socio.',
+                                            confirmButtonText: 'Aceptar',
+                                            allowOutsideClick: false
+                                        });
+                                    });
+                                return;
+                            }
+
+                            // C) Error genérico
+                            Swal.fire({
+                                target: document.getElementById('ModalSocio'),
+                                icon: 'error',
+                                title: 'Error',
+                                text: j.message || "Error al registrar el socio.",
+                                confirmButtonText: 'Aceptar',
+                                allowOutsideClick: false
+                            });
+                            console.error("Error al registrar el socio: ", error);
                         });
-                        $('#ModalSocio').modal('hide');
-                        table.ajax.reload(null, false);
-                    }).fail(function(error) {
-                        Swal.fire({
-                            target: document.getElementById('ModalSocio'),
-                            icon: 'error',
-                            title: 'Error',
-                            text: error.responseJSON?.message ||
-                                "Error al registrar el socio.",
-                            showConfirmButton: true,
-                            allowOutsideClick: false,
-                            confirmButtonText: 'Aceptar',
-                        });
-                        console.error("Error al registrar el socio: ", error);
-                    });
                 }
             });
-
-
             /*----------------------------------------------------
              FLUJO DE EDICION DE SOCIOS (INCLUYE LLENADO DEL MODAL)
             ----------------------------------------------------*/

@@ -251,9 +251,10 @@ class SocioController extends Controller
 
                 $btns = '<div class="d-flex justify-content-center align-items-center flex-wrap gap-2">';
                 if ($canFiles) {
-                    $btns .= '<button type="button" class="btn btn-outline-primary btn-sm rounded-pill"'
-                        .  ' title="Archivos" onclick="window.open(\'' . route('admin.documentos_socio', ['id' => $socio->id]) . '\', \'_blank\')">'
-                        .  '&nbsp;<i class="fas fa-file"></i>&nbsp;</button>';
+                    $btns .= '<button type="button" class="btn btn-outline-primary btn-sm rounded-pill btn-archivos"'
+                        .  ' title="Archivos" data-id="' . $socio->id . '">'
+                        .  '&nbsp;<i class="fas fa-file"></i>&nbsp;'
+                        .  '</button>';
                 }
                 if ($canEdit) {
                     $btns .= '<button type="button" class="btn btn-outline-warning btn-sm rounded-pill edit-modal"'
@@ -324,7 +325,7 @@ class SocioController extends Controller
         ]);
 
         $ident = trim($request->input('identificacion'));
-        $idCam = $request->integer('id_camara');
+        $idCam = (int) $request->input('id_camara');
 
         $socio = Socio::where('identificacion', $ident)->first();
 
@@ -332,25 +333,38 @@ class SocioController extends Controller
             return response()->json(['exists' => false]);
         }
 
-        // Cám. donde ya está afiliado
-        $camaras = DB::table('camaras')
-            ->join('camaras_socios as cs', 'cs.id_camara', '=', 'camaras.id')
+        // Trae las cámaras con el estado del pivot
+        $rows = DB::table('camaras_socios as cs')
+            ->join('camaras', 'camaras.id', '=', 'cs.id_camara')
             ->where('cs.id_socio', $socio->id)
-            ->pluck('camaras.razon_social', 'camaras.id');
+            ->select('camaras.id', 'camaras.razon_social', 'cs.estado')
+            ->get();
 
-        $yaEnCamara = false;
+        $activos   = $rows->where('estado', 1);
+        $inactivos = $rows->where('estado', 0);
+
+        $yaEnCamaraActivo   = false;
+        $yaEnCamaraInactivo = false;
+
         if ($idCam) {
-            $yaEnCamara = $camaras->keys()->contains($idCam);
+            $enEsta = $rows->firstWhere('id', $idCam);
+            if ($enEsta) {
+                $yaEnCamaraActivo   = ((int)$enEsta->estado === 1);
+                $yaEnCamaraInactivo = ((int)$enEsta->estado === 0);
+            }
         }
 
         return response()->json([
-            'exists'          => true,
-            'socio_id'        => $socio->id,
-            'camaras_texto'   => $camaras->values()->implode(', '), // "Cámara A, Cámara B"
-            'ya_en_camara'    => $yaEnCamara,
-            'camaras_ids'     => $camaras->keys()->values(),
+            'exists'                 => true,
+            'socio_id'               => $socio->id,
+            'ya_en_camara'           => $yaEnCamaraActivo,     // ACTIVO en la cámara actual
+            'inactiva_en_camara'     => $yaEnCamaraInactivo,   // INACTIVO en la cámara actual
+            'camaras_activas_texto'  => $activos->pluck('razon_social')->implode(', '),
+            'camaras_inactivas_texto' => $inactivos->pluck('razon_social')->implode(', '),
+            'camaras_ids'            => $rows->pluck('id')->values(),
         ]);
     }
+
 
 
 
@@ -379,40 +393,69 @@ class SocioController extends Controller
         // Autorizar creación en esa cámara
         $this->authorize('createInCamara', [Socio::class, $idCamara]);
 
-        // Vincular socio existente (flujo confirmado desde el front)
+        // === Vincular socio existente (sin crear uno nuevo) ===
         if ($request->boolean('vincular_existente') && $request->filled('socio_id')) {
             $request->validate([
                 'fecha_ingreso' => 'required|date_format:d/m/Y',
             ]);
 
             $socio = Socio::find($request->input('socio_id'));
-            if (!$socio) return response()->json(['message' => 'Socio no encontrado.'], 404);
-
-            $ya = DB::table('camaras_socios')
-                ->where('id_camara', $idCamara)
-                ->where('id_socio',  $socio->id)
-                ->exists();
-            if ($ya) return response()->json(['message' => 'El socio ya está afiliado en esta cámara.'], 422);
+            if (!$socio) {
+                return response()->json(['message' => 'Socio no encontrado.'], 404);
+            }
 
             $fechaAf = \Carbon\Carbon::createFromFormat('d/m/Y', $request->input('fecha_ingreso'))->format('Y-m-d');
 
-            DB::table('camaras_socios')->updateOrInsert(
-                ['id_camara' => $idCamara, 'id_socio' => $socio->id],
-                [
-                    'id_camara'        => $idCamara,
-                    'id_socio'         => $socio->id,
-                    'fecha_afiliacion' => $fechaAf,
-                    'estado'           => 1,
-                    'created_at'       => now(),
-                    'updated_at'       => now(),
-                ]
-            );
+            // 🔁 Aquí cambiamos el exists() por first() para ver el estado:
+            $pivot = DB::table('camaras_socios')
+                ->where('id_camara', $idCamara)
+                ->where('id_socio',  $socio->id)
+                ->first();
+
+            if ($pivot) {
+                if ((int)$pivot->estado === 1) {
+                    return response()->json(['message' => 'El socio ya está afiliado en esta cámara.'], 422);
+                }
+
+                // Estaba INACTIVO -> reactivar
+                DB::table('camaras_socios')
+                    ->where('id_camara', $idCamara)
+                    ->where('id_socio',  $socio->id)
+                    ->update([
+                        'estado'               => 1,
+                        'fecha_afiliacion'     => $fechaAf,
+                        'fecha_desafiliacion'  => null,
+                        'motivo_desafiliacion' => null,
+                        'updated_at'           => now(),
+                    ]);
+
+                // Asegura estado global activo
+                if ((int)$socio->estado !== 1) {
+                    $socio->estado = 1;
+                    $socio->fecha_desafiliacion = null;
+                    $socio->motivo_desafiliacion = null;
+                    $socio->save();
+                }
+
+                return response()->json(['message' => 'Socio reactivado en esta cámara.'], 200);
+            }
+
+            // No había vínculo -> crear
+            DB::table('camaras_socios')->insert([
+                'id_camara'        => $idCamara,
+                'id_socio'         => $socio->id,
+                'fecha_afiliacion' => $fechaAf,
+                'estado'           => 1,
+                'created_at'       => now(),
+                'updated_at'       => now(),
+            ]);
 
             return response()->json([
                 'message' => 'Socio vinculado a la cámara usando los datos existentes.',
                 'id'      => $socio->id,
             ], 200);
         }
+        // === Crear nuevo socio ===
 
         try {
             // ===== 2) Validación =====

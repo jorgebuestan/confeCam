@@ -20,6 +20,7 @@ class AuthServiceProvider extends ServiceProvider
         \App\Models\CamaraObligacion::class => \App\Policies\CamaraObligacionPolicy::class,
         \App\Models\ArchivoObligacionCamara::class => \App\Policies\ArchivoObligacionCamaraPolicy::class,
         \App\Models\Socio::class => \App\Policies\SocioPolicy::class,
+        // \App\Models\DocumentoSocio::class => \App\Policies\DocumentoSocioPolicy::class, // lo usaremos en los métodos de subir/ver/eliminar
     ];
 
     /**
