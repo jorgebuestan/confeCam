@@ -9,19 +9,83 @@ use Illuminate\Database\Eloquent\Model;
 class SolicitudSocio extends Model
 {
     use HasFactory, LogsActivity;
-    protected $table = 'solicitudes_socios'; 
+    use HasFactory;
+
+    protected $table = 'solicitudes_de_socios';
+
+    public const EN_PROCESO  = 1;
+    public const EN_REVISION = 2;
+    public const APROBADO    = 3;
+    public const RECHAZADO   = 4;
+
     protected $fillable = [
+        'fecha_ingreso',
+
         'id_tipo_personeria',
         'id_tipo_identificacion',
-        'cedula_ruc',
+        'identificacion',
+
         'razon_social',
+        'nombre_persona',
+
         'correo',
         'telefono',
+
+        'pais_id',
+        'provincia_id',
+        'canton_id',
+        'parroquia_id',
         'direccion',
-        'ruta_archivo1',
-        'ruta_archivo2',
-        'ruta_archivo3',
-        'ruta_archivo4',
-        'id_estado_formulario' 
-    ]; 
+
+        'cedula_representante',
+        'nombre_representante',
+        'apellido_representante',
+
+        'id_estado_formulario',
+        'socio_id',
+        'aprobado_at',
+        'rechazado_at',
+        'motivo_rechazo',
+    ];
+
+    protected $casts = [
+        'fecha_ingreso' => 'date',
+        'aprobado_at'   => 'datetime',
+        'rechazado_at'  => 'datetime',
+    ];
+
+    public function getEstadoBadgeAttribute(): string
+    {
+        return match ($this->id_estado_formulario) {
+            self::EN_PROCESO  => 'badge bg-secondary',
+            self::EN_REVISION => 'badge bg-info',
+            self::APROBADO    => 'badge bg-success',
+            self::RECHAZADO   => 'badge bg-danger',
+            default           => 'badge bg-light text-dark',
+        };
+    }
+
+    public function archivos()
+    {
+        return $this->hasMany(SolicitudSocioArchivos::class, 'solicitud_id');
+    }
+
+    // app/Models/SolicitudSocio.php
+    public function estado()
+    {
+        // FK: id_estado_formulario → tabla: estados_formulario_socio
+        return $this->belongsTo(EstadoFormulario::class, 'id_estado_formulario');
+    }
+
+    public function tipoPersoneria()
+    {
+        // FK: id_tipo_personeria
+        return $this->belongsTo(TipoPersoneria::class, 'id_tipo_personeria');
+    }
+
+    public function tipoIdentificacion()
+    {
+        // FK: id_tipo_identificacion (nullable)
+        return $this->belongsTo(TipoIdentificacion::class, 'id_tipo_identificacion');
+    }
 }

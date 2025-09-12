@@ -27,6 +27,8 @@ use App\Http\Controllers\DocumentoSocioController;
 use App\Http\Controllers\UsuarioController;
 use App\Http\Controllers\RolPermisoController;
 use App\Http\Middleware\SetCurrentCamaraContext;
+use App\Http\Controllers\SolicitudSocioController;
+use App\Http\Controllers\SolicitudArchivoController;
 
 
 
@@ -307,10 +309,55 @@ Route::middleware(['auth', SetCurrentCamaraContext::class])->group(function () {
              MODULO SOCIOS - SUBMODULO SOLICITUDES
        ----------------------------------------------------*/
 
-     //Manejo de Solicitudes de Nuevos Socios
-        Route::get('/administrador/maestro_solicitudes', [SolicitudController::class, 'index'])->name('admin.maestro_solicitudes');
-        Route::get('/administrador/obtener_listado_solicitudes', [SolicitudController::class, 'obtener_listado_solicitudes'])->name('admin.obtener_listado_solicitudes');
-        Route::get('/administrador/solicitud/detalle/{id}', [SolicitudController::class, 'detalle_solicitud'])->name('admin.detalle_solicitud');
+    //Manejo de Solicitudes de Nuevos Socios
+    Route::get('/administrador/maestro_solicitudes', [SolicitudController::class, 'index'])->name('admin.maestro_solicitudes');
+    Route::get('/administrador/obtener_listado_solicitudes', [SolicitudController::class, 'obtener_listado_solicitudes'])->name('admin.obtener_listado_solicitudes');
+    Route::get('/administrador/solicitud/detalle/{id}', [SolicitudController::class, 'detalle_solicitud'])->name('admin.detalle_solicitud');
+
+
+
+    // Vista principal (Blade)
+    Route::get('administrador/solicitudes-socios', [SolicitudSocioController::class, 'index'])
+        ->name('admin.solicitudes_socio.index');
+
+    // Endpoint JSON para DataTables (el que usas en ajax:)
+    Route::get('administrador/solicitudes-socios/datatable', [SolicitudSocioController::class, 'datatable'])
+        ->name('admin.solicitudes_socio.datatable');
+
+    // Crear solicitud
+    Route::post('administrador/solicitudes-socios', [SolicitudSocioController::class, 'store'])
+        ->name('admin.solicitudes_socio.store');
+
+    // Cambiar estado (aprobar / rechazar / revisión)
+    Route::patch('administrador/solicitudes-socios/{solicitud}/estado', [SolicitudSocioController::class, 'cambiarEstado'])
+        ->name('admin.solicitudes_socio.estado');
+
+    // Eliminar solicitud
+    Route::delete('administrador/solicitudes-socios/{solicitud}', [SolicitudSocioController::class, 'destroy'])
+        ->name('admin.solicitudes_socio.destroy');
+
+    // Archivos (listar / subir / eliminar)
+    // Route::get('administrador/solicitudes-socios/{solicitud}/archivos', [SolicitudArchivoController::class, 'index'])
+    //     ->middleware('can:view,solicitud')
+    //     ->name('admin.solicitudes_socio.archivos.index');
+
+    // Route::post('administrador/solicitudes-socios/{solicitud}/archivos', [SolicitudArchivoController::class, 'store'])
+    //     ->middleware('can:create,' . SolicitudSocio::class)
+    //     ->name('admin.solicitudes_socio.archivos.store');
+
+    // Route::delete('administrador/solicitudes-socios/{solicitud}/archivos/{id}', [SolicitudArchivoController::class, 'destroy'])
+    //     ->middleware('can:delete,solicitud')
+    //     ->name('admin.solicitudes_socio.archivos.destroy');
+
+
+
+
+
+
+
+
+
+
 
 
 
@@ -429,7 +476,7 @@ Route::middleware(['auth', SetCurrentCamaraContext::class])->group(function () {
         Route::post('/camara/archivos/guardar_archivo_socio', [ArchivoObligacionSocioController::class, 'guardar_archivo_socio'])->name('socio.guardar_archivo_socio');
     });
 
-   
+
 
 
 

@@ -62,8 +62,8 @@
     </style>
 
     {{-- <script src="https://code.jquery.com/jquery-3.6.0.min.js"></script> --}}
-    {{-- <script src="https://code.jquery.com/ui/1.12.1/jquery-ui.min.js"></script>
-    <script src="https://code.jquery.com/ui/1.12.1/i18n/datepicker-es.js"></script> --}}
+    {{-- <script src="https://code.jquery.com/ui/1.12.1/jquery-ui.min.js"></script> --}}
+    <script src="https://code.jquery.com/ui/1.12.1/i18n/datepicker-es.js"></script>
 
     <div class="container">
         <div class="row">
@@ -92,8 +92,8 @@
                             <div class="col-md-6">
                                 <div class="row">
                                     <div class="col-md-12">
-                                        <button id="btn_new_socio" class="btn btn-primary mb-3">Agregar Nuevo
-                                            Socio</button>
+                                        <button id="btn_new_socio" class="btn btn-primary mb-3">Agregar Nueva
+                                            Solicitud</button>
                                     </div>
                                 </div>
                             </div>
@@ -111,18 +111,16 @@
                                         <table class="table table-bordered table-striped mb-0" id="dataTable">
                                             <thead>
                                                 <tr>
-                                                    <th>Fecha de Solicitud</th>
+                                                    <th>Fecha</th>
                                                     <th>Tipo Personería</th>
                                                     <th>Identificación</th>
-                                                    <th>Cedula/Ruc</th>
-                                                    <th>Razón Social</th> 
-                                                    <th>Archivo 1</th>
-                                                    <th>Archivo 2</th>
-                                                    <th>Archivo 3</th>
-                                                    <th>Archivo 4</th>
+                                                    <th>Nombre / Razón Social</th>
+                                                    <th>Estado</th>
+                                                    <th>Archivos</th>
                                                     <th>Acciones</th>
                                                 </tr>
                                             </thead>
+
                                         </table>
                                     </div>
                                 </section>
@@ -135,475 +133,281 @@
     </div>
 
 
+    {{-- Modal para agregar/editar solicitud de socio --}}
+    <div class="modal fade" id="ModalSocio" tabindex="-1" aria-labelledby="ModalSocioLabel" aria-hidden="true"
+        data-bs-backdrop="static">
+        <div class="modal-dialog modal-xl">
+            <div class="modal-content">
+                <form id="form-socio" enctype="multipart/form-data" method="POST" action="#">
+                    @csrf
 
-
-
-    
-    <div class="container">
-    <form enctype="multipart/form-data" class="modal fade" id="ModalSocio" tabindex="-1"
-            aria-labelledby="ModalSocioLabel" aria-hidden="true">
-            @csrf
-            <div class="modal-dialog modal-xl">
-                <div class="modal-content">
                     <div class="modal-header">
-                        <h5 class="modal-title" id="ModalSocioLabel"></h5>
-                        <button type="button" class="btn btn-warning" id="btn-more-info">
+                        <h5 class="modal-title" id="ModalSocioLabel">Registrar/Editar Socio</h5>
+                        <button type="button" class="btn btn-warning" id="btn-more-info" title="Más información">
                             <i class="fas fa-info"></i>
                         </button>
                     </div>
+
                     <div class="modal-body">
-                        <div class="form-group">
-                            <div class="row">
-                                <div class="col-lg-12">
-                                    <div class="tabs">
-                                        <ul class="nav nav-tabs">
-                                            <li class="nav-item active">
-                                                <a class="nav-link" data-bs-target="#datos_generales"
-                                                    href="#datos_generales" data-bs-toggle="tab">Datos Generales</a>
-                                            </li>
-                                            <li id="tab_item_tributario" class="nav-item">
-                                                <a class="nav-link" data-bs-target="#datos_tributarios"
-                                                    href="#datos_tributarios" data-bs-toggle="tab">Datos Tributarios</a>
-                                            </li> 
-                                        </ul>
-                                        <div class="tab-content">
-                                            <div id="datos_generales" class="tab-pane active">
-                                                <div class="row mb-2">
-                                                    <div class="col-md-6">  
-                                                        <div id="image-container">
-                                                            <a id="image-link" href="#" data-lightbox="example" target="_blank" style="display: none;">
-                                                                <img id="image-preview" src="#" alt="Imagen reducida" style="max-width: 200px; height: auto; display: none;">
-                                                            </a>
-                                                        </div>
-                                                    </div>
-                                                    <div class="col-md-6">
-                                                         &nbsp;
-                                                    </div>
-                                                </div>
-                                                <div class="row mb-2">
-                                                    <div class="col-md-6 gap-1 flex flex-col">
-                                                        <label>
-                                                            Adjuntar Foto
-                                                        </label>
-                                                        <input type="file" class="form-control-file" id="fotoFile"
-                                                            name="file" />
-                                                        <input type="hidden" name="tipoDoc" value="1" />
-                                                    </div>
-                                                    <div class="col-md-6 gap-1">
-                                                        <label>
-                                                            Fecha de Ingreso
-                                                        </label>
-                                                        <input type="text" data-plugin-datepicker class="form-control"
-                                                            name="fecha_ingreso" id="fecha_ingreso"
-                                                            placeholder="Fecha de Ingreso" />
-                                                    </div>
-                                                </div>
-                                                <div class="row mb-2">
-                                                    <div class="col-md-6 gap-1">
-                                                        <label>
-                                                            Tipo de Personería
-                                                        </label>
-                                                        <select id="tipo_personeria" name="tipo_personeria"
-                                                            class="form-control populate">
-                                                            <option value=-1>Seleccionar</option>
-                                                            @foreach ($tiposPersoneria as $id => $descripcion)
-                                                                <option value={{ $id }}>{{ $descripcion }}
-                                                                </option>
-                                                            @endForEach
-                                                        </select>
-                                                    </div>
-                                                    <div id="id_con_ruc" class="col-md-6 gap-1">
-                                                        <label>
-                                                            Identificación
-                                                        </label>
-                                                        <input type="text" class="form-control" name="identificacion"
-                                                            id="identificacion" placeholder="Identificación" />
-                                                        <div id="error_identificacion" style="color: red; display: none;">
-                                                        </div>
-                                                    </div>
-                                                    <div id="id_sin_ruc" class="col-md-6 gap-1">
-                                                        <label>
-                                                            Tipo de Identificación
-                                                        </label>
-                                                        <select id="tipo_identificacion" name="tipo_identificacion"
-                                                            class="form-control populate">
-                                                            <option value=-1 selected>Seleccionar</option>
-                                                            @foreach ($tipo_identificacion as $id => $descripcion)
-                                                                <option value={{ $id }}>{{ $descripcion }}
-                                                                </option>
-                                                            @endForEach
-                                                        </select>
-                                                    </div>
-                                                </div>
-                                                <div class="row mb-2" id="div_tipo_identificacion">
-                                                    <div class="col-md-6 gap-1">
-                                                        &nbsp;
-                                                    </div>
-                                                    <div class="col-md-6 gap-1">
-                                                        <label>
-                                                            Identificación
-                                                        </label>
-                                                        <input type="text" class="form-control" name="identificacion_sin_ruc"
-                                                            id="identificacion_sin_ruc" placeholder="Identificación sin Ruc" />
-                                                        <div id="error_identificacion_sin_ruc" style="color: red; display: none;">
-                                                        </div> 
-                                                    </div>
-                                                </div> 
-                                                <div class="row mb-2">
-                                                    <div class="col-md-12">
-                                                        <h4>Datos Personales</h4>
-                                                        <hr class="my-1">
-                                                    </div>
-                                                </div>
-                                                <div id="datos_personales">
-                                                    <div id="sin_razon_social" class="row mb-2">
-                                                        <div class="col-md-12 gap-1">
-                                                            <label>
-                                                                Nombre
-                                                            </label>
-                                                            <input type="text" class="form-control"
-                                                                name="razon_social_nombre" id="razon_social_nombre"
-                                                                placeholder="Nombres y Apellidos" />
-                                                        </div>
-                                                    </div>
-                                                    <div id="con_razon_social" class="row mb-2">
-                                                        <div class="col-md-12 gap-1">
-                                                            <label>
-                                                                Razón Social
-                                                            </label>
-                                                            <input type="text" class="form-control"
-                                                                name="razon_social" id="razon_social"
-                                                                placeholder="Razón Social (Nombres y Apellidos)" />
-                                                        </div>
-                                                    </div>
-                                                    <div id="natural" class="row mb-2" style="display:none">
-                                                        <div class="col-md-6 gap-1">
-                                                            <label>Correo</label>
-                                                            <input type="email" class="form-control" name="correo"
-                                                                id="correo" placeholder="Correo" />
-                                                            <div id="error_correo" style="color: red; display: none;">
-                                                                Ingrese un correo
-                                                                electrónico valido</div>
-                                                        </div>
-                                                        <div class="col-md-6 gap-1">
-                                                            <label>Teléfono</label>
-                                                            <input type="text" class="form-control" name="telefono"
-                                                                id="telefono" placeholder="Teléfono" />
-                                                            <div id="error_telefono" style="color: red; display: none;">
-                                                            </div>
-                                                        </div>
-                                                    </div>
-                                                    <div id="juridico" style="display: none">
-                                                        <div class="row mb-2">
-                                                            <div class="col-md-12">
-                                                                <h4>Datos Representante Legal</h4>
-                                                                <hr class="my-1">
-                                                            </div>
-                                                        </div>
-                                                        <div class="row mb-2">
-                                                            <div class="col-md-6 gap-1">
-                                                                <label>Cédula Representante Legal</label>
-                                                                <input type="text" class="form-control"
-                                                                    name="cedula_representante" id="cedula_representante"
-                                                                    placeholder="Cédula Representante Legal"
-                                                                    maxlength="10">
-                                                                <div id="error_cedula_representante"
-                                                                    style="color: red; display: none;"></div>
-                                                            </div>
-                                                        </div>
-                                                        <div class="row mb-2">
-                                                            <div class="col-md-6 gap-1">
-                                                                <label>Nombre de Representante Legal</label>
-                                                                <input type="text" class="form-control"
-                                                                    name="nombre_representante" id="nombre_representante"
-                                                                    placeholder="Nombre de Representante Legal">
-                                                            </div>
-                                                            <div class="col-md-6 gap-1">
-                                                                <label>Apellido de Representante Legal</label>
-                                                                <input type="text" class="form-control"
-                                                                    name="apellido_representante"
-                                                                    id="apellido_representante"
-                                                                    placeholder="Apellido de Representante Legal">
-                                                            </div>
-                                                        </div>
-                                                        <div class="row mb-2">
-                                                            <div class="col-md-6 gap-1">
-                                                                <label>Teléfono Representante Legal</label>
-                                                                <input type="text" class="form-control"
-                                                                    name="telefono_representante"
-                                                                    id="telefono_representante"
-                                                                    placeholder="Teléfono Representante Legal">
-                                                                <div id="error_telefono_representante"
-                                                                    style="color: red; display: none;"></div>
-                                                            </div>
-                                                            <div class="col-md-6 gap-1">
-                                                                <label>Correo Representante Legal</label>
-                                                                <input type="email" class="form-control"
-                                                                    name="correo_representante" id="correo_representante"
-                                                                    placeholder="Correo Representante Legal">
-                                                                <div id="error_correo_representante"
-                                                                    style="color: red; display: none;">Ingrese un correo
-                                                                    electrónico valido</div>
-                                                            </div>
-                                                        </div>
-                                                        <div class="row mb-2">
-                                                            <div class="col-md-6 gap-1">
-                                                                <label>Fecha de Registro Mercantil</label>
-                                                                <input type="text" data-plugin-datepicker
-                                                                    class="form-control" name="fecha_registro_mercantil"
-                                                                    id="fecha_registro_mercantil"
-                                                                    placeholder="Fecha Registro Mercantil">
-                                                            </div>
-                                                            <div class="col-md-6 gap-1">
-                                                                <label>Vencimiento de Nombramiento</label>
-                                                                <input type="text" data-plugin-datepicker
-                                                                    class="form-control" name="vencimiento_nombramiento"
-                                                                    id="vencimiento_nombramiento"
-                                                                    placeholder="Vencimiento Nombramiento">
-                                                            </div>
-                                                        </div>
-                                                        <div class="row mb-2">
-                                                            <div class="col-md-6 gap-1">
-                                                                <label>Años Nombramiento</label>
-                                                                <input type="text" class="form-control"
-                                                                    name="anios_nombramiento" id="anios_nombramiento"
-                                                                    placeholder="Años Nombramiento" readonly>
-                                                            </div>
-                                                        </div>
-                                                    </div>
-                                                </div>
+                        <div class="tabs">
+                            <ul class="nav nav-tabs" role="tablist">
+                                <li class="nav-item">
+                                    <a class="nav-link active" id="tab-datos-generales" data-bs-toggle="tab"
+                                        href="#datos_generales" role="tab" aria-controls="datos_generales"
+                                        aria-selected="true">
+                                        Datos Generales
+                                    </a>
+                                </li>
+                                <li class="nav-item">
+                                    <a class="nav-link" id="tab-datos-tributarios" data-bs-toggle="tab"
+                                        href="#datos_tributarios" role="tab" aria-controls="datos_tributarios"
+                                        aria-selected="false">
+                                        Datos Tributarios
+                                    </a>
+                                </li>
+                            </ul>
+
+                            <div class="tab-content pt-3">
+                                {{-- TAB: DATOS GENERALES --}}
+                                <div id="datos_generales" class="tab-pane fade show active" role="tabpanel"
+                                    aria-labelledby="tab-datos-generales">
+                                    <div class="row g-3 mb-2">
+                                        <div class="col-md-6">
+                                            <label for="fecha_ingreso" class="form-label">Fecha de Registro de
+                                                Solicitud</label>
+                                            <input type="text" class="form-control" data-plugin-datepicker
+                                                name="fecha_ingreso" id="fecha_ingreso" placeholder="Fecha de Registro" />
+                                        </div>
+                                    </div>
+
+                                    <div class="row g-3 mb-2">
+                                        <div class="col-md-6">
+                                            <label for="tipo_personeria" class="form-label">Tipo de Personería</label>
+                                            <select id="tipo_personeria" name="tipo_personeria" class="form-select">
+                                                <option value="-1">Seleccionar</option>
+                                                @foreach ($tiposPersoneria as $id => $descripcion)
+                                                    <option value="{{ $id }}">{{ $descripcion }}</option>
+                                                @endforeach
+                                            </select>
+                                        </div>
+
+                                        {{-- flujo con RUC (identificación directa) --}}
+                                        <div id="id_con_ruc" class="col-md-6">
+                                            <label for="identificacion" class="form-label">Identificación</label>
+                                            <input type="text" class="form-control" name="identificacion"
+                                                id="identificacion" placeholder="Identificación" />
+                                            <div id="error_identificacion" class="text-danger d-none"></div>
+                                        </div>
+
+                                        {{-- flujo sin RUC: primero tipo de identificación --}}
+                                        <div id="id_sin_ruc" class="col-md-6">
+                                            <label for="tipo_identificacion" class="form-label">Tipo de
+                                                Identificación</label>
+                                            <select id="tipo_identificacion" name="tipo_identificacion"
+                                                class="form-select">
+                                                <option value="-1" selected>Seleccionar</option>
+                                                @foreach ($tipo_identificacion as $id => $descripcion)
+                                                    <option value="{{ $id }}">{{ $descripcion }}</option>
+                                                @endforeach
+                                            </select>
+                                        </div>
+                                    </div>
+
+                                    <div class="row g-3 mb-2" id="div_tipo_identificacion">
+                                        <div class="col-md-6">&nbsp;</div>
+                                        <div class="col-md-6">
+                                            <label for="identificacion_sin_ruc" class="form-label">Identificación</label>
+                                            <input type="text" class="form-control" name="identificacion_sin_ruc"
+                                                id="identificacion_sin_ruc" placeholder="Identificación sin RUC" />
+                                            <div id="error_identificacion_sin_ruc" class="text-danger d-none"></div>
+                                        </div>
+                                    </div>
+
+                                    <div class="row">
+                                        <div class="col-12">
+                                            <h4 class="mb-1">Datos Personales</h4>
+                                            <hr class="my-1">
+                                        </div>
+                                    </div>
+
+                                    <div id="datos_personales">
+                                        {{-- Persona natural (sin razón social) --}}
+                                        <div id="sin_razon_social" class="row g-3 mb-2">
+                                            <div class="col-12">
+                                                <label for="razon_social_nombre" class="form-label">Nombre</label>
+                                                <input type="text" class="form-control" name="razon_social_nombre"
+                                                    id="razon_social_nombre" placeholder="Nombres y Apellidos" />
                                             </div>
-                                            <div id="datos_tributarios" class="tab-pane">
-                                                <div class="row mb-2">
-                                                    <div class="col-md-6 gap-1">
-                                                        <label>Estado SRI</label>
-                                                        <select class="form-control populate" name="estado_sri"
-                                                            id="estado_sri">
-                                                            <option value=-1>Seleccionar</option>
-                                                            <option value=1>ACTIVO</option>
-                                                            <option value=0>INACTIVO</option>
-                                                        </select>
-                                                    </div>
-                                                    <div class="col-md-6 gap-1">
-                                                        <label>Tipo Régimen</label>
-                                                        <select id="tipo_regimen" name="tipo_regimen"
-                                                            class="form-control populate">
-                                                            <option value=-1>Seleccionar</option>
-                                                            @foreach ($regimenes as $id => $descripcion)
-                                                                <option value={{ $id }}>{{ $descripcion }}
-                                                                </option>
-                                                            @endForEach
-                                                        </select>
-                                                    </div>
-                                                </div>
-                                                <div class="row mb-2">
-                                                    <div class="col-md-6 gap-1">
-                                                        <label>Fecha Registro SRI</label>
-                                                        <input type="text" data-plugin-datepicker class="form-control"
-                                                            name="fecha_registro_sri" id="fecha_registro_sri"
-                                                            placeholder="Fecha Registro SRI">
-                                                    </div>
-                                                    <div class="col-md-6 gap-1">
-                                                        <label>Fecha Actualización RUC</label>
-                                                        <input type="text" data-plugin-datepicker class="form-control"
-                                                            name="fecha_actualizacion_ruc" id="fecha_actualizacion_ruc"
-                                                            placeholder="Fecha Actualización RUC">
-                                                    </div>
-                                                </div>
-                                                <div id="fechaconstitucion" style="display: none">
-                                                    <div class="row mb-2">
-                                                        <div class="col-md-6 gap-1">
-                                                            <label>Fecha de Constitución</label>
-                                                            <input type="text" data-plugin-datepicker class="form-control"
-                                                                name="fecha_constitucion" id="fecha_constitucion"
-                                                                placeholder="Fecha de Constitución">
-                                                        </div>
-                                                        <div class="col-md-6 gap-1">
-                                                            <label>Años de Creación</label>
-                                                            <input type="text" class="form-control" name="anios_creacion"
-                                                                id="anios_creacion" readonly />
-                                                        </div>
-                                                    </div> 
-                                                </div>
-                                                <div id="tributario_natural" style="display:none">
-                                                    <div class="row mb-2">
-                                                        <div class="col-md-6 gap-1">
-                                                            <label>Fecha de Nacimiento</label>
-                                                            <input type="text" data-plugin-datepicker
-                                                                class="form-control" name="fecha_nacimiento"
-                                                                id="fecha_nacimiento" placeholder="Fecha de Nacimiento">
-                                                        </div>
-                                                        <div class="col-md-6 gap-1">
-                                                            <label>Años de Edad</label>
-                                                            <input type="text" class="form-control" name="anios_edad"
-                                                                id="anios_edad" placeholder="Años de Edad" disabled>
-                                                        </div>
-                                                    </div>
-                                                </div>
-                                                <div class="row mb-2">
-                                                    <div class="col-md-6 gap-1">
-                                                        <label>Agente de Retención</label>
-                                                        <select id="agente_retencion" name="agente_retencion"
-                                                            class="form-control populate">
-                                                            <option value=-1>Seleccionar</option>
-                                                            <option value=1>SI</option>
-                                                            <option value=0>NO</option>
-                                                        </select>
-                                                    </div>
-                                                    <div class="col-md-6 gap-1">
-                                                        <label>Contribuyente Especial</label>
-                                                        <select id="contribuyente_especial" name="contribuyente_especial"
-                                                            class="form-control populate">
-                                                            <option value=-1>Seleccionar</option>
-                                                            <option value=1>SI</option>
-                                                            <option value=0>NO</option>
-                                                        </select>
-                                                    </div>
-                                                </div>
-                                                <div class="row mb-2">
-                                                    <div class="col-md-6 gap-1">
-                                                        <label>Pais</label>
-                                                        <select id="pais" name="pais"
-                                                            class="form-control populate">
-                                                            <option value=-1>Seleccionar</option>
-                                                            @foreach ($paises as $id => $nombre)
-                                                                <option value={{ $id }}
-                                                                    {{ $id == 57 ? 'selected' : '' }}>
-                                                                    {{ $nombre }}
-                                                                </option>
-                                                            @endforeach
-                                                        </select>
-                                                    </div>
-                                                    <div class="col-md-6 gap-1">
-                                                        <label>Provincia</label>
-                                                        <select id="provincia" name="provincia"
-                                                            class="form-control populate">
-                                                            <option value=-1>Seleccionar</option>
-                                                            @foreach ($provincias as $id => $nombre)
-                                                                <option value={{ $id }}
-                                                                    {{ $id == 2 ? 'selected' : '' }}>
-                                                                    {{ $nombre }}
-                                                                </option>
-                                                            @endforeach
-                                                        </select>
-                                                    </div>
-                                                </div>
-                                                <div class="row mb-2">
-                                                    <div class="col-md-6 gap-1">
-                                                        <label>Cantón</label>
-                                                        <select id="canton" name="canton"
-                                                            class="form-control populate">
-                                                            <option value=-1 selected>Seleccionar</option>
-                                                            @foreach ($cantones as $id => $nombre)
-                                                                <option value={{ $id }}
-                                                                    {{ $id == 2 ? 'selected' : '' }}>
-                                                                    {{ $nombre }}
-                                                                </option>
-                                                            @endforeach
-                                                        </select>
-                                                    </div>
-                                                    <div class="col-md-6 gap-1">
-                                                        <label>Parroquia</label>
-                                                        <select id="parroquia" name="parroquia"
-                                                            class="form-control populate">
-                                                            <option value=-1>Seleccionar</option>
-                                                            @foreach ($parroquias as $id => $nombre)
-                                                                <option value={{ $id }}>
-                                                                    {{ $nombre }}
-                                                                </option>
-                                                            @endforeach
-                                                        </select>
-                                                    </div>
-                                                </div>
-                                                <div class="row mb-2">
-                                                    <div class="col-md-6 gap-1">
-                                                        <label>Calle</label>
-                                                        <input type="text" class="form-control" name="calle"
-                                                            id="calle" placeholder="Calle" />
-                                                    </div>
-                                                    <div class="col-md-6 gap-1">
-                                                        <label>Manzana</label>
-                                                        <input type="text" class="form-control" name="manzana"
-                                                            id="manzana" placeholder="Manzana" />
-                                                    </div>
-                                                </div>
-                                                <div class="row mb-2">
-                                                    <div class="col-md-6 gap-1">
-                                                        <label>Número</label>
-                                                        <input type="text" class="form-control" name="numero"
-                                                            id="numero" placeholder="Número" />
-                                                    </div>
-                                                    <div class="col-md-6 gap-1">
-                                                        <label>Intersección</label>
-                                                        <input type="text" class="form-control" name="interseccion"
-                                                            id="interseccion" placeholder="Intersección" />
-                                                    </div>
-                                                </div>
-                                                <div class="row mb-2">
-                                                    <div class="col-md-6 gap-1">
-                                                        <label>Referencia</label>
-                                                        <input type="text" class="form-control" name="referencia"
-                                                            id="referencia" placeholder="Referencia" />
-                                                    </div>
-                                                </div>
-                                                <div class="row">
-                                                    <div class="col-md-12">
-                                                        &nbsp;
-                                                    </div>
-                                                </div>
-                                                <div class="row my-2">
-                                                    <div class="col-md-12">
-                                                        <h2
-                                                            class="card-title
-                                                            ">
-                                                            Actividades Económicas</h2>
-                                                    </div>
-                                                </div>
-                                                <div class="row">
-                                                    <div class="col-md-12">
-                                                        &nbsp;
-                                                    </div>
-                                                </div>
-                                                <div class="row mb-2">
-                                                    <div class="col-md-12 gap-1">
-                                                        <select name="actividad_economica[]" id="actividad_economica"
-                                                            multiple data-plugin-selectTwo>
-                                                            @foreach ($actividadesEconomicas as $id => $descripcion)
-                                                                <option value={{ $id }}>
-                                                                    {{ $descripcion }}
-                                                                </option>
-                                                            @endforeach
-                                                        </select>
-                                                        <input type="hidden" id="hiddenSelectedItems"
-                                                            name="hiddenSelectedItems">
-                                                    </div>
-                                                </div>
-                                                <div class="row mb-2">
-                                                    <div class="col-md-12 gap-1">
-                                                        <div class="container-selected-items">
-                                                            <div id="selectedItemsContainer" class="selected-items">
-                                                                <strong>Seleccionados:</strong>
-                                                                <div id="selectedList"></div>
-                                                            </div>
-                                                        </div>
-                                                    </div>
-                                                </div>
+                                        </div>
+
+                                        {{-- Persona jurídica (con razón social) --}}
+                                        <div id="con_razon_social" class="row g-3 mb-2">
+                                            <div class="col-12">
+                                                <label for="razon_social" class="form-label">Razón Social</label>
+                                                <input type="text" class="form-control" name="razon_social"
+                                                    id="razon_social" placeholder="Razón Social" />
+                                            </div>
+                                        </div>
+
+                                        <div class="row g-3 mb-2">
+                                            <div class="col-md-6">
+                                                <label for="correo" class="form-label">Correo</label>
+                                                <input type="email" class="form-control" name="correo" id="correo"
+                                                    placeholder="correo@ejemplo.com" />
+                                                <div id="error_correo" class="text-danger d-none">Ingrese un correo
+                                                    electrónico válido</div>
+                                            </div>
+                                            <div class="col-md-6">
+                                                <label for="telefono" class="form-label">Teléfono</label>
+                                                <input type="text" class="form-control" name="telefono"
+                                                    id="telefono" placeholder="Teléfono" />
+                                                <div id="error_telefono" class="text-danger d-none"></div>
+                                            </div>
+                                        </div>
+
+                                        <div class="row g-3 mb-2">
+                                            <div class="col-md-6">
+                                                <label for="pais" class="form-label">País</label>
+                                                <select id="pais" name="pais" class="form-select">
+                                                    <option value="-1">Seleccionar</option>
+                                                    @foreach ($paises as $id => $nombre)
+                                                        <option value="{{ $id }}"
+                                                            {{ $id == 57 ? 'selected' : '' }}>{{ $nombre }}</option>
+                                                    @endforeach
+                                                </select>
+                                            </div>
+                                            <div class="col-md-6">
+                                                <label for="provincia" class="form-label">Provincia</label>
+                                                <select id="provincia" name="provincia" class="form-select">
+                                                    <option value="-1">Seleccionar</option>
+                                                    @foreach ($provincias as $id => $nombre)
+                                                        <option value="{{ $id }}"
+                                                            {{ $id == 2 ? 'selected' : '' }}>{{ $nombre }}</option>
+                                                    @endforeach
+                                                </select>
+                                            </div>
+                                        </div>
+
+                                        <div class="row g-3 mb-2">
+                                            <div class="col-md-6">
+                                                <label for="canton" class="form-label">Cantón</label>
+                                                <select id="canton" name="canton" class="form-select">
+                                                    <option value="-1" selected>Seleccionar</option>
+                                                    @foreach ($cantones as $id => $nombre)
+                                                        <option value="{{ $id }}"
+                                                            {{ $id == 2 ? 'selected' : '' }}>{{ $nombre }}</option>
+                                                    @endforeach
+                                                </select>
+                                            </div>
+                                            <div class="col-md-6">
+                                                <label for="parroquia" class="form-label">Parroquia</label>
+                                                <select id="parroquia" name="parroquia" class="form-select">
+                                                    <option value="-1">Seleccionar</option>
+                                                    @foreach ($parroquias as $id => $nombre)
+                                                        <option value="{{ $id }}">{{ $nombre }}</option>
+                                                    @endforeach
+                                                </select>
+                                            </div>
+                                        </div>
+
+                                        <div class="row g-3 mb-2">
+                                            <div class="col-md-6">
+                                                <label for="calle" class="form-label">Dirección</label>
+                                                <input type="text" class="form-control" name="calle" id="calle"
+                                                    placeholder="Calle" />
                                             </div>
                                         </div>
                                     </div>
                                 </div>
+
+                                {{-- TAB: DATOS TRIBUTARIOS --}}
+                                <div id="datos_tributarios" class="tab-pane fade" role="tabpanel"
+                                    aria-labelledby="tab-datos-tributarios">
+                                    <div id="juridico" class="d-none">
+                                        <div class="row">
+                                            <div class="col-12">
+                                                <h4 class="mb-1">Datos Representante Legal</h4>
+                                                <hr class="my-1">
+                                            </div>
+                                        </div>
+
+                                        <div class="row g-3 mb-2">
+                                            <div class="col-md-6">
+                                                <label for="cedula_representante" class="form-label">Cédula Representante
+                                                    Legal</label>
+                                                <input type="text" class="form-control" name="cedula_representante"
+                                                    id="cedula_representante" placeholder="Cédula Representante Legal"
+                                                    maxlength="10">
+                                                <div id="error_cedula_representante" class="text-danger d-none"></div>
+                                            </div>
+                                        </div>
+
+                                        <div class="row g-3 mb-2">
+                                            <div class="col-md-6">
+                                                <label for="nombre_representante" class="form-label">Nombre de
+                                                    Representante Legal</label>
+                                                <input type="text" class="form-control" name="nombre_representante"
+                                                    id="nombre_representante" placeholder="Nombre de Representante Legal">
+                                            </div>
+                                            <div class="col-md-6">
+                                                <label for="apellido_representante" class="form-label">Apellido de
+                                                    Representante Legal</label>
+                                                <input type="text" class="form-control" name="apellido_representante"
+                                                    id="apellido_representante"
+                                                    placeholder="Apellido de Representante Legal">
+                                            </div>
+                                        </div>
+                                    </div>
+                                </div>
+                                {{-- /tab --}}
                             </div>
                         </div>
-                        <div class="modal-footer">
-                            <button type="button" class="btn btn-secondary cerrar-modal">Cerrar</button>&nbsp;
-                            <button type="button" class="btn btn-primary" id="btn_register_socio">Guardar</button>&nbsp;
-                            <button type="button" class="btn btn-primary" style="display: none;"
-                                id="btn_update_socio">Actualizar</button>
-                        </div>
                     </div>
-                </div>
-        </form>
+
+                    <div class="modal-footer">
+                        <button type="button" class="btn btn-secondary cerrar-modal"
+                            data-bs-dismiss="modal">Cerrar</button>
+                        <button type="submit" class="btn btn-primary" id="btn_register_socio">Guardar</button>
+                        <button type="submit" class="btn btn-primary d-none" id="btn_update_socio">Actualizar</button>
+                    </div>
+                </form>
+            </div>
+        </div>
     </div>
+
+    {{-- Modal para ver archivos --}}
+
+    <div class="modal fade" id="modalArchivos" tabindex="-1" aria-hidden="true">
+        <div class="modal-dialog modal-lg">
+            <form id="formArchivos" class="modal-content" enctype="multipart/form-data">
+                @csrf
+                <div class="modal-header">
+                    <h5 class="modal-title">Archivos de la solicitud <span id="ma-solicitud"></span></h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button>
+                </div>
+
+                <div class="modal-body">
+                    <div class="mb-3">
+                        <label class="form-label">Subir archivos (máx. 5)</label>
+                        <input type="file" name="files[]" id="ma-files" class="form-control" multiple>
+                        <div class="form-text">Formatos comunes (PDF, JPG, PNG, DOCX…). Máximo 10 MB por archivo.</div>
+                    </div>
+
+                    <hr>
+                    <h6 class="mb-2">Archivos existentes</h6>
+                    <ul class="list-group" id="ma-lista">
+                        <li class="list-group-item text-muted">Cargando…</li>
+                    </ul>
+                </div>
+
+                <div class="modal-footer">
+                    <button type="submit" class="btn btn-primary">Subir</button>
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cerrar</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
 
     <script src="https://code.jquery.com/jquery-3.5.1.slim.min.js"></script>
     <script src="https://cdn.jsdelivr.net/npm/bootstrap@4.5.3/dist/js/bootstrap.bundle.min.js"></script>
@@ -611,6 +415,10 @@
     <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
 
     <script>
+        const PERSONERIA_NATURAL_SIN_RUC = '1';
+        const PERSONERIA_NATURAL_CON_RUC = '2';
+        const PERSONERIA_JURIDICA = '3';
+
         $(document).ready(function() {
             /** 
              * Default values and States
@@ -646,335 +454,264 @@
             /**
              * DataTable - Initial Load of Socios
              */
-            let loadingSwal = Swal.fire({
-                title: 'Cargando',
-                text: 'Por favor espere',
-                icon: 'info',
-                allowOutsideClick: false,
-                didOpen: () => {
-                    Swal.showLoading()
-                }
-            });
-            var table = $('#dataTable').DataTable({
-                destroy: true,
-                processing: false,
-                serverSide: true,
-                ajax: {
-                    url: "{{ route('admin.obtener_listado_solicitudes') }}",
-                    type: "GET",
-                    data: function(d) {
-                        d.start = d.start || 0;
-                        d.length = d.length || 10;
-                    },
-                    error: function(error) {
-                        loadingSwal.close();
-                        Swal.fire({
-                            icon: 'error',
-                            title: 'Error',
-                            showConfirmButton: true,
-                            allowOutsideClick: false,
-                            confirmButtonText: 'Aceptar',
-                            text: error.responseJSON?.message || "Error al cargar los datos.",
-                        }).then((result) => {
-                            if (result.isConfirmed) {
-                                console.error("Error al cargar los datos: ", error);
-                            }
-                        });
-                        return;
-                    },
-                    complete: function(response) {
-                        socios = response.responseJSON.data;
-                        loadingSwal.close();
-                    },
-                },
-                pageLength: 10,
+            // let loadingSwal = Swal.fire({
+            //     title: 'Cargando',
+            //     text: 'Por favor espere',
+            //     icon: 'info',
+            //     allowOutsideClick: false,
+            //     didOpen: () => {
+            //         Swal.showLoading()
+            //     }
+            // });
+
+            const dt = $('#dataTable').DataTable({
+                ajax: '{{ route('admin.solicitudes_socio.datatable') }}',
                 columns: [{
-                        data: 'fecha_solicitud',
-                        width: '15%'
+                        data: 'fecha',
+                        title: 'Fecha'
                     },
                     {
                         data: 'tipo_personeria',
-                        width: '10%'
+                        title: 'Tipo Personería'
                     },
                     {
-                        data: 'tipo_identificacion',
-                        width: '5%'
+                        data: 'identificacion',
+                        title: 'Identificación'
                     },
                     {
-                        data: 'cedula_ruc',
-                        width: '10%'
+                        data: 'nombre_razon',
+                        title: 'Nombre / Razón Social'
                     },
+
                     {
-                        data: 'razon_social',
-                        width: '40%'
+                        data: null,
+                        title: 'Estado',
+                        orderable: false,
+                        searchable: false,
+                        render: function(row) {
+                            return `<span class="${row.estado_badge || 'badge bg-light text-dark'}">${row.estado_text || '—'}</span>`;
+                        }
                     },
+
+                    // ---- Archivos (visible si puede "Ver") ----
                     {
-                        data: 'ruta_archivo1',
-                        width: '5%',
-                        sortable: false,
+                        data: null,
+                        title: 'Archivos',
+                        orderable: false,
+                        searchable: false,
+                        render: function(row) {
+                            if (!row.can_ver) return '<span class="text-muted">—</span>';
+                            return `
+            <button class="btn btn-outline-primary btn-sm js-archivos">
+              <i class="fas fa-folder-open"></i> Ver / Subir
+            </button>`;
+                        }
                     },
+
+                    // ---- Acciones, según permisos ----
                     {
-                        data: 'ruta_archivo2',
-                        width: '5%',
-                        sortable: false,
+                        data: null,
+                        title: 'Acciones',
+                        orderable: false,
+                        searchable: false,
+                        render: function(row) {
+                            const botones = [];
+
+                            // Revisar (usa permiso Ver)
+                            if (row.can_ver) {
+                                botones.push(
+                                    `<button class="btn btn-outline-secondary btn-sm js-estado" data-estado="{{ \App\Models\SolicitudSocio::EN_REVISION }}">Revisar</button>`
+                                );
+                            }
+
+                            if (row.can_aprobar) {
+                                botones.push(
+                                    `<button class="btn btn-success btn-sm js-estado" data-estado="{{ \App\Models\SolicitudSocio::APROBADO }}">Aprobar</button>`
+                                );
+                            }
+
+                            if (row.can_rechazar) {
+                                botones.push(
+                                    `<button class="btn btn-danger btn-sm js-estado" data-estado="{{ \App\Models\SolicitudSocio::RECHAZADO }}">Rechazar</button>`
+                                );
+                            }
+
+                            if (row.can_eliminar) {
+                                botones.push(
+                                    `<button class="btn btn-outline-danger btn-sm js-eliminar">Eliminar</button>`
+                                );
+                            }
+
+                            return botones.length ?
+                                `<div class="btn-group">${botones.join(' ')}</div>` :
+                                '<span class="text-muted">—</span>';
+                        }
                     },
-                    {
-                        data: 'ruta_archivo3',
-                        width: '5%',
-                        sortable: false,
-                    },
-                    {
-                        data: 'ruta_archivo4',
-                        width: '5%',
-                        sortable: false,
-                    },
-                    {
-                        data: 'btn',
-                        width: '5%',
-                        sortable: false,
-                    }
                 ],
+                createdRow: function(tr, data) {
+                    $(tr).attr('data-id', data.id);
+                },
+                language: {
+                    url: '//cdn.datatables.net/plug-ins/1.13.6/i18n/es-ES.json'
+                },
+                pageLength: 10,
                 order: [
-                    [0, "asc"]
+                    [0, 'desc']
                 ],
-                createdRow: function(row, data, dataIndex) {
-                    var td = $(row).find(".truncate");
-                    td.attr("title", td.text());
-
-                    var td2 = $(row).find(".truncate2");
-                    td2.attr("title", td2.text());
-                }
+                responsive: true,
+                processing: true,
             });
 
-            $('#sin_razon_social').hide();
-            $('#con_razon_social').hide();
-            $('#id_con_ruc').hide();
-            $('#id_sin_ruc').hide();
-            $('#div_tipo_identificacion').hide();
-            //$('#datos_tributarios').hide();  
-            //$('a[href="#datos_tributarios"]').hide();
-            $('#tab_item_tributario').hide();
-            $('#datos_tributarios').removeClass('show active');
+            // Recarga helper luego de aprobar/rechazar/subir/eliminar
+            //window.reloadSolicitudes = () => dt.ajax.reload(null, false);
+            window.reloadSolicitudes = function(resetPaging = false) {
+                dt.ajax.reload(null, resetPaging); // false = conserva la página actual
+            };
 
+            /* --------------------------------------------------
+             *   MANEJO DEL CAMBIO DE TABS Y CAMPOS EN EL MODAL
+             * --------------------------------------------------*/
 
+            // --- Cache de elementos ---
+            const $modal = $('#ModalSocio');
+            const $form = $('#form-socio');
+            const $tipoPers = $('#tipo_personeria');
 
-            /**
-             * Event listeners
-             */
-            // Event listener for onClick of button cerrar-modal
-            $(document).on('click', '.cerrar-modal', function() {
-                $('#ModalSocio').modal('hide');
-                limpiarFormulario();
-            });
-            // Event listener for onClick of button#btn_new_socio
-            $(document).on('click', '#btn_new_socio', function() {
-                limpiarFormulario();
-                $('#ModalSocio').find('#btn_register_socio').show();
-                $('#ModalSocioLabel').html('<b>Registro de Socio</b>');
-                $('#btn-more-info').hide();
-                $('#ModalSocio').find('#btn_update_socio').hide();
-                $('#estado_sri').val(1);
-                $('#estado_sri').prop('readonly', true);
-                $('#ModalSocio').modal('show');
-            });
+            const $sinRazon = $('#sin_razon_social'); // Nombre (Natural sin RUC)
+            const $conRazon = $('#con_razon_social'); // Razón social (Natural con RUC / Jurídica)
+            const $conRuc = $('#id_con_ruc'); // Input identificación con RUC
+            const $sinRuc = $('#id_sin_ruc'); // Select tipo + input identificación
+            const $divTipoId = $('#div_tipo_identificacion'); // Contenedor "Identificación sin RUC"
+            const $juridico = $('#juridico'); // Bloque Representante Legal (solo Jurídica)
 
-            function toggleJuridico(active) {
-    if (active) {
-        // Mostrar solo los elementos relacionados con "jurídico"
-        $('a[href="#datos_tributarios"]').show();
-        //$('#datos_tributarios').show();
+            const $tabGenLink = $('.nav-link[href="#datos_generales"]');
+            const $tabTribLink = $('.nav-link[href="#datos_tributarios"]');
+            const $paneGen = $('#datos_generales');
+            const $paneTrib = $('#datos_tributarios');
 
-        $('#sin_razon_social').hide();
-        $('#id_con_ruc').show();
-        $('#id_sin_ruc').hide();
-        $('#con_razon_social').show();
-        $('#juridico').show();
+            // --- Helpers de Tabs ---
+            function activarTabGenerales() {
+                $tabTribLink.removeClass('active').attr('aria-selected', 'false');
+                $paneTrib.removeClass('show active');
 
-        // Ocultar los elementos relacionados con "natural"
-        $('#natural').hide();
-        $('#tributario_natural').hide();
-    } else {
-        $('#juridico').hide();
-    }
-}
+                $tabGenLink.addClass('active').attr('aria-selected', 'true');
+                $paneGen.addClass('show active');
+            }
 
-function toggleNaturalConRuc(active) {
-    if (active) {
-        // Mostrar solo los elementos relacionados con "natural con RUC"
-        $('a[href="#datos_tributarios"]').show();
-        //$('#datos_tributarios').show();
-
-        $('#sin_razon_social').hide();
-        $('#id_con_ruc').show();
-        $('#id_sin_ruc').hide();
-        $('#con_razon_social').show();
-        $('#natural').show();
-        $('#tributario_natural').show();
-
-        // Ocultar los elementos relacionados con "jurídico"
-        $('#juridico').hide();
-    } else {
-        $('#natural').hide();
-    }
-}
-
-            function toggleNaturalSinRuc(active) {
-                if (active) {  
-                    // Ocultar el contenido del tab
-                    //$('#datos_tributarios').hide(); 
-                    // Ocultar el botón o enlace que activa el tab
-                    $('a[href="#datos_tributarios"]').hide();
-                    $('#datos_tributarios').hide();  
-
-                    $('#sin_razon_social').show();
-                    $('#id_con_ruc').hide();
-                    $('#id_sin_ruc').show();
-                    $('#con_razon_social').hide();
-                    $('#juridico').hide();
-                    $('#natural').hide();
-                    $('#tributario_natural').hide();
+            function mostrarNavTributarios(mostrar) {
+                const $li = $tabTribLink.closest('.nav-item');
+                if (mostrar) {
+                    $li.removeClass('d-none');
                 } else {
-                    $('#natural').hide();
+                    if ($tabTribLink.hasClass('active')) activarTabGenerales();
+                    $li.addClass('d-none');
                 }
             }
 
-            // Event listener for onChange of select tipo_personeria
-            /*$('#tipo_personeria').change(function() {
-                $('a[href="#datos_tributarios"]').hide();
-                $('#datos_tributarios').hide();  
-                var tipoPersoneria = $(this).val();
-                if (tipoPersoneria == 1) {
-                    toggleNaturalSinRuc(true);
-                    toggleJuridico(false);
-                    toggleNaturalConRuc(false);
-                    $('#identificacion').focus();
-                }else if (tipoPersoneria == 2) {
-                    $('a[href="#datos_tributarios"]').hide();
-                    $('#datos_tributarios').hide();  
-                    toggleNaturalSinRuc(false);
-                    toggleJuridico(false);
-                    toggleNaturalConRuc(true);
-                    $('#identificacion').focus();
-                }else if (tipoPersoneria == 3) {
-                    $('a[href="#datos_tributarios"]').hide();
-                    $('#datos_tributarios').hide();  
-                    toggleNaturalSinRuc(false);
-                    toggleJuridico(true);
-                    toggleNaturalConRuc(false);
-                    $('#identificacion').focus();
-                }else{
-                    toggleJuridico(false);
-                    toggleNaturalConRuc(false);
-                    toggleNaturalSinRuc(false);
-                    $('#sin_razon_social').hide();
-                    $('#con_razon_social').hide();
-                    $('a[href="#datos_tributarios"]').hide();
-                    $('#datos_tributarios').hide();  
-                } 
-            });*/
+            // --- Reset del formulario/modal ---
+            function limpiarFormulario() {
+                if ($form.length && $form[0].reset) $form[0].reset();
+                $form.find('.text-danger').addClass('d-none').text('');
 
-            $('#tipo_personeria333').change(function () {
-                var tipoPersoneria = $(this).val();
+                $sinRazon.addClass('d-none');
+                $conRazon.addClass('d-none');
+                $conRuc.addClass('d-none');
+                $sinRuc.addClass('d-none');
+                $divTipoId.addClass('d-none');
+                $juridico.addClass('d-none');
 
-                // Ocultar siempre los tabs y resets generales
-                $('a[href="#datos_tributarios"], #datos_tributarios, #sin_razon_social, #con_razon_social').hide();
+                mostrarNavTributarios(false);
+                activarTabGenerales();
+            }
 
-                // Manejando cada tipo de personería
-                switch (tipoPersoneria) {
-                    case "1": // Natural sin RUC
-                        toggleNaturalSinRuc(true);
-                        toggleJuridico(false);
-                        toggleNaturalConRuc(false);
-                        break;
-                    case "2": // Natural con RUC
-                        toggleNaturalSinRuc(false);
-                        toggleJuridico(false);
-                        toggleNaturalConRuc(true);
-                        break;
-                    case "3": // Jurídico
-                        toggleNaturalSinRuc(false);
-                        toggleNaturalConRuc(false);
-                        toggleJuridico(true);
-                        break;
-                    default:
-                        toggleJuridico(false);
-                        toggleNaturalConRuc(false);
-                        toggleNaturalSinRuc(false);
-                        break;
+            // --- Lógica principal (3 tipos) ---
+            function actualizarFlujoPersoneria() {
+                const tipo = $tipoPers.val();
+
+                if (tipo === PERSONERIA_NATURAL_SIN_RUC) {
+                    // NATURAL SIN RUC
+                    $sinRuc.removeClass('d-none'); // muestra select tipo + identificación sin RUC
+                    $divTipoId.removeClass('d-none'); // muestra input de identificación sin RUC
+                    $sinRazon.removeClass('d-none'); // muestra Nombres y Apellidos
+
+                    $conRuc.addClass('d-none');
+                    $conRazon.addClass('d-none');
+                    $juridico.addClass('d-none');
+
+                    mostrarNavTributarios(false); // sin pestaña tributaria
+                } else if (tipo === PERSONERIA_NATURAL_CON_RUC) {
+                    // NATURAL CON RUC  (según tu flujo original: usa Razón Social)
+                    $conRuc.removeClass('d-none'); // identificación con RUC
+                    $conRazon.removeClass('d-none'); // usa campo Razón Social (Nombres y Apellidos)
+
+                    $sinRuc.addClass('d-none');
+                    $divTipoId.addClass('d-none');
+                    $sinRazon.addClass('d-none');
+                    $juridico.addClass('d-none');
+
+                    mostrarNavTributarios(false); // sin pestaña tributaria
+                } else if (tipo === PERSONERIA_JURIDICA) {
+                    // JURÍDICA
+                    $conRuc.removeClass('d-none'); // identificación con RUC
+                    $conRazon.removeClass('d-none'); // razón social
+                    $juridico.removeClass('d-none'); // representante legal
+
+                    $sinRuc.addClass('d-none');
+                    $divTipoId.addClass('d-none');
+                    $sinRazon.addClass('d-none');
+
+                    mostrarNavTributarios(true); // mostrar pestaña tributaria
+                } else {
+                    // Sin selección
+                    $conRuc.addClass('d-none');
+                    $sinRuc.addClass('d-none');
+                    $divTipoId.addClass('d-none');
+                    $sinRazon.addClass('d-none');
+                    $conRazon.addClass('d-none');
+                    $juridico.addClass('d-none');
+
+                    mostrarNavTributarios(false);
                 }
+            }
 
-                // Siempre enfocar en identificación
-                $('#identificacion').focus();
+            // --- Estado inicial ---
+            limpiarFormulario();
+
+            // --- Eventos ---
+            $tipoPers.on('change', function() {
+                actualizarFlujoPersoneria();
+
+                // Enfoque al campo que corresponda
+                if (!$conRuc.hasClass('d-none')) {
+                    $('#identificacion').trigger('focus'); // RUC
+                } else if (!$sinRuc.hasClass('d-none')) {
+                    $('#tipo_identificacion').trigger('focus'); // primer paso sin RUC
+                }
             });
 
-            $('#tipo_personeria').on('change', function () {
-                const value = $(this).val(); 
+            // Botón cerrar modal
+            $(document).on('click', '.cerrar-modal', function() {
+                $modal.modal('hide');
+                limpiarFormulario();
+            });
 
-                if( value === '1' ){
+            // Botón "nuevo socio" (si lo tienes en la vista)
+            $(document).on('click', '#btn_new_socio', function() {
+                limpiarFormulario();
+                $('#btn_register_socio').removeClass('d-none');
+                $('#btn_update_socio').addClass('d-none');
+                $('#ModalSocioLabel').html('<b>Registro de Solicitud de Socio</b>');
+                $('#btn-more-info').addClass('d-none');
+                mostrarNavTributarios(false);
+                $modal.modal('show');
+            });
 
-                    $('#sin_razon_social').show();
-                    $('#id_con_ruc').hide();
-                    $('#id_sin_ruc').show();
-                    $('#con_razon_social').hide();
-                    $('#juridico').hide();
-                    $('#natural').hide(); 
-                    $('#fechaconstitucion').hide();
-                    $('#tributario_natural').hide();
-                    $('#div_tipo_identificacion').show();
-                    $('#tipo_identificacion').val('-1');  
+            // SweetAlert sobre el modal (opcional)
+            if (window.Swal) {
+                $('<style>.swal2-container{z-index:2000!important}.modal{z-index:1050}.modal-backdrop{z-index:1040}</style>')
+                    .appendTo(document.head);
+            }
 
-                    // Ocultar el botón del tab y el contenido si está activo
-                    $('#tab_item_tributario').hide();
-                    $('#datos_tributarios').removeClass('show active');
-
-                    // Volver a activar el tab "Datos Generales" si estaba en "Datos Tributarios"
-                    if ($('.nav-link[href="#datos_tributarios"]').hasClass('active')) {
-                        $('.nav-link[href="#datos_generales"]').addClass('active');
-                        $('#datos_generales').addClass('show active');
-                    }
-
-                }else if(value === '2'){
-
-                    $('#sin_razon_social').hide();
-                    $('#id_con_ruc').show();
-                    $('#id_sin_ruc').hide();
-                    $('#con_razon_social').show();
-                    $('#natural').show();
-                    $('#tributario_natural').show();
-                    $('#fechaconstitucion').hide();
-                    $('#juridico').hide();
-                    $('#div_tipo_identificacion').hide();
-
-                    $('#tab_item_tributario').show();
-
-                }else if(value === '3'){
-
-                    $('#sin_razon_social').hide();
-                    $('#id_con_ruc').show();
-                    $('#id_sin_ruc').hide();
-                    $('#con_razon_social').show();
-                    $('#juridico').show();
-                    $('#fechaconstitucion').show();
-                    $('#div_tipo_identificacion').hide();
-
-                    // Ocultar los elementos relacionados con "natural"
-                    $('#natural').hide();
-                    $('#tributario_natural').hide();
-
-                    $('#tab_item_tributario').show();
-
-                }else{
-                    // Ocultar el botón del tab y el contenido si está activo
-                    $('#tab_item_tributario').hide();
-                    $('#datos_tributarios').removeClass('show active');
-
-                    // Volver a activar el tab "Datos Generales" si estaba en "Datos Tributarios"
-                    if ($('.nav-link[href="#datos_tributarios"]').hasClass('active')) {
-                        $('.nav-link[href="#datos_generales"]').addClass('active');
-                        $('#datos_generales').addClass('show active');
-                    }
-                }
-            }); 
 
             // Event listener for onInput of input identificacion
             $('#identificacion').on('input', function() {
@@ -1207,85 +944,19 @@ function toggleNaturalConRuc(active) {
                 }
             });
 
-            $('#actividad_economica').select2({
-                placeholder: "Selecciona una o más opciones",
-                width: '100%',
-                allowClear: true
-            });
-
-            function syncHiddenInput() {
-                $('#hiddenSelectedItems').val(selectedItems.join(',')); // Actualizar el campo oculto
-                console.log('Contenido actualizado de selectedItems:', selectedItems);
-            }
-
-            let selectedItems = [];
-
-            // Manejar selección de elementos
-            $('#actividad_economica').on('select2:select', function(e) {
-                const selectedId = parseInt(e.params.data.id); // Convertir a cadena
-                const selectedText = e.params.data.text;
-
-                if (!selectedItems.includes(selectedId)) {
-                    selectedItems.push(selectedId); // Agregar al array como cadena
-                    $('#selectedList').append(`
-                <span class="badge bg-primary me-2 selected-item" data-id=${selectedId}>
-                    ${selectedText} <span class="remove-item" style="cursor: pointer;">&times;</span>
-                </span>
-            `);
-                    syncHiddenInput(); // Sincronizar el campo oculto
-                }
-
-                $(this).val(null).trigger('change'); // Resetear el dropdown
-            });
-
-            // Manejar eliminación de elementos seleccionados (badge)
-            $('#selectedList').on('click', '.remove-item', function() {
-                const badge = $(this).closest('.selected-item');
-                const id = badge.data('id'); // Convertir a cadena
-
-                // Eliminar el ID del array
-                selectedItems = selectedItems.filter(item => item !== id);
-                console.log(`Eliminado del array: ${id}, Nuevo contenido: ${selectedItems}`); // Depuración
-
-                // Eliminar visualmente el badge
-                badge.remove();
-
-                // Restaurar la opción en el dropdown
-                const optionElement = $(`#actividad_economica option[value=${id}]`);
-                optionElement.prop('disabled', false).prop('selected', false);
-
-                syncHiddenInput(); // Sincronizar el campo oculto
-            });
-
-            // Sincronizar al quitar desde el dropdown
-            $('#actividad_economica').on('select2:unselect', function(e) {
-                const unselectedId = (e.params.data.id); // Convertir a cadena
-
-                // Eliminar visualmente el badge
-                $(`#selectedList .selected-item[data-id=${unselectedId}]`).remove();
-
-                // Eliminar el ID del array
-                selectedItems = selectedItems.filter(item => item !== unselectedId);
-                console.log(
-                    `Eliminado desde dropdown: ${unselectedId}, Nuevo contenido: ${selectedItems}`
-                ); // Depuración
-
-                syncHiddenInput(); // Sincronizar el campo oculto
-            });
-
 
             $("#btn_register_socio").click(function() {
                 if (!validarRegistro()) {
                     return;
                 }
-               // alert($('#hiddenSelectedItems').val()); return;
 
                 let formData = new FormData();
                 const data = {};
 
                 const commonFields = [
-                    'fecha_ingreso', 'tipo_identificacion', 'tipo_personeria', 'identificacion', 'identificacion_sin_ruc', 
-                    'fotoFile', 'razon_social', 'estado_sri', 'tipo_regimen', 'razon_social_nombre', 
+                    'fecha_ingreso', 'tipo_identificacion', 'tipo_personeria', 'identificacion',
+                    'identificacion_sin_ruc',
+                    'fotoFile', 'razon_social', 'estado_sri', 'tipo_regimen', 'razon_social_nombre',
                     'fecha_registro_sri',
                     'fecha_actualizacion_ruc', 'fecha_constitucion', 'agente_retencion',
                     'contribuyente_especial', 'pais', 'provincia', 'canton', 'parroquia', 'calle',
@@ -1373,8 +1044,8 @@ function toggleNaturalConRuc(active) {
                 const data = {};
 
                 const commonFields = [
-                    'fecha_ingreso', 'tipo_personeria', 'identificacion', 'identificacion_sin_ruc', 
-                    'fotoFile', 'razon_social', 'estado_sri', 'tipo_regimen', 'razon_social_nombre', 
+                    'fecha_ingreso', 'tipo_personeria', 'identificacion', 'identificacion_sin_ruc',
+                    'fotoFile', 'razon_social', 'estado_sri', 'tipo_regimen', 'razon_social_nombre',
                     'fecha_registro_sri',
                     'fecha_actualizacion_ruc', 'fecha_constitucion', 'agente_retencion',
                     'contribuyente_especial',
@@ -1533,6 +1204,7 @@ function toggleNaturalConRuc(active) {
                     });
                 }
             });
+
             $(document).on('click', '.open-modal', async function() {
                 let button = $(this);
                 solicitudID = button.data('id');
@@ -1553,16 +1225,18 @@ function toggleNaturalConRuc(active) {
                 });
 
                 $.ajax({
-                    url: "{{ route('admin.detalle_solicitud', ':id') }}".replace(':id', solicitudID),
+                    url: "{{ route('admin.detalle_solicitud', ':id') }}".replace(':id',
+                        solicitudID),
                     method: 'GET',
                     success: function(response) {
-                         
+
                         Swal.close();
                         console.log('Datos recibidos:', response);
 
                         var tipoPersoneria = $('#tipo_personeria');
                         var tipoIdentificacion = $('#tipo_identificacion');
-                        var IdentificacionSinRuc = $('#identificacion_sin_ruc');  identificacion
+                        var IdentificacionSinRuc = $('#identificacion_sin_ruc');
+                        identificacion
                         var Identificacion = $('#identificacion');
                         var RazonSocial = $('#razon_social_nombre');
                         var RazonSocialNombre = $('#razon_social');
@@ -1570,12 +1244,13 @@ function toggleNaturalConRuc(active) {
                         var Telefono = $('#telefono');
                         var CorreoRepresentante = $('#correo_representante');
                         var TelefonoRepresentante = $('#telefono_representante');
- 
+
                         //FechaIngreso.val(response.fecha_ingreso); 
                         //tipoPersoneria.val(response.tipo_personeria);
-                        
+
                         console.log('Tipo Personeria:', response.id_tipo_personeria);
-                        $('#ModalSocio').find('#tipo_personeria').val(response.id_tipo_personeria).trigger(
+                        $('#ModalSocio').find('#tipo_personeria').val(response
+                            .id_tipo_personeria).trigger(
                             'change');
                         //tipoPersoneria.val(response.tipo_personeria);
                         tipoIdentificacion.val(response.id_tipo_identificacion);
@@ -1586,13 +1261,13 @@ function toggleNaturalConRuc(active) {
                         RazonSocialNombre.val(response.razon_social);
 
                         Correo.val(response.correo);
-                        Telefono.val(response.telefono); 
-                         
+                        Telefono.val(response.telefono);
+
                         CorreoRepresentante.val(response.correo);
                         TelefonoRepresentante.val(response.telefono);
- 
- 
-                        
+
+
+
                         $('#ModalSocio').modal('show');
                     },
                     error: function(xhr, status, error) {
@@ -1608,7 +1283,7 @@ function toggleNaturalConRuc(active) {
                 });
 
                 $('.nav-tabs a[href="#datos_generales"]').tab('show');
- 
+
                 $('#ModalSocio').find('#btn_register_socio').show();
                 $('#ModalSocio').find('#btn_update_socio').hide();
                 $('#ModalSocio').modal('show');
@@ -1701,7 +1376,7 @@ function toggleNaturalConRuc(active) {
                     .val(-1);
             }
 
-            function validarRegistro() {  //jbuestan  Para validacion de Registro
+            function validarRegistro() { //Para validacion de Registro
                 if ($('#fecha_ingreso').val() == "") {
                     Swal.fire({
                         target: document.getElementById('ModalSocio'),
@@ -1777,7 +1452,7 @@ function toggleNaturalConRuc(active) {
                     }
                 }
 
-                if ($('#tipo_personeria').val() == 2 || $('#tipo_personeria').val() == 3){
+                if ($('#tipo_personeria').val() == 2 || $('#tipo_personeria').val() == 3) {
 
                     if ($('#identificacion').val() == "") {
                         Swal.fire({
@@ -1792,7 +1467,7 @@ function toggleNaturalConRuc(active) {
                         $('.nav-tabs a[href="#datos_generales"]').tab('show');
                         $('#identificacion').focus();
                         return false;
-                    } 
+                    }
 
                     if ($('#razon_social').val() == "") {
                         Swal.fire({
@@ -1825,10 +1500,10 @@ function toggleNaturalConRuc(active) {
                     }
 
                 }
-                
-                
-                
-                
+
+
+
+
                 if ($('#tipo_personeria').val() == 3) {
                     if ($('#nombre_representante').val() == "") {
                         Swal.fire({
@@ -2014,7 +1689,7 @@ function toggleNaturalConRuc(active) {
                     }
                 }
 
-                if ($('#tipo_personeria').val() == 2 || $('#tipo_personeria').val() == 3){
+                if ($('#tipo_personeria').val() == 2 || $('#tipo_personeria').val() == 3) {
 
                     if ($('#estado_sri').val() == -1) {
                         Swal.fire({
@@ -2270,7 +1945,7 @@ function toggleNaturalConRuc(active) {
                     }
 
                 }
-                
+
                 return true;
             }
 
@@ -2392,133 +2067,6 @@ function toggleNaturalConRuc(active) {
                 });
             }
 
-            $('#fecha_nacimiento').on('change', function() {
-                let fechaNacimiento = $(this).val();
-                let fechaRegistro = $('#fecha_registro_sri').val();
-
-                function parseDate(str) {
-                    let mdy = str.split('/');
-                    return new Date(mdy[2], mdy[1] - 1, mdy[0]);
-                }
-                if (fechaRegistro && fechaNacimiento) {
-                    let fechaInicio = parseDate(fechaRegistro);
-                    let fechaFin = parseDate(fechaNacimiento);
-
-                    if (fechaFin >= fechaInicio) {
-                        Swal.fire({
-                            target: document.getElementById('ModalSocio'),
-                            icon: 'error',
-                            title: 'Error',
-                            text: 'La fecha de nacimiento no puede ser mayor o igual a la fecha de registro en el SRI.',
-                            showConfirmButton: true,
-                            allowOutsideClick: false,
-                            confirmButtonText: 'Aceptar',
-                        });
-                        $(this).val('');
-                        return;
-                    }
-                }
-            });
-
-            function aniosVencimiento(id_fecha_ingreso, id_fecha_vencimiento, id_resultado) {
-                $('#' + id_fecha_ingreso + ', #' + id_fecha_vencimiento).on('change', function() {
-                    let fechaIngreso = $('#' + id_fecha_ingreso).val()
-                    let vencimiento = $('#' + id_fecha_vencimiento).val();
-
-                    function parseDate(str) {
-                        let mdy = str.split('/');
-                        return new Date(parseInt(mdy[2], 10), parseInt(mdy[1], 10) - 1, parseInt(mdy[0],
-                            10));
-                    }
-                    if (fechaIngreso && vencimiento) {
-                        let fechaInicio = parseDate(fechaIngreso);
-                        let fechaFin = parseDate(vencimiento);
-
-                        if (fechaFin <= fechaInicio) {
-                            Swal.fire({
-                                target: document.getElementById('ModalSocio'),
-                                icon: 'error',
-                                title: 'Error',
-                                text: 'La fecha de vencimiento del nombramiento no puede ser menor o igual a la fecha de ingreso.',
-                                showConfirmButton: true,
-                                allowOutsideClick: false,
-                                confirmButtonText: 'Aceptar',
-                            });
-                            $('#' + id_fecha_vencimiento).val('');
-                            return;
-                        }
-                    }
-                    if (vencimiento) {
-                        let today = new Date();
-                        let fechaFin = parseDate(vencimiento);
-                        let years = fechaFin.getFullYear() - today.getFullYear();
-                        let months = fechaFin.getMonth() - today.getMonth();
-                        let days = fechaFin.getDate() - today.getDate();
-
-                        if (days < 0) {
-                            months--;
-                            const monthDays = new Date(fechaFin.getFullYear(), fechaFin.getMonth(), 0)
-                                .getDate();
-                            days += monthDays;
-                        }
-                        if (months < 0) {
-                            years--;
-                            months += 12;
-                        }
-
-                        if (fechaFin <= today) {
-                            $('#' + id_resultado).val('0 años 0 meses. Vencido');
-                            return;
-                        }
-                        $('#' + id_resultado).val(years + ' años ' + months + ' meses');
-                    }
-                });
-            }
-
-            function calcularDuracion(id_inicio, id_fin, alertText, id_resultado) {
-                $('#' + id_inicio + ', #' + id_fin).on('change', function() {
-                    let fechaIngreso = $('#' + id_inicio).val()
-                    let vencimiento = $('#' + id_fin).val();
-
-                    function parseDate(str) {
-                        let mdy = str.split('/');
-                        return new Date(mdy[2], mdy[1] - 1, mdy[0]);
-                    }
-                    if (fechaIngreso && vencimiento) {
-                        let fechaInicio = parseDate(fechaIngreso);
-                        let fechaFin = parseDate(vencimiento);
-
-                        if (fechaFin >= fechaInicio) {
-                            Swal.fire({
-                                target: document.getElementById('ModalSocio'),
-                                icon: 'error',
-                                title: 'Error',
-                                text: alertText,
-                                showConfirmButton: true,
-                                allowOutsideClick: false,
-                                confirmButtonText: 'Aceptar',
-                            });
-                            $('#' + id_fin).val('');
-                            return;
-                        }
-                    }
-
-                    if (vencimiento) {
-                        let today = new Date();
-                        let fechaFin = parseDate(vencimiento);
-                        let years = today.getFullYear() - fechaFin.getFullYear();
-                        let months = today.getMonth() - fechaFin.getMonth();
-
-                        if (months < 0) {
-                            years--;
-                            months += 12;
-                        }
-
-                        $('#' + id_resultado).val(years + ' años ' + months + ' meses');
-                    }
-                });
-            }
-
             /**
              * Call to functions
              */
@@ -2566,10 +2114,6 @@ function toggleNaturalConRuc(active) {
 
             aniosVencimiento('fecha_ingreso', 'vencimiento_nombramiento',
                 'anios_nombramiento');
-
-            /*calcularDuracion('fecha_registro_sri', 'fecha_constitucion',
-                'La fecha de constitucion debe ser menor que la fecha de registro al SRI.', 'anios_creacion'
-            );*/
         });
     </script>
 @endsection
