@@ -5,6 +5,7 @@ namespace App\Providers;
 use Illuminate\Support\ServiceProvider;
 use Illuminate\Database\Eloquent\Model;
 use App\Models\LogActivity;
+use Illuminate\Support\Facades\Log;
 
 class AppServiceProvider extends ServiceProvider
 {
@@ -21,13 +22,9 @@ class AppServiceProvider extends ServiceProvider
      */
     public function boot(): void
     {
-        //
-        // Escuchar eventos para todos los modelos
-        /*Model::created(function ($model) {
-            $this->logActivity($model, 'insert');
-        });*/
+        
         Model::created(function ($model) {
-            \Log::info('Evento created disparado para el modelo: ' . $model->getTable());
+            Log::info('Evento created disparado para el modelo: ' . $model->getTable());
             $this->logActivity($model, 'insert');
         });
 
@@ -60,8 +57,8 @@ class AppServiceProvider extends ServiceProvider
              ]);
          } catch (\Exception $e) {
              // Log detallado para depuración
-             \Log::error('Error registrando actividad: ' . $e->getMessage());
-             \Log::error('Detalles: ' . json_encode([
+             Log::error('Error registrando actividad: ' . $e->getMessage());
+             Log::error('Detalles: ' . json_encode([
                  'user_id' => auth()->id() ?? 0,
                  'action' => $action,
                  'table_name' => $model->getTable(),

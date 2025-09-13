@@ -4,6 +4,12 @@ namespace App\Http\Controllers;
 
 use App\Models\SolicitudSocio;
 use App\Models\Socio;
+use App\Models\TipoPersoneria;
+use App\Models\Pais;
+use App\Models\Provincia;
+use App\Models\Canton;
+use App\Models\Parroquia;
+use App\Models\TipoIdentificacion;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
@@ -15,41 +21,131 @@ class SolicitudSocioController extends Controller
     public function index()
     {
         $this->authorize('viewAny', SolicitudSocio::class);
-        // No pasamos $solicitudes porque DataTables las trae por AJAX
-        return view('administrador.socios.solicitudes_socios');
-    }
 
+        // Defaults
+        $PAIS_DEFAULT     = 57;
+        $PROV_DEFAULT     = 2;
+        $CANTON_DEFAULT   = 2;
+
+        // Catálogos
+        $tiposPersoneria      = TipoPersoneria::orderBy('descripcion', 'asc')->pluck('descripcion', 'id');
+        $tipo_identificacion = TipoIdentificacion::sinRuc()->pluck('descripcion', 'id');
+        $paises     = Pais::orderBy('nombre', 'asc')->pluck('nombre', 'id');
+        $provincias = Provincia::where('id_pais', $PAIS_DEFAULT)->orderBy('nombre', 'asc')->pluck('nombre', 'id');
+        $cantones   = Canton::where('id_pais', $PAIS_DEFAULT)->where('id_provincia', $PROV_DEFAULT)
+            ->orderBy('nombre', 'asc')->pluck('nombre', 'id');
+        $parroquias = Parroquia::where('id_pais', $PAIS_DEFAULT)->where('id_provincia', $PROV_DEFAULT)
+            ->where('id_canton', $CANTON_DEFAULT)->orderBy('nombre', 'asc')->pluck('nombre', 'id');
+
+        // No pasamos $solicitudes (el DataTable lo trae por AJAX)
+        return view('administrador.socios.solicitudes_socios', compact(
+            'tiposPersoneria',
+            'tipo_identificacion',
+            'paises',
+            'provincias',
+            'cantones',
+            'parroquias'
+        ));
+    }
+    
     public function datatable(Request $r)
     {
         $this->authorize('viewAny', SolicitudSocio::class);
-
         /** @var \App\Models\User|\Spatie\Permission\Traits\HasRoles $user */
-        $user = Auth::user();
+        $user = auth()->user();
 
-        $rows = SolicitudSocio::query()
-            ->with(['estado', 'tipoPersoneria', 'tipoIdentificacion'])
-            ->latest('id')
+        // Mapeo seguro de columnas (solo columnas reales para ordenar)
+        $orderableMap = [
+            0 => 'fecha_ingreso',     // nuestra col "Fecha"
+            1 => 'id_tipo_personeria', // "Tipo Personería" (si no quieres ordenar, lo desactivas en JS)
+            2 => 'identificacion',    // "Identificación"
+            3 => 'razon_social',      // "Nombre / Razón Social" (caerá a nombre_persona si es null)
+            // 4 = Estado (no ordenable a nivel SQL si no haces join); lo desactivamos en JS
+        ];
+
+        $start  = (int) $r->input('start', 0);
+        $length = (int) $r->input('length', 10);
+        $search = trim((string) data_get($r->input('search'), 'value', ''));
+
+        $orderColIdx = (int) $r->input('order.0.column', 0);
+        $orderDir    = strtolower($r->input('order.0.dir', 'desc')) === 'asc' ? 'asc' : 'desc';
+        $orderBy     = $orderableMap[$orderColIdx] ?? 'id';
+
+        $base = SolicitudSocio::query()->with(['estado', 'tipoPersoneria', 'tipoIdentificacion']);
+
+        // Total sin filtros
+        $recordsTotal = (clone $base)->count();
+
+        // Búsqueda básica (identificación, razón social, nombre persona, correo)
+        if ($search !== '') {
+            $base->where(function ($q) use ($search) {
+                $q->where('identificacion', 'like', "%{$search}%")
+                    ->orWhere('razon_social', 'like', "%{$search}%")
+                    ->orWhere('nombre_persona', 'like', "%{$search}%")
+                    ->orWhere('correo', 'like', "%{$search}%");
+            });
+        }
+
+        // Filtros adicionales opcionales (por ejemplo, estado)
+        if ($r->filled('estado')) {
+            $base->where('id_estado_formulario', (int) $r->input('estado'));
+        }
+        if ($r->filled('tipo_personeria')) {
+            $base->where('id_tipo_personeria', (int) $r->input('tipo_personeria'));
+        }
+        if ($r->filled('desde')) {
+            // espera dd/mm/yyyy; conviértelo si lo envías así
+            try {
+                $desde = \Carbon\Carbon::createFromFormat('d/m/Y', $r->input('desde'))->format('Y-m-d');
+                $base->whereDate('fecha_ingreso', '>=', $desde);
+            } catch (\Throwable $e) {
+            }
+        }
+        if ($r->filled('hasta')) {
+            try {
+                $hasta = \Carbon\Carbon::createFromFormat('d/m/Y', $r->input('hasta'))->format('Y-m-d');
+                $base->whereDate('fecha_ingreso', '<=', $hasta);
+            } catch (\Throwable $e) {
+            }
+        }
+
+        // Total con filtros
+        $recordsFiltered = (clone $base)->count();
+
+        // Orden + paginación
+        $rows = $base->orderBy($orderBy, $orderDir)
+            ->skip($start)
+            ->take($length)
             ->get();
 
+        // Mapear filas a tu formato
         $data = $rows->map(function ($s) use ($user) {
             return [
-                'id'               => $s->id,
-                'fecha'            => ($s->fecha_ingreso?->format('d/m/Y')) ?? optional($s->created_at)->format('d/m/Y'),
-                'tipo_personeria'  => $s->tipoPersoneria->descripcion ?? $s->id_tipo_personeria,
-                'identificacion'   => $s->identificacion,
-                'nombre_razon'     => $s->razon_social ?: $s->nombre_persona,
-                'estado_text'      => $s->estado->descripcion ?? '—',
-                'estado_badge'     => $s->estado_badge ?? 'badge bg-light text-dark',
-                'can_ver'        => $user->can('Socios - Solicitudes - Ver'),
-                'can_agregar'    => $user->can('Socios - Solicitudes - Agregar'),
-                'can_aprobar'    => $user->can('Socios - Solicitudes - Aprobar') && $s->id_estado_formulario !== SolicitudSocio::APROBADO,
-                'can_rechazar'   => $user->can('Socios - Solicitudes - Rechazar') && $s->id_estado_formulario !== SolicitudSocio::RECHAZADO,
-                'can_eliminar'   => $user->can('Socios - Solicitudes - Eliminar'),
+                'id'              => $s->id,
+                'fecha'           => ($s->fecha_ingreso?->format('d/m/Y')) ?? optional($s->created_at)->format('d/m/Y'),
+                'tipo_personeria' => $s->tipoPersoneria->descripcion ?? $s->id_tipo_personeria,
+                'identificacion'  => $s->identificacion,
+                'nombre_razon'    => $s->razon_social ?: $s->nombre_persona,
+                'estado_text'     => $s->estado->descripcion ?? '—',
+                'estado_badge'    => $s->estado_badge ?? 'badge bg-light text-dark',
+
+                'can_ver'       => $user->can('Socios - Solicitudes - Ver'),
+                'can_agregar'   => $user->can('Socios - Solicitudes - Agregar'),
+                'can_aprobar'   => $user->can('Socios - Solicitudes - Aprobar') && $s->id_estado_formulario !== SolicitudSocio::APROBADO,
+                'can_rechazar'  => $user->can('Socios - Solicitudes - Rechazar') && $s->id_estado_formulario !== SolicitudSocio::RECHAZADO,
+                'can_eliminar'  => $user->can('Socios - Solicitudes - Eliminar'),
             ];
         });
 
-        return response()->json(['data' => $data]);
+        // Respuesta DataTables server-side
+        return response()->json([
+            'draw'            => (int) $r->input('draw'),
+            'recordsTotal'    => $recordsTotal,
+            'recordsFiltered' => $recordsFiltered,
+            'data'            => $data,
+        ]);
     }
+
 
     public function store(Request $r)
     {

@@ -77,16 +77,16 @@ Route::middleware(['auth', SetCurrentCamaraContext::class])->group(function () {
     Route::get('/get-parroquias', [FuncionesGeneralesController::class, 'get_parroquias'])->name('funciones_generales.get_parroquias');
 
     // Route::get('/get-obligaciones-camaras', [FuncionesGeneralesController::class, 'get_obligaciones_camara'])->name('funciones_generales.get_obligaciones_camara');
-    Route::get('/get-obligaciones-socios', [FuncionesGeneralesController::class, 'get_obligaciones_socio'])->name('funciones_generales.get_obligaciones_socio');
-    Route::get('/get-camaras-socios', [FuncionesGeneralesController::class, 'get_socios_por_camara'])->name('funciones_generales.get_socios_por_camara');
+    //Route::get('/get-obligaciones-socios', [FuncionesGeneralesController::class, 'get_obligaciones_socio'])->name('funciones_generales.get_obligaciones_socio');
+    //Route::get('/get-camaras-socios', [FuncionesGeneralesController::class, 'get_socios_por_camara'])->name('funciones_generales.get_socios_por_camara');
 
-    Route::get('/get-establecimientos-camara', [FuncionesGeneralesController::class, 'get_establecimientos_camara'])->name('funciones_generales.get_establecimientos_camara');
-    Route::get('/get-entidades-establecimiento', [FuncionesGeneralesController::class, 'get_entidades_establecimientos'])->name('funciones_generales.get_entidades_establecimientos');
+    //Route::get('/get-establecimientos-camara', [FuncionesGeneralesController::class, 'get_establecimientos_camara'])->name('funciones_generales.get_establecimientos_camara');
+    //Route::get('/get-entidades-establecimiento', [FuncionesGeneralesController::class, 'get_entidades_establecimientos'])->name('funciones_generales.get_entidades_establecimientos');
 
-    Route::get('/get-actividades-economicas-socios', [FuncionesGeneralesController::class, 'get_actividades_economicas_por_socio'])->name('funciones_generales.get_actividades_economicas_por_socio');
+    //Route::get('/get-actividades-economicas-socios', [FuncionesGeneralesController::class, 'get_actividades_economicas_por_socio'])->name('funciones_generales.get_actividades_economicas_por_socio');
 
-    Route::get('/get-establecimientos-socio', [FuncionesGeneralesController::class, 'get_establecimientos_socio'])->name('funciones_generales.get_establecimientos_socio');
-    Route::get('/get-entidades-establecimiento-socio', [FuncionesGeneralesController::class, 'get_entidades_establecimientos_socio'])->name('funciones_generales.get_entidades_establecimientos_socio');
+    //Route::get('/get-establecimientos-socio', [FuncionesGeneralesController::class, 'get_establecimientos_socio'])->name('funciones_generales.get_establecimientos_socio');
+    //Route::get('/get-entidades-establecimiento-socio', [FuncionesGeneralesController::class, 'get_entidades_establecimientos_socio'])->name('funciones_generales.get_entidades_establecimientos_socio');
 
     /*----------------------------------------------------
              FUNCIONES DE ADMINISTRACION DE USUARIOS
@@ -310,9 +310,9 @@ Route::middleware(['auth', SetCurrentCamaraContext::class])->group(function () {
        ----------------------------------------------------*/
 
     //Manejo de Solicitudes de Nuevos Socios
-    Route::get('/administrador/maestro_solicitudes', [SolicitudController::class, 'index'])->name('admin.maestro_solicitudes');
-    Route::get('/administrador/obtener_listado_solicitudes', [SolicitudController::class, 'obtener_listado_solicitudes'])->name('admin.obtener_listado_solicitudes');
-    Route::get('/administrador/solicitud/detalle/{id}', [SolicitudController::class, 'detalle_solicitud'])->name('admin.detalle_solicitud');
+    // Route::get('/administrador/maestro_solicitudes', [SolicitudSocioController::class, 'index'])->name('admin.maestro_solicitudes');
+    // Route::get('/administrador/obtener_listado_solicitudes', [SolicitudController::class, 'obtener_listado_solicitudes'])->name('admin.obtener_listado_solicitudes');
+    // Route::get('/administrador/solicitud/detalle/{id}', [SolicitudController::class, 'detalle_solicitud'])->name('admin.detalle_solicitud');
 
 
 

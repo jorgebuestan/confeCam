@@ -13,4 +13,9 @@ class TipoIdentificacion extends Model
     protected $fillable = [
         'descripcion'
     ];
+
+    public function scopeSinRuc($query)
+    {
+        return $query->whereRaw('UPPER(descripcion) <> ?', ['RUC']);
+    }
 }
