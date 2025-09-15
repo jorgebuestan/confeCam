@@ -13,6 +13,7 @@ use App\Models\TipoIdentificacion;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
+use App\Models\EstadoFormulario;
 use Illuminate\Support\Facades\Auth;
 
 class SolicitudSocioController extends Controller
@@ -36,6 +37,7 @@ class SolicitudSocioController extends Controller
             ->orderBy('nombre', 'asc')->pluck('nombre', 'id');
         $parroquias = Parroquia::where('id_pais', $PAIS_DEFAULT)->where('id_provincia', $PROV_DEFAULT)
             ->where('id_canton', $CANTON_DEFAULT)->orderBy('nombre', 'asc')->pluck('nombre', 'id');
+        $estados = EstadoFormulario::pluck('descripcion', 'id');
 
         // No pasamos $solicitudes (el DataTable lo trae por AJAX)
         return view('administrador.socios.solicitudes_socios', compact(
@@ -44,10 +46,11 @@ class SolicitudSocioController extends Controller
             'paises',
             'provincias',
             'cantones',
-            'parroquias'
+            'parroquias',
+            'estados'
         ));
     }
-    
+
     public function datatable(Request $r)
     {
         $this->authorize('viewAny', SolicitudSocio::class);
@@ -227,26 +230,25 @@ class SolicitudSocioController extends Controller
 
         if ($to === SolicitudSocio::APROBADO) {
             DB::transaction(function () use ($solicitud) {
-                if (!$solicitud->socio_id) {
-                    $socio = Socio::query()
-                        ->where('cedula_ruc', $solicitud->identificacion)
-                        ->orWhere('correo', $solicitud->correo)
-                        ->first();
+                // if (!$solicitud->socio_id) {
+                //     $socio = Socio::query()
+                //         ->where('cedula_ruc', $solicitud->identificacion)
+                //         ->orWhere('correo', $solicitud->correo)
+                //         ->first();
 
-                    if (!$socio) {
-                        $socio = Socio::create([
-                            'razon_social' => $solicitud->razon_social ?? $solicitud->nombre_persona,
-                            'cedula_ruc'   => $solicitud->identificacion,
-                            'correo'       => $solicitud->correo,
-                            'telefono'     => $solicitud->telefono,
-                            'direccion'    => $solicitud->direccion,
-                            'estado'       => 1,
-                        ]);
-                    }
+                //     if (!$socio) {
+                //         $socio = Socio::create([
+                //             'razon_social' => $solicitud->razon_social ?? $solicitud->nombre_persona,
+                //             'cedula_ruc'   => $solicitud->identificacion,
+                //             'correo'       => $solicitud->correo,
+                //             'telefono'     => $solicitud->telefono,
+                //             'direccion'    => $solicitud->direccion,
+                //             'estado'       => 1,
+                //         ]);
+                //     }
 
-                    $solicitud->socio_id = $socio->id;
-                }
-
+                //     $solicitud->socio_id = $socio->id;
+                // }
                 $solicitud->id_estado_formulario = SolicitudSocio::APROBADO;
                 $solicitud->aprobado_at = $solicitud->aprobado_at ?? now();
                 $solicitud->save();
@@ -263,6 +265,117 @@ class SolicitudSocioController extends Controller
 
         return response()->json(['ok' => true, 'msg' => 'Estado actualizado.']);
     }
+
+
+    public function show(SolicitudSocio $solicitud)
+    {
+        $this->authorize('view', $solicitud);
+
+        // Respuesta preparada para llenar el modal
+        return response()->json([
+            'ok'  => true,
+            'data' => [
+                'id'                  => $solicitud->id,
+                'fecha_ingreso'       => optional($solicitud->fecha_ingreso ?? $solicitud->created_at)->format('d/m/Y'),
+                'id_tipo_personeria'  => $solicitud->id_tipo_personeria,
+                'id_tipo_identificacion' => $solicitud->id_tipo_identificacion,
+                'identificacion'      => $solicitud->identificacion,        // RUC o cédula
+                'nombre_persona'      => $solicitud->nombre_persona,
+                'razon_social'        => $solicitud->razon_social,
+                'correo'              => $solicitud->correo,
+                'telefono'            => $solicitud->telefono,
+                'id_pais'             => $solicitud->pais_id,
+                'id_provincia'        => $solicitud->provincia_id,
+                'id_canton'           => $solicitud->canton_id,
+                'id_parroquia'        => $solicitud->parroquia_id,
+                'direccion'           => $solicitud->direccion,             // en el form: #calle
+                // Representante legal (si aplica tipo 3)
+                'cedula_representante' => $solicitud->cedula_representante,
+                'nombre_representante' => $solicitud->nombre_representante,
+                'apellido_representante' => $solicitud->apellido_representante,
+            ],
+        ]);
+    }
+
+    public function update(Request $r, SolicitudSocio $solicitud)
+    {
+        $this->authorize('update', $solicitud);
+
+        // Reglas similares al store (ajústalas a tu realidad)
+        $rules = [
+            'fecha_ingreso'        => ['required', 'date_format:d/m/Y'],
+            'tipo_personeria'      => ['required', 'in:1,2,3'],
+            'correo'               => ['required', 'email'],
+            'telefono'             => ['required', 'regex:/^\+?\d{7,14}$/'],
+            'pais'                 => ['nullable', 'integer'],
+            'provincia'            => ['nullable', 'integer'],
+            'canton'               => ['nullable', 'integer'],
+            'parroquia'            => ['nullable', 'integer'],
+            'calle'                => ['nullable', 'string', 'max:255'],
+        ];
+
+        // Condiciones por tipo de personería
+        if ((int)$r->input('tipo_personeria') === 1) {
+            $rules['tipo_identificacion']    = ['required', 'integer'];
+            $rules['identificacion_sin_ruc'] = ['required', 'digits:10'];
+            $rules['razon_social_nombre']    = ['required', 'string', 'max:255'];
+        } else {
+            $rules['identificacion'] = ['required', 'digits:13'];
+            $rules['razon_social']   = ['required', 'string', 'max:255'];
+        }
+        if ((int)$r->input('tipo_personeria') === 3) {
+            $rules['cedula_representante']   = ['required', 'digits:10'];
+            $rules['nombre_representante']   = ['required', 'string', 'max:255'];
+            $rules['apellido_representante'] = ['required', 'string', 'max:255'];
+        }
+
+        $data = $r->validate($rules);
+
+        // Mapear al esquema de BD
+        $solicitud->fecha_ingreso        = \Carbon\Carbon::createFromFormat('d/m/Y', $data['fecha_ingreso'])->format('Y-m-d');
+        $solicitud->id_tipo_personeria   = (int)$data['tipo_personeria'];
+        $solicitud->correo               = $data['correo'];
+        $solicitud->telefono             = $data['telefono'];
+
+        // Ubicación (si la manejas)
+        $solicitud->pais_id              = $r->input('pais') ?: null;
+        $solicitud->provincia_id         = $r->input('provincia') ?: null;
+        $solicitud->canton_id            = $r->input('canton') ?: null;
+        $solicitud->parroquia_id         = $r->input('parroquia') ?: null;
+        $solicitud->direccion            = $r->input('calle');
+
+        if ((int)$data['tipo_personeria'] === 1) {
+            $solicitud->id_tipo_identificacion = (int)$data['tipo_identificacion'];
+            $solicitud->identificacion         = $data['identificacion_sin_ruc']; // aquí guardas la cédula
+            $solicitud->nombre_persona         = $data['razon_social_nombre'];
+            $solicitud->razon_social           = null;
+            // limpia representante
+            $solicitud->cedula_representante   = null;
+            $solicitud->nombre_representante   = null;
+            $solicitud->apellido_representante = null;
+        } else {
+            $solicitud->id_tipo_identificacion = null; // no aplica cuando hay RUC directo
+            $solicitud->identificacion         = $data['identificacion']; // RUC
+            $solicitud->razon_social           = $data['razon_social'];
+            $solicitud->nombre_persona         = null;
+
+            if ((int)$data['tipo_personeria'] === 3) {
+                $solicitud->cedula_representante   = $data['cedula_representante'];
+                $solicitud->nombre_representante   = $data['nombre_representante'];
+                $solicitud->apellido_representante = $data['apellido_representante'];
+            } else {
+                $solicitud->cedula_representante   = null;
+                $solicitud->nombre_representante   = null;
+                $solicitud->apellido_representante = null;
+            }
+        }
+
+        $solicitud->save();
+
+        return response()->json(['ok' => true, 'msg' => 'Solicitud actualizada.']);
+    }
+
+
 
     public function destroy(SolicitudSocio $solicitud)
     {

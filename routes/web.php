@@ -28,7 +28,7 @@ use App\Http\Controllers\UsuarioController;
 use App\Http\Controllers\RolPermisoController;
 use App\Http\Middleware\SetCurrentCamaraContext;
 use App\Http\Controllers\SolicitudSocioController;
-use App\Http\Controllers\SolicitudArchivoController;
+use App\Http\Controllers\SolicitudSocioArchivoController;
 
 
 
@@ -309,18 +309,11 @@ Route::middleware(['auth', SetCurrentCamaraContext::class])->group(function () {
              MODULO SOCIOS - SUBMODULO SOLICITUDES
        ----------------------------------------------------*/
 
-    //Manejo de Solicitudes de Nuevos Socios
-    // Route::get('/administrador/maestro_solicitudes', [SolicitudSocioController::class, 'index'])->name('admin.maestro_solicitudes');
-    // Route::get('/administrador/obtener_listado_solicitudes', [SolicitudController::class, 'obtener_listado_solicitudes'])->name('admin.obtener_listado_solicitudes');
-    // Route::get('/administrador/solicitud/detalle/{id}', [SolicitudController::class, 'detalle_solicitud'])->name('admin.detalle_solicitud');
-
-
-
     // Vista principal (Blade)
     Route::get('administrador/solicitudes-socios', [SolicitudSocioController::class, 'index'])
         ->name('admin.solicitudes_socio.index');
 
-    // Endpoint JSON para DataTables (el que usas en ajax:)
+    // Endpoint JSON para DataTables
     Route::get('administrador/solicitudes-socios/datatable', [SolicitudSocioController::class, 'datatable'])
         ->name('admin.solicitudes_socio.datatable');
 
@@ -332,22 +325,52 @@ Route::middleware(['auth', SetCurrentCamaraContext::class])->group(function () {
     Route::patch('administrador/solicitudes-socios/{solicitud}/estado', [SolicitudSocioController::class, 'cambiarEstado'])
         ->name('admin.solicitudes_socio.estado');
 
-    // Eliminar solicitud
+    // Eliminar solicitud (Aun no esta implementado en el frontend ni en backend)
     Route::delete('administrador/solicitudes-socios/{solicitud}', [SolicitudSocioController::class, 'destroy'])
         ->name('admin.solicitudes_socio.destroy');
 
-    // Archivos (listar / subir / eliminar)
-    // Route::get('administrador/solicitudes-socios/{solicitud}/archivos', [SolicitudArchivoController::class, 'index'])
-    //     ->middleware('can:view,solicitud')
-    //     ->name('admin.solicitudes_socio.archivos.index');
+    // Ver detalles de una solicitud (JSON)
+    Route::get(
+        'administrador/solicitudes-socios/{solicitud}',
+        [SolicitudSocioController::class, 'show']
+    )
+        ->name('admin.solicitudes_socio.show'); // JSON para editar
 
-    // Route::post('administrador/solicitudes-socios/{solicitud}/archivos', [SolicitudArchivoController::class, 'store'])
-    //     ->middleware('can:create,' . SolicitudSocio::class)
-    //     ->name('admin.solicitudes_socio.archivos.store');
 
-    // Route::delete('administrador/solicitudes-socios/{solicitud}/archivos/{id}', [SolicitudArchivoController::class, 'destroy'])
-    //     ->middleware('can:delete,solicitud')
-    //     ->name('admin.solicitudes_socio.archivos.destroy');
+    // Guardar cambios en una solicitud
+    Route::put(
+        'administrador/solicitudes-socios/{solicitud}',
+        [SolicitudSocioController::class, 'update']
+    )
+        ->name('admin.solicitudes_socio.update'); // guardar cambios
+
+    /*----------------------------------------------------
+             MODULO SOCIOS - SUBMODULO SOLICITUDES
+             Manejo de Archivos de solicitudes 
+              (listar / subir / eliminar)
+    ------------------------------------------------------*/
+
+    // Listar archivos de una solicitud
+    Route::get(
+        'administrador/solicitudes-socios/{solicitud}/archivos',
+        [SolicitudSocioArchivoController::class, 'index']
+    )
+        ->name('admin.solicitudes_socio.archivos.index');
+
+    // Subir archivos (1..N)
+    Route::post(
+        'administrador/solicitudes-socios/{solicitud}/archivos',
+        [SolicitudSocioArchivoController::class, 'store']
+    )
+        ->name('admin.solicitudes_socio.archivos.store');
+
+    // Eliminar archivo
+    Route::delete(
+        'administrador/solicitudes-socios/{solicitud}/archivos/{id}',
+        [SolicitudSocioArchivoController::class, 'destroy']
+    )
+        ->name('admin.solicitudes_socio.archivos.destroy');
+
 
 
 

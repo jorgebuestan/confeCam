@@ -28,6 +28,11 @@ class SolicitudSocioPolicy
         return $this->canSeeAll($user) || $user->can('Socios - Solicitudes - Agregar');
     }
 
+    public function update(User $user, SolicitudSocio $s)
+    {
+        return $this->canSeeAll($user) || $user->can('Socios - Solicitudes - Agregar');
+    }
+
     public function approve(User $user, SolicitudSocio $s): bool
     {
         return $this->canSeeAll($user) || $user->can('Socios - Solicitudes - Aprobar');

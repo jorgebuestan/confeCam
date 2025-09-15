@@ -107,6 +107,43 @@
                                     <header class="card-header">
                                         <h2 class="card-title">Listado de Solicitudes pendientes</h2>
                                     </header>
+                                    <div class="row g-2 mb-3" id="barra-filtros">
+                                        <div class="col-auto">
+                                            <label class="form-label mb-0">Desde</label>
+                                            <input type="text" id="filtro_desde" class="form-control"
+                                                placeholder="dd/mm/yyyy" data-plugin-datepicker>
+                                        </div>
+                                        <div class="col-auto">
+                                            <label class="form-label mb-0">Hasta</label>
+                                            <input type="text" id="filtro_hasta" class="form-control"
+                                                placeholder="dd/mm/yyyy" data-plugin-datepicker>
+                                        </div>
+                                        <div class="col-auto">
+                                            <label class="form-label mb-0">Estado</label>
+                                            <select id="filtro_estado" class="form-select">
+                                                <option value="">Todos</option>
+                                                @isset($estados)
+                                                    @foreach ($estados as $id => $desc)
+                                                        <option value="{{ $id }}">{{ $desc }}</option>
+                                                    @endforeach
+                                                @endisset
+                                            </select>
+                                        </div>
+                                        <div class="col-auto">
+                                            <label class="form-label mb-0">Personería</label>
+                                            <select id="filtro_tipo_personeria" class="form-select">
+                                                <option value="">Todas</option>
+                                                @foreach ($tiposPersoneria as $id => $desc)
+                                                    <option value="{{ $id }}">{{ $desc }}</option>
+                                                @endforeach
+                                            </select>
+                                        </div>
+                                        <div class="col-auto align-self-end">
+                                            <button id="btn_filtrar" class="btn btn-primary">Filtrar</button>
+                                            <button id="btn_limpiar" class="btn btn-light">Limpiar</button>
+                                        </div>
+                                    </div>
+
                                     <div class="card-body overflow-x-auto max-w-full">
                                         <table class="table table-bordered table-striped mb-0" id="dataTable">
                                             <thead>
@@ -176,7 +213,8 @@
                                             <label for="fecha_ingreso" class="form-label">Fecha de Registro de
                                                 Solicitud</label>
                                             <input type="text" class="form-control" data-plugin-datepicker
-                                                name="fecha_ingreso" id="fecha_ingreso" placeholder="Fecha de Registro" />
+                                                name="fecha_ingreso" id="fecha_ingreso"
+                                                placeholder="Fecha de Registro" />
                                         </div>
                                     </div>
 
@@ -455,16 +493,6 @@
             /**
              * DataTable - Initial Load of Socios
              */
-            // let loadingSwal = Swal.fire({
-            //     title: 'Cargando',
-            //     text: 'Por favor espere',
-            //     icon: 'info',
-            //     allowOutsideClick: false,
-            //     didOpen: () => {
-            //         Swal.showLoading()
-            //     }
-            // });
-
 
             const dt = $('#dataTable').DataTable({
                 serverSide: true,
@@ -472,12 +500,11 @@
                 ajax: {
                     url: '{{ route('admin.solicitudes_socio.datatable') }}',
                     type: 'GET',
-                    // Si agregas filtros arriba (estado, tipo_personeria, fechas), envíalos aquí:
                     data: function(d) {
-                        // d.estado = $('#filtro_estado').val() || '';
-                        // d.tipo_personeria = $('#filtro_tipo_personeria').val() || '';
-                        // d.desde = $('#filtro_desde').val() || '';
-                        // d.hasta = $('#filtro_hasta').val() || '';
+                        d.estado = $('#filtro_estado').val() || '';
+                        d.tipo_personeria = $('#filtro_tipo_personeria').val() || '';
+                        d.desde = $('#filtro_desde').val() || '';
+                        d.hasta = $('#filtro_hasta').val() || '';
                     }
                 },
                 columns: [{
@@ -488,7 +515,7 @@
                         data: 'tipo_personeria',
                         title: 'Tipo Personería',
                         orderable: false
-                    }, // mejor desactivar si no haces join
+                    },
                     {
                         data: 'identificacion',
                         title: 'Identificación'
@@ -497,7 +524,7 @@
                         data: 'nombre_razon',
                         title: 'Nombre / Razón Social',
                         orderable: true
-                    }, // ordena por razon_social (ver mapeo)
+                    },
                     {
                         data: null,
                         title: 'Estado',
@@ -512,8 +539,9 @@
                         orderable: false,
                         searchable: false,
                         render: row => row.can_ver ?
-                            `<button class="btn btn-outline-primary btn-sm js-archivos"><i class="fas fa-folder-open"></i> Ver / Subir</button>` :
-                            '<span class="text-muted">—</span>'
+                            `<button class="btn btn-outline-primary btn-sm js-archivos" data-id="${row.id}">
+               <i class="fas fa-folder-open"></i> Ver / Subir
+             </button>` : '<span class="text-muted">—</span>'
                     },
                     {
                         data: null,
@@ -523,39 +551,56 @@
                         render: function(row) {
                             const btns = [];
                             if (row.can_ver) btns.push(
-                                `<button class="btn btn-outline-secondary btn-sm js-estado" data-estado="{{ \App\Models\SolicitudSocio::EN_REVISION }}">Revisar</button>`
-                                );
+                                `<button class="btn btn-outline-secondary btn-sm js-estado" data-id="${row.id}" data-estado="{{ \App\Models\SolicitudSocio::EN_REVISION }}">Revisar</button>`
+                            );
                             if (row.can_aprobar) btns.push(
-                                `<button class="btn btn-success btn-sm js-estado" data-estado="{{ \App\Models\SolicitudSocio::APROBADO }}">Aprobar</button>`
-                                );
+                                `<button class="btn btn-success btn-sm js-estado" data-id="${row.id}" data-estado="{{ \App\Models\SolicitudSocio::APROBADO }}">Aprobar</button>`
+                            );
                             if (row.can_rechazar) btns.push(
-                                `<button class="btn btn-danger btn-sm js-estado" data-estado="{{ \App\Models\SolicitudSocio::RECHAZADO }}">Rechazar</button>`
-                                );
+                                `<button class="btn btn-danger btn-sm js-estado" data-id="${row.id}" data-estado="{{ \App\Models\SolicitudSocio::RECHAZADO }}">Rechazar</button>`
+                            );
+                            if (row.can_agregar) btns.push(
+                                `<button class="btn btn-warning btn-sm js-editar" data-id="${row.id}">
+                                    <i class="fas fa-edit"></i> Editar
+                                </button>`);
                             if (row.can_eliminar) btns.push(
-                                `<button class="btn btn-outline-danger btn-sm js-eliminar">Eliminar</button>`
-                                );
+                                `<button class="btn btn-outline-danger btn-sm js-eliminar" data-id="${row.id}">Eliminar</button>`
+                            );
                             return btns.length ? `<div class="btn-group">${btns.join(' ')}</div>` :
                                 '<span class="text-muted">—</span>';
                         }
                     },
                 ],
+                createdRow: function(tr, data) {
+                    $(tr).attr('data-id', data.id);
+                },
                 order: [
                     [0, 'desc']
-                ], // por fecha_ingreso (mapeado a columna real)
+                ],
                 language: {
                     url: '//cdn.datatables.net/plug-ins/1.13.6/i18n/es-ES.json'
                 },
                 responsive: true,
             });
 
+            // Exponer helper de recarga
             window.reloadSolicitudes = () => dt.ajax.reload(null, false);
 
 
+            // Filtros: disparan recarga
+            $('#btn_filtrar').on('click', function() {
+                dt.ajax.reload();
+            });
+            $('#btn_limpiar').on('click', function() {
+                $('#filtro_desde, #filtro_hasta').val('');
+                $('#filtro_estado, #filtro_tipo_personeria').val('');
+                dt.ajax.reload();
+            });
 
-
-
-
-
+            // (Opcional) recarga al cambiar selects
+            $('#filtro_estado, #filtro_tipo_personeria').on('change', function() {
+                dt.ajax.reload();
+            });
 
 
             /* --------------------------------------------------
@@ -684,26 +729,13 @@
                 $modal.modal('hide');
                 limpiarFormulario();
             });
-
-            // Botón "nuevo socio" (si lo tienes en la vista)
-            $(document).on('click', '#btn_new_socio', function() {
-                limpiarFormulario();
-                $('#btn_register_socio').removeClass('d-none');
-                $('#btn_update_socio').addClass('d-none');
-                $('#ModalSocioLabel').html('<b>Registro de Solicitud de Socio</b>');
-                $('#btn-more-info').addClass('d-none');
-                mostrarNavTributarios(false);
-                $modal.modal('show');
-            });
+            
 
             // SweetAlert sobre el modal (opcional)
             if (window.Swal) {
                 $('<style>.swal2-container{z-index:2000!important}.modal{z-index:1050}.modal-backdrop{z-index:1040}</style>')
                     .appendTo(document.head);
             }
-
-
-
 
             // Función para cargar provincias
             function cargarProvincias(paisId) {
@@ -715,7 +747,7 @@
                     },
                     success: function(response) {
                         let provincias = response.provincias;
-                        let $provinciaSelect = $('#provincia_mod');
+                        let $provinciaSelect = $('#provincia');
                         $provinciaSelect.empty().append('<option value=-1>Seleccionar</option>');
 
                         provincias.forEach(function(provincia) {
@@ -741,7 +773,7 @@
                     },
                     success: function(response) {
                         let cantones = response.cantones;
-                        let $cantonSelect = $('#canton_mod');
+                        let $cantonSelect = $('#canton');
                         $cantonSelect.empty().append('<option value=-1>Seleccionar</option>');
 
                         cantones.forEach(function(canton) {
@@ -767,7 +799,7 @@
                     },
                     success: function(response) {
                         let parroquias = response.parroquias;
-                        let $parroquiaSelect = $('#parroquia_mod');
+                        let $parroquiaSelect = $('#parroquia');
                         $parroquiaSelect.empty().append('<option value=-1>Seleccionar</option>');
 
                         parroquias.forEach(function(parroquia) {
@@ -913,16 +945,61 @@
                 }
             });
 
+            // (HELPER) Función para preseleccionar ubicación (país, provincia, cantón, parroquia)
+            async function preselectUbicacion(paisId, provinciaId, cantonId, parroquiaId) {
+                const $pais = $('#pais');
+                const $provincia = $('#provincia');
+                const $canton = $('#canton');
+                const $parroquia = $('#parroquia');
+
+                // 1) Set país SIN disparar change (evita doble AJAX)
+                $pais.val(paisId ?? -1);
+
+                // 2) Limpiar dependientes
+                $provincia.empty().append('<option value="-1">Seleccionar</option>');
+                $canton.empty().append('<option value="-1">Seleccionar</option>');
+                $parroquia.empty().append('<option value="-1">Seleccionar</option>');
+
+                // 3) Cascada manual con tus funciones existentes (Opción A)
+                if (paisId && paisId !== -1) {
+                    await cargarProvincias(paisId);
+                    $provincia.val(provinciaId ?? -1);
+
+                    if (provinciaId && provinciaId !== -1) {
+                        await cargarCantones(paisId, provinciaId);
+                        $canton.val(cantonId ?? -1);
+
+                        if (cantonId && cantonId !== -1) {
+                            await cargarParroquias(paisId, provinciaId, cantonId);
+                            $parroquia.val(parroquiaId ?? -1);
+                        }
+                    }
+                }
+
+                // 4) Refrescar UI si usas select2
+                $pais.trigger('change.select2');
+                $provincia.trigger('change.select2');
+                $canton.trigger('change.select2');
+                $parroquia.trigger('change.select2');
+            }
+
+
 
             /*--------------------------------------------------
              *   MANEJO DEL ENVÍO DEL FORMULARIO PARA CREAR
-                  SOLICITUD DE SOCIO (AJAX)
+                   Y EDITAR SOLICITUD DE SOCIO (AJAX)
              * --------------------------------------------------*/
 
             /* ============ Abrir modal en modo CREAR ============ */
             $(document).on('click', '#btn_new_socio', function() {
+                limpiarFormulario();
+                $('#btn_register_socio').removeClass('d-none');
+                $('#btn_update_socio').addClass('d-none');
+                $('#btn-more-info').addClass('d-none');
+                mostrarNavTributarios(false);
                 const $modal = $('#ModalSocio');
                 const $form = $('#form-socio');
+                $form.find('input[name="_method"]').remove();
 
                 // Limpieza mínima (sin clearErrors/showErrors)
                 $form.find('.is-invalid').removeClass('is-invalid');
@@ -942,6 +1019,86 @@
                 $modal.find('.modal-title').text('Registrar Solicitud');
                 $modal.modal('show');
             });
+
+            /* ============ Abrir modal en modo EDITAR ============ */
+            $(document).on('click', '.js-editar', async function() {
+                const id = getRowIdFromBtn($(this));
+                if (!id) return Swal.fire({
+                    icon: 'error',
+                    title: 'Error',
+                    text: 'No se pudo determinar la solicitud.'
+                });
+
+                const $modal = $('#ModalSocio');
+                const $form = $('#form-socio');
+
+                // Limpieza rápida
+                $form.find('.is-invalid').removeClass('is-invalid');
+                $form.find('.invalid-feedback').remove();
+                $form.trigger('reset');
+
+                try {
+                    const res = await $.getJSON(`{{ url('administrador/solicitudes-socios') }}/${id}`);
+                    if (!res || !res.ok) throw new Error('Respuesta inválida');
+
+                    const d = res.data || {};
+
+                    await preselectUbicacion(d.id_pais, d.id_provincia, d.id_canton, d.id_parroquia);
+                    console.log('Pais en edición:', d.id_pais, $('#pais option[value="'+d.id_pais+'"]').length);
+
+                    // Set valores
+                    $('#fecha_ingreso').val(d.fecha_ingreso || '');
+                    $('#tipo_personeria').val(d.id_tipo_personeria ?? '-1').trigger('change');
+                    aplicarTipoPersoneriaUI(d.id_tipo_personeria);
+
+                    $('#tipo_identificacion').val(d.id_tipo_identificacion ?? '-1').trigger('change');
+
+                    // Identificación
+                    if (String(d.id_tipo_personeria) === '1') {
+                        $('#identificacion_sin_ruc').val(d.identificacion || '');
+                        $('#razon_social_nombre').val(d.nombre_persona || '');
+                        $('#identificacion').val('');
+                        $('#razon_social').val('');
+                    } else {
+                        $('#identificacion').val(d.identificacion || '');
+                        $('#razon_social').val(d.razon_social || '');
+                        $('#identificacion_sin_ruc').val('');
+                        $('#razon_social_nombre').val('');
+                    }
+
+                    // Contacto
+                    $('#correo').val(d.correo || '');
+                    $('#telefono').val(d.telefono || '');
+
+
+                    $('#calle').val(d.direccion || '');
+
+                    // Representante legal
+                    $('#cedula_representante').val(d.cedula_representante || '');
+                    $('#nombre_representante').val(d.nombre_representante || '');
+                    $('#apellido_representante').val(d.apellido_representante || '');
+
+                    // Modo editar: acción + _method
+                    $form.attr('action', `{{ url('administrador/solicitudes-socios') }}/${id}`);
+                    if ($form.find('input[name="_method"]').length === 0) {
+                        $form.append('<input type="hidden" name="_method" value="PUT">');
+                    } else {
+                        $form.find('input[name="_method"]').val('PUT');
+                    }
+                    $form.data('mode', 'edit');
+
+                    $modal.find('.modal-title').text('Editar Solicitud');
+                    $modal.modal('show');
+                } catch (e) {
+                    console.error(e);
+                    Swal.fire({
+                        icon: 'error',
+                        title: 'Error',
+                        text: 'No se pudieron cargar los datos de la solicitud.'
+                    });
+                }
+            });
+
 
             /* ============ Envío (STORE) por AJAX ============ */
             $(document).on('submit', '#form-socio', function(e) {
@@ -1057,80 +1214,385 @@
             });
 
 
+            /* --------------------------------------------------
+             *   MANEJO DE ARCHIVOS DE LA SOLICITUD DE SOCIO
+             * --------------------------------------------------*/
+
+            const BASE = "{{ url('administrador/solicitudes-socios') }}";
+            let CURRENT_ID = null;
+
+            // Utilidad: tamaño legible
+            function humanSize(bytes) {
+                if (bytes == null) return '—';
+                const u = ['B', 'KB', 'MB', 'GB', 'TB'];
+                let i = 0,
+                    n = +bytes;
+                while (n >= 1024 && i < u.length - 1) {
+                    n /= 1024;
+                    i++;
+                }
+                return (n < 10 ? n.toFixed(2) : n.toFixed(1)) + ' ' + u[i];
+            }
+
+            // Render de lista de archivos
+            function renderLista(lista, canEliminar) {
+                if (!Array.isArray(lista) || !lista.length) {
+                    return '<li class="list-group-item text-muted">Sin archivos.</li>';
+                }
+                return lista.map(f => `
+                    <li class="list-group-item d-flex justify-content-between align-items-center" data-file-id="${f.id}">
+                        <div class="me-2">
+                            <div><strong>${f.nombre}</strong></div>
+                            <small class="text-muted">${humanSize(f.size)} · ${f.mime || '—'} · ${f.created || ''}</small>
+                        </div>
+                        <div class="btn-group">
+                            ${ f.url ? `<a href="${f.url}" target="_blank" class="btn btn-outline-primary btn-sm"><i class="fas fa-download"></i> Abrir</a>` : '' }
+                            ${ canEliminar ? `<button type="button" class="btn btn-outline-danger btn-sm ma-del"><i class="fas fa-trash"></i> Eliminar</button>` : '' }
+                        </div>
+                    </li>`).join('');
+            }
+
+            // Abre modal y carga lista
+            async function abrirArchivosModal(id) {
+                CURRENT_ID = id;
+                $('#ma-solicitud').text(`#${id}`);
+                $('#ma-files').val('');
+                $('#ma-lista').html('<li class="list-group-item text-muted">Cargando…</li>');
+
+                try {
+                    const res = await $.getJSON(`${BASE}/${id}/archivos`);
+                    if (!res || !res.ok) throw new Error('Respuesta inválida');
+
+                    // Render
+                    $('#ma-lista').html(renderLista(res.data, res.can_eliminar));
+
+                    // Mostrar/ocultar uploader según permisos y cupo
+                    if (res.can_subir && res.remaining > 0) {
+                        $('#formArchivos [type="submit"]').prop('disabled', false).show();
+                        $('#ma-files').prop('disabled', false).closest('.mb-3').show();
+                    } else {
+                        $('#formArchivos [type="submit"]').prop('disabled', true).hide();
+                        $('#ma-files').prop('disabled', true).closest('.mb-3').hide();
+                    }
+
+                    $('#modalArchivos').modal('show');
+                } catch (e) {
+                    console.error(e);
+                    Swal.fire({
+                        icon: 'error',
+                        title: 'Error',
+                        text: 'No se pudieron cargar los archivos de la solicitud.'
+                    });
+                }
+            }
+
+            // Click en “Ver / Subir” desde la DataTable
+            $(document).on('click', '.js-archivos', function() {
+                let id = $(this).data('id');
+                if (!id) {
+                    let tr = $(this).closest('tr');
+                    if (tr.hasClass('child')) tr = tr.prev();
+                    id = dt.row(tr).data()?.id || $(tr).data('id');
+                }
+                if (!id) {
+                    Swal.fire({
+                        icon: 'error',
+                        title: 'Error',
+                        text: 'No se pudo determinar la solicitud.'
+                    });
+                    return;
+                }
+                abrirArchivosModal(id);
+            });
+
+            // Subir (submit del form)
+            $(document).on('submit', '#formArchivos', async function(e) {
+                e.preventDefault();
+                if (!CURRENT_ID) return;
+
+                const input = document.getElementById('ma-files');
+                const files = input?.files;
+                if (!files || !files.length) {
+                    return Swal.fire({
+                        icon: 'warning',
+                        title: 'Seleccione archivo(s) para subir.'
+                    });
+                }
+
+                // Construye FormData mapeando a 'archivos[]' (lo que espera el backend)
+                const fd = new FormData();
+                for (let i = 0; i < files.length; i++) {
+                    fd.append('archivos[]', files[i]);
+                }
+
+                Swal.fire({
+                    target: document.getElementById('modalArchivos'),
+                    title: 'Subiendo…',
+                    allowOutsideClick: false,
+                    didOpen: () => Swal.showLoading()
+                });
+
+                try {
+                    const res = await $.ajax({
+                        url: `${BASE}/${CURRENT_ID}/archivos`,
+                        method: 'POST',
+                        data: fd,
+                        processData: false,
+                        contentType: false,
+                        headers: {
+                            'X-CSRF-TOKEN': $('meta[name="csrf-token"]').attr('content')
+                        }
+                    });
+
+                    Swal.close();
+
+                    if (res && res.ok) {
+                        $('#ma-files').val('');
+                        // Recargar lista
+                        abrirArchivosModal(CURRENT_ID);
+                        // Si quieres refrescar la tabla principal: if (window.reloadSolicitudes) reloadSolicitudes();
+                    } else {
+                        Swal.fire({
+                            icon: 'warning',
+                            title: 'Atención',
+                            text: (res && res.msg) ? res.msg : 'No se pudo subir el archivo.'
+                        });
+                    }
+                } catch (xhr) {
+                    Swal.close();
+                    const json = xhr.responseJSON || {};
+                    if (xhr.status === 422) {
+                        Swal.fire({
+                            icon: 'error',
+                            title: 'Validación',
+                            text: json.msg ||
+                                'Revise tipo/size del archivo. Máx. 10MB; formatos permitidos.'
+                        });
+                    } else {
+                        Swal.fire({
+                            icon: 'error',
+                            title: 'Error',
+                            text: json.message || 'Error al subir.'
+                        });
+                    }
+                }
+            });
+
+            // Eliminar archivo
+            $(document).on('click', '#ma-lista .ma-del', async function() {
+                const $li = $(this).closest('li[data-file-id]');
+                const fileId = $li.data('file-id');
+
+                const conf = await Swal.fire({
+                    icon: 'warning',
+                    title: '¿Eliminar archivo?',
+                    text: 'Esta acción no se puede deshacer.',
+                    showCancelButton: true,
+                    confirmButtonText: 'Sí, eliminar',
+                    cancelButtonText: 'Cancelar'
+                });
+                if (!conf.isConfirmed) return;
+
+                try {
+                    const res = await $.ajax({
+                        url: `${BASE}/${CURRENT_ID}/archivos/${fileId}`,
+                        method: 'DELETE',
+                        headers: {
+                            'X-CSRF-TOKEN': $('meta[name="csrf-token"]').attr('content')
+                        }
+                    });
+
+                    if (res && res.ok) {
+                        // Quitar del DOM o recargar lista
+                        $li.remove();
+                        // Vuelve a cargar para refrescar permisos/cupo
+                        abrirArchivosModal(CURRENT_ID);
+                    } else {
+                        Swal.fire({
+                            icon: 'warning',
+                            title: 'Atención',
+                            text: (res && res.msg) ? res.msg : 'No se pudo eliminar.'
+                        });
+                    }
+                } catch (xhr) {
+                    const json = xhr.responseJSON || {};
+                    Swal.fire({
+                        icon: 'error',
+                        title: 'Error',
+                        text: json.message || 'Error al eliminar.'
+                    });
+                }
+            });
 
 
-            // $(document).on('click', '.delete-socio', async function() {
-            //     let button = $(this);
-            //     let socioId = button.data('id');
+            /*--------------------------------------------------
+             *   MANEJO DEL ESTADO DE LAS SOLICITUDES DE SOCIO
+             * --------------------------------------------------*/
 
-            //     const {
-            //         value: motivo
-            //     } = await Swal.fire({
-            //         title: '¿Está seguro de eliminar el socio?',
-            //         text: "Indiquenos el motivo de la eliminación",
-            //         input: 'textarea',
-            //         inputAttributes: {
-            //             maxlength: "140",
-            //             inputAutoTrim: true,
-            //             inputAutoFocus: true,
-            //             style: 'text-transform: uppercase;',
-            //         },
-            //         icon: 'warning',
-            //         showCancelButton: true,
-            //         confirmButtonColor: '#d33',
-            //         cancelButtonColor: '#3085d6',
-            //         confirmButtonText: 'Aceptar',
-            //         cancelButtonText: 'Cancelar',
-            //         allowOutsideClick: false,
-            //     });
-            //     if (motivo) {
-            //         let loadingSwal = Swal.fire({
-            //             title: 'Cargando',
-            //             text: 'Por favor espere',
-            //             icon: 'info',
-            //             allowOutsideClick: false,
-            //             didOpen: () => {
-            //                 Swal.showLoading()
-            //             }
-            //         });
-            //         $.ajax({
-            //             url: "{{ route('admin.eliminar_socio') }}",
-            //             type: "POST",
-            //             data: {
-            //                 socio_id: socioId,
-            //                 motivo: motivo.toUpperCase(),
-            //                 _token: '{{ csrf_token() }}'
-            //             },
-            //         }).done(async function(response) {
-            //             loadingSwal.close();
-            //             await Swal.fire({
-            //                 icon: 'success',
-            //                 title: 'Éxito',
-            //                 text: response.message,
-            //                 showConfirmButton: true,
-            //                 allowOutsideClick: false,
-            //                 confirmButtonText: 'Aceptar',
-            //             });
-            //             table.ajax.reload(null, false);
-            //         }).fail(function(error) {
-            //             loadingSwal.close();
-            //             Swal.fire({
-            //                 icon: 'error',
-            //                 title: 'Error',
-            //                 showConfirmButton: true,
-            //                 allowOutsideClick: false,
-            //                 confirmButtonText: 'Aceptar',
-            //                 text: error.responseJSON?.message ||
-            //                     "Error al eliminar el socio.",
-            //             }).then((result) => {
-            //                 if (result.isConfirmed) {
-            //                     console.error("Error al cargar los datos: ", error);
-            //                 }
-            //             });
-            //             return;
-            //         });
-            //     }
-            // });
+
+            // Constantes del modelo (renderizadas por Blade)
+            const ESTADO = {
+                EN_REVISION: {{ \App\Models\SolicitudSocio::EN_REVISION }},
+                APROBADO: {{ \App\Models\SolicitudSocio::APROBADO }},
+                RECHAZADO: {{ \App\Models\SolicitudSocio::RECHAZADO }},
+            };
+
+            // Recupera el id de la solicitud, robusto para filas child de DataTables
+            function getSolicitudIdFromButton($btn) {
+                let id = $btn.data('id');
+                if (id) return id;
+
+                const dt = $('#dataTable').DataTable();
+                let tr = $btn.closest('tr');
+                if (tr.hasClass('child')) tr = tr.prev(); // subir a la fila padre
+                const data = dt.row(tr).data();
+                return (data && data.id) ? data.id : $(tr).data('id');
+            }
+
+            // Confirma acción y arma payload según el estado destino
+            async function confirmarYConstruirPayload(estado) {
+                // Aprobar
+                if (estado === ESTADO.APROBADO) {
+                    const conf = await Swal.fire({
+                        icon: 'question',
+                        title: '¿Aprobar solicitud?',
+                        text: 'El estado pasará a APROBADO.',
+                        showCancelButton: true,
+                        confirmButtonText: 'Sí, aprobar',
+                        cancelButtonText: 'Cancelar'
+                    });
+                    if (!conf.isConfirmed) return {
+                        ok: false
+                    };
+                    return {
+                        ok: true,
+                        payload: {
+                            estado
+                        }
+                    };
+                }
+
+                // Rechazar (con motivo opcional)
+                if (estado === ESTADO.RECHAZADO) {
+                    const {
+                        value: motivo,
+                        isConfirmed
+                    } = await Swal.fire({
+                        icon: 'warning',
+                        title: 'Rechazar solicitud',
+                        input: 'textarea',
+                        inputPlaceholder: 'Motivo del rechazo (opcional)',
+                        showCancelButton: true,
+                        confirmButtonText: 'Rechazar',
+                        cancelButtonText: 'Cancelar'
+                    });
+                    if (!isConfirmed) return {
+                        ok: false
+                    };
+                    const payload = {
+                        estado
+                    };
+                    if (motivo) payload.motivo = motivo; // ⬅️ tu backend espera "motivo"
+                    return {
+                        ok: true,
+                        payload
+                    };
+                }
+
+                // En revisión
+                const conf = await Swal.fire({
+                    icon: 'question',
+                    title: '¿Marcar como EN REVISIÓN?',
+                    showCancelButton: true,
+                    confirmButtonText: 'Sí',
+                    cancelButtonText: 'Cancelar'
+                });
+                if (!conf.isConfirmed) return {
+                    ok: false
+                };
+                return {
+                    ok: true,
+                    payload: {
+                        estado
+                    }
+                };
+            }
+
+            // Handler principal
+            $(document).on('click', '.js-estado', async function() {
+                const $btn = $(this);
+                const estado = parseInt($btn.data('estado'), 10);
+
+                // Id robusto
+                const id = getSolicitudIdFromButton($btn);
+                if (!id || Number.isNaN(estado)) {
+                    Swal.fire({
+                        icon: 'error',
+                        title: 'Error',
+                        text: 'No se pudo determinar la solicitud.'
+                    });
+                    return;
+                }
+
+                // Confirmar y armar payload
+                const res = await confirmarYConstruirPayload(estado);
+                if (!res.ok) return;
+                const payload = res.payload;
+
+                // PATCH al backend
+                try {
+                    const resp = await $.ajax({
+                        url: `{{ url('administrador/solicitudes-socios') }}/${id}/estado`,
+                        method: 'PATCH',
+                        data: payload,
+                        headers: {
+                            'X-CSRF-TOKEN': $('meta[name="csrf-token"]').attr('content')
+                        }
+                    });
+
+                    if (resp && resp.ok) {
+                        Swal.fire({
+                            icon: 'success',
+                            title: resp.msg || 'Estado actualizado.'
+                        });
+                        if (typeof window.reloadSolicitudes === 'function') {
+                            window.reloadSolicitudes();
+                        } else {
+                            $('#dataTable').DataTable().ajax.reload(null, false);
+                        }
+                    } else {
+                        Swal.fire({
+                            icon: 'warning',
+                            title: 'Atención',
+                            text: resp?.msg || 'No se pudo actualizar.'
+                        });
+                    }
+                } catch (xhr) {
+                    const json = xhr.responseJSON || {};
+                    if (xhr.status === 403) {
+                        Swal.fire({
+                            icon: 'error',
+                            title: 'Permisos insuficientes',
+                            text: 'No tiene permiso para esta acción.'
+                        });
+                    } else if (xhr.status === 422) {
+                        Swal.fire({
+                            icon: 'error',
+                            title: 'Transición no permitida',
+                            text: json.message || 'Verifique el estado actual.'
+                        });
+                    } else {
+                        Swal.fire({
+                            icon: 'error',
+                            title: 'Error',
+                            text: json.message || 'No se pudo cambiar el estado.'
+                        });
+                    }
+                }
+            });
+
+
+            /* ============ Botón "Más info" ============ */
 
             $('#btn-more-info').on('click', function() {
                 let socio = socios.find(socio => socio.id == socioSelected);
@@ -1187,34 +1649,32 @@
                     target: document.getElementById('ModalSocio'),
                     title: 'Información adicional',
                     html: `
-                    <div class="container">
-                        <div class="row">
-                            <div class="col-12">
-                                <h5><strong>Creación</strong></h5>
-                                <p><strong>Usuario:</strong> ${socioLogInsert.user.name}</p>
-                                <p><strong>Fecha de creación:</strong> ${formattedCreatedAt}</p>
-                            </div>
-                        </div>
-                        <div class="row">
-                            <div class="col-12">
-                                <h5><strong>Última modificación</strong></h5>
-                                <p><strong>Usuario:</strong> ${lastItem?.user?.name}</p>
-                                <p><strong>Fecha de modificación:</strong> ${formattedUpdatedAt}</p>
-                            </div>
+                <div class="container">
+                    <div class="row">
+                        <div class="col-12">
+                            <h5><strong>Creación</strong></h5>
+                            <p><strong>Usuario:</strong> ${socioLogInsert.user.name}</p>
+                            <p><strong>Fecha de creación:</strong> ${formattedCreatedAt}</p>
                         </div>
                     </div>
-                    `,
+                    <div class="row">
+                        <div class="col-12">
+                            <h5><strong>Última modificación</strong></h5>
+                            <p><strong>Usuario:</strong> ${lastItem?.user?.name}</p>
+                            <p><strong>Fecha de modificación:</strong> ${formattedUpdatedAt}</p>
+                        </div>
+                    </div>
+                </div>
+                `,
                     showCloseButton: true,
                     showConfirmButton: true,
                     allowOutsideClick: false,
                 });
             });
 
-
             /**
              * Functions
              */
-
 
             function validarRegistro() {
                 const $modal = $('#ModalSocio');
@@ -1386,6 +1846,33 @@
                 });
             }
 
+            function getRowIdFromBtn($btn) {
+                let id = $btn.data('id');
+                if (id) return id;
+                const dt = $('#dataTable').DataTable();
+                let tr = $btn.closest('tr');
+                if (tr.hasClass('child')) tr = tr.prev();
+                return dt.row(tr).data()?.id || $(tr).data('id');
+            }
+
+            // Opcional: pequeñas reglas de UI según tipo de personería
+            function aplicarTipoPersoneriaUI(tipo) {
+                // 1=Natural, 2=Jurídica, 3=Jurídica+Rep
+                if (tipo === '1' || tipo === 1) {
+                    $('#sin_razon_social').show();
+                    $('#con_razon_social').hide();
+                    $('#id_sin_ruc').show();
+                    $('#id_con_ruc').hide();
+                    $('#juridico').addClass('d-none');
+                } else {
+                    $('#sin_razon_social').hide();
+                    $('#con_razon_social').show();
+                    $('#id_sin_ruc').hide();
+                    $('#id_con_ruc').show();
+                    if (String(tipo) === '3') $('#juridico').removeClass('d-none');
+                    else $('#juridico').addClass('d-none');
+                }
+            }
 
             /**
              * Call to functions
