@@ -105,7 +105,7 @@
                                 <li><a href="{{ route('admin.solicitudes_socio.index') }}"
                                         class="block text-gray-300 hover:text-white">Ver Solicitudes</a></li>
                             @endcan
-                            @can('Socios - Ver Establecimientos')
+                            @can('Socios - Establecimientos - Ver')
                                 <li><a href="{{ route('admin.establecimientos_socio') }}"
                                         class="block text-gray-300 hover:text-white">Establecimientos por Socios</a></li>
                             @endcan

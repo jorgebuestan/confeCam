@@ -107,7 +107,36 @@
                                     <header class="card-header">
                                         <h2 class="card-title">Listado de Solicitudes pendientes</h2>
                                     </header>
+                                    @cannot('Camaras - Modulo - Ver Todas')
+                                        <div class="mb-2">
+                                            <span class="badge rounded-pill bg-primary">
+                                                <i class="fas fa-building me-1"></i>
+                                                {{ auth()->user()->camara->razon_social ?? 'Cámara no asignada' }}
+                                            </span>
+                                        </div>
+                                    @endcannot
+                                    @can('Camaras - Modulo - Ver Todas')
+                                        <div class="mb-2">
+                                            <span class="badge rounded-pill bg-secondary" id="badgeCamara">
+                                                <i class="fas fa-building me-1"></i>
+                                                {{ isset($camarasOptions) && count($camarasOptions) > 1 ? 'Todas las cámaras' : auth()->user()->camara->razon_social ?? 'Cámara' }}
+                                            </span>
+                                        </div>
+                                    @endcan
+
+                                    {{-- Barra de filtros --}}
                                     <div class="row g-2 mb-3" id="barra-filtros">
+                                        @if (!empty($camarasOptions) && count($camarasOptions) > 1)
+                                            <div class="col-auto">
+                                                <label class="form-label mb-0">Cámara</label>
+                                                <select id="filtro_camara" class="form-select">
+                                                    <option value="">Todas</option>
+                                                    @foreach ($camarasOptions as $id => $razon_social)
+                                                        <option value="{{ $id }}">{{ $razon_social }}</option>
+                                                    @endforeach
+                                                </select>
+                                            </div>
+                                        @endif
                                         <div class="col-auto">
                                             <label class="form-label mb-0">Desde</label>
                                             <input type="text" id="filtro_desde" class="form-control"
@@ -216,6 +245,19 @@
                                                 name="fecha_ingreso" id="fecha_ingreso"
                                                 placeholder="Fecha de Registro" />
                                         </div>
+                                        @can('Camaras - Modulo - Ver Todas')
+                                            <script>
+                                                window.CAMARAS_OPTIONS = {!! json_encode($camarasOptions ?? []) !!};
+                                            </script>
+                                            <div class="col-md-6">
+                                                <label class="form-label">Cámara</label>
+                                                <select id="camara_id" name="camara_id" class="form-select">
+                                                    @foreach ($camarasOptions as $id => $razon_social)
+                                                        <option value="{{ $id }}">{{ $razon_social }}</option>
+                                                    @endforeach
+                                                </select>
+                                            </div>
+                                        @endcan
                                     </div>
 
                                     <div class="row g-3 mb-2">
@@ -448,6 +490,7 @@
     </div>
 
 
+
     <script src="https://code.jquery.com/jquery-3.5.1.slim.min.js"></script>
     <script src="https://cdn.jsdelivr.net/npm/bootstrap@4.5.3/dist/js/bootstrap.bundle.min.js"></script>
     <script src="https://code.jquery.com/jquery-1.11.1.min.js"></script>
@@ -501,6 +544,7 @@
                     url: '{{ route('admin.solicitudes_socio.datatable') }}',
                     type: 'GET',
                     data: function(d) {
+                        d.camara_id = $('#filtro_camara').val() || '';
                         d.estado = $('#filtro_estado').val() || '';
                         d.tipo_personeria = $('#filtro_tipo_personeria').val() || '';
                         d.desde = $('#filtro_desde').val() || '';
@@ -598,8 +642,20 @@
             });
 
             // (Opcional) recarga al cambiar selects
-            $('#filtro_estado, #filtro_tipo_personeria').on('change', function() {
+            $('#filtro_estado, #filtro_tipo_personeria', ).on('change', function() {
                 dt.ajax.reload();
+            });
+
+            $('#filtro_camara').on('change', function() {
+                dt.ajax.reload();
+            });
+
+            // Si tienes el select de filtro de cámaras:
+            $(document).on('change', '#filtro_camara', function() {
+                const txt = $(this).val() ?
+                    $('#filtro_camara option:selected').text() :
+                    'Todas las cámaras';
+                $('#badgeCamara').html(`<i class="fas fa-building me-1"></i>${txt}`);
             });
 
 
@@ -729,7 +785,7 @@
                 $modal.modal('hide');
                 limpiarFormulario();
             });
-            
+
 
             // SweetAlert sobre el modal (opcional)
             if (window.Swal) {
@@ -984,7 +1040,6 @@
             }
 
 
-
             /*--------------------------------------------------
              *   MANEJO DEL ENVÍO DEL FORMULARIO PARA CREAR
                    Y EDITAR SOLICITUD DE SOCIO (AJAX)
@@ -1044,7 +1099,8 @@
                     const d = res.data || {};
 
                     await preselectUbicacion(d.id_pais, d.id_provincia, d.id_canton, d.id_parroquia);
-                    console.log('Pais en edición:', d.id_pais, $('#pais option[value="'+d.id_pais+'"]').length);
+                    console.log('Pais en edición:', d.id_pais, $('#pais option[value="' + d.id_pais +
+                        '"]').length);
 
                     // Set valores
                     $('#fecha_ingreso').val(d.fecha_ingreso || '');
@@ -1077,6 +1133,8 @@
                     $('#cedula_representante').val(d.cedula_representante || '');
                     $('#nombre_representante').val(d.nombre_representante || '');
                     $('#apellido_representante').val(d.apellido_representante || '');
+
+                    preselectCamara(d.camara_id);
 
                     // Modo editar: acción + _method
                     $form.attr('action', `{{ url('administrador/solicitudes-socios') }}/${id}`);
@@ -1871,6 +1929,20 @@
                     $('#id_con_ruc').show();
                     if (String(tipo) === '3') $('#juridico').removeClass('d-none');
                     else $('#juridico').addClass('d-none');
+                }
+            }
+
+            function preselectCamara(camaraId) {
+                const $sel = $('#camara_id');
+                if (!$sel.length) return; // el usuario no tiene “Ver Todas”
+
+                const v = (camaraId != null && camaraId !== '') ? String(camaraId) : '';
+                // Solo setea si existe el option (evita que .val() falle silenciosamente)
+                if ($sel.find(`option[value="${v}"]`).length) {
+                    $sel.val(v);
+                } else {
+                    // Debug útil si algo no cuadra
+                    console.warn('camara_id no encontrado en opciones:', camaraId);
                 }
             }
 

@@ -89,9 +89,6 @@
         }
     </style>
 
-    {{-- <script src="https://code.jquery.com/jquery-3.6.0.min.js"></script> --}}
-    {{-- <script src="https://code.jquery.com/ui/1.12.1/jquery-ui.min.js"></script>
-    <script src="https://code.jquery.com/ui/1.12.1/i18n/datepicker-es.js"></script> --}}
 
 
     <div class="container">
@@ -120,17 +117,43 @@
                         <div class="row">
                             <div class="col-md-6">
                                 <div class="row">
-                                    <div class="col-md-12"> 
-                                        <!-- <button class="btn btn-primary mb-3" data-toggle="modal" data-target="#ModalEstablecimiento">Agregar Nuevo Registro</button> -->
-                                        <button id="abrirModal" class="btn btn-primary mb-3">Agregar Nuevo Registro</button>
-
+                                    <div class="col-md-12">
+                                        @can('Socios - Establecimientos - Crear')
+                                            <button id="abrirModal" class="btn btn-primary mb-3">Agregar Nuevo Registro</button>
+                                        @endcan
                                     </div>
                                 </div>
                             </div>
                             <div class="col-md-6">
                                 <div class="row">
                                     <div class="col-md-12">
-                                        <select id="socio" name="socio" data-plugin-selectTwo class="form-control populate">
+                                        <div class="row mb-3">
+                                            <div class="col-md-6">
+                                                @if (!$puedeVerTodas)
+                                                    <span class="badge bg-info">
+                                                        Cámara: {{ optional($user->camara)->razon_social ?? '—' }}
+                                                    </span>
+                                                @else
+                                                    <label class="form-label">Cámara</label>
+                                                    <select id="camara_id" class="form-control" data-plugin-selectTwo>
+                                                        <option value="">Seleccionar</option>
+                                                        @foreach ($camarasOptions as $id => $nombre)
+                                                            <option value="{{ $id }}">{{ $nombre }}</option>
+                                                        @endforeach
+                                                    </select>
+                                                @endif
+                                            </div>
+                                            <div class="col-md-6">
+                                                <label class="form-label">Estado</label>
+                                                <select id="estado" class="form-control" data-plugin-selectTwo>
+                                                    <option value="">Todos</option>
+                                                    <option value="1">Abierto</option>
+                                                    <option value="2">Cerrado</option>
+                                                </select>
+                                            </div>
+                                        </div>
+                                        <select id="socio" name="socio" data-plugin-selectTwo
+                                            class="form-control populate">
                                             <option value=-1>Seleccionar</option>
                                             @foreach ($sociosSelect as $id => $descripcion)
                                                 <option value={{ $id }}>{{ $descripcion }}</option>
@@ -165,15 +188,13 @@
                             </div>
                         </div>
                     </div>
+                </section>
             </div>
-            </section>
         </div>
     </div>
-    </div>
-    <div class="container">
-        <!-- Modal -->
 
-        <!-- Jbuestan Modales -->
+    <!-- Modal -->
+    <div class="container">
         <form enctype="multipart/form-data" class="modal fade" id="ModalEstablecimiento" tabindex="-1"
             aria-labelledby="ModalEstablecimientoLabel" aria-hidden="true">
             @csrf
@@ -192,27 +213,7 @@
                                     <input type="hidden" id="socioHidden" name="socioHidden" value="">
                                 </div>
                             </div>
-                            <!--<div class="row">
-                                <div class="col-md-2">
-                                    Secuencial
-                                </div>
-                                <div class="col-md-4">
-                                    <select id="num_establecimiento" name="num_establecimiento" class="form-control populate">
-                                        <option value=-1>Seleccionar</option>
-                                        @foreach ($num_establecimiento as $id => $nombre)
-                                            <option value={{ $id }}>
-                                                {{ $nombre }}
-                                            </option>
-                                        @endforeach
-                                    </select>
-                                </div>
-                                <div class="col-md-2">
-                                    &nbsp;
-                                </div>
-                                <div class="col-md-4">
-                                    &nbsp;
-                                </div>
-                            </div>-->
+
                             <div class="row">
                                 &nbsp;
                             </div>
@@ -283,8 +284,8 @@
                                     Nombre Comercial
                                 </div>
                                 <div class="col-md-4">
-                                    <input type="text" class="form-control" name="nombre_comercial" id="nombre_comercial"
-                                        placeholder="Calle">
+                                    <input type="text" class="form-control" name="nombre_comercial"
+                                        id="nombre_comercial" placeholder="Calle">
                                 </div>
                                 <div class="col-md-2">
                                     Fecha de inicio de actividades
@@ -391,7 +392,7 @@
                             <div class="row">
                                 <div class="col-md-12 text-center">
                                     <b>Información de Contacto</b>
-                                </div> 
+                                </div>
                             </div>
                             <div class="row">
                                 &nbsp;
@@ -401,15 +402,15 @@
                                     Nombres
                                 </div>
                                 <div class="col-md-4">
-                                    <input type="text" class="form-control" name="nombres_contacto" id="nombres_contacto"
-                                        placeholder="nombres del Conctacto">
+                                    <input type="text" class="form-control" name="nombres_contacto"
+                                        id="nombres_contacto" placeholder="nombres del Conctacto">
                                 </div>
                                 <div class="col-md-2">
                                     Apellidos
                                 </div>
                                 <div class="col-md-4">
-                                    <input type="text" class="form-control" name="apellidos_contacto" id="apellidos_contacto"
-                                        placeholder="Apellidos del Contacto">
+                                    <input type="text" class="form-control" name="apellidos_contacto"
+                                        id="apellidos_contacto" placeholder="Apellidos del Contacto">
                                 </div>
                             </div>
                             <div class="row">
@@ -420,8 +421,8 @@
                                     Teléfono
                                 </div>
                                 <div class="col-md-4">
-                                    <input type="text" class="form-control" name="telefono_contacto" id="telefono_contacto"
-                                        placeholder="Teléfono del Contacto">
+                                    <input type="text" class="form-control" name="telefono_contacto"
+                                        id="telefono_contacto" placeholder="Teléfono del Contacto">
                                 </div>
                                 <div class="col-md-2">
                                     Email
@@ -430,49 +431,49 @@
                                     <input type="text" class="form-control" name="email_contacto" id="email_contacto"
                                         placeholder="Email del Contacto">
                                     <div id="error-correo-contacto" style="color: red; display: none;">Ingrese un correo
-                                    electrónico válido.</div>
+                                        electrónico válido.</div>
                                 </div>
                             </div>
                             <div class="row">
                                 &nbsp;
                             </div>
                             <div class="row">
-                                    <div class="col-md-12">
-                                        <h2 class="card-title">Actividades Económicas</h2>
+                                <div class="col-md-12">
+                                    <h2 class="card-title">Actividades Económicas</h2>
+                                </div>
+                            </div>
+                            <div class="row">
+                                &nbsp;
+                            </div>
+                            <div class="row">
+                                <div class="col-md-12">
+                                    <select name="actividad_economica[]" id="actividad_economica" multiple
+                                        data-plugin-selectTwo>
+                                    </select>
+                                    <input type="hidden" id="hiddenSelectedItems"
+                                        name="actividad_economica_seleccionados">
+                                </div>
+                            </div>
+                            <div class="row">
+                                <div class="col-md-2">
+                                    &nbsp;
+                                </div>
+                                <div class="col-md-4">
+                                    &nbsp;
+                                </div>
+                                <div class="col-md-2">
+                                    &nbsp;
+                                </div>
+                                <div class="container-selected-items">
+                                    <div id="selectedItemsContainer" class="selected-items">
+                                        <strong>Seleccionados:</strong>
+                                        <div id="selectedList"></div>
                                     </div>
                                 </div>
                                 <div class="row">
                                     &nbsp;
                                 </div>
-                                <div class="row">
-                                    <div class="col-md-12">
-                                        <select name="actividad_economica[]" id="actividad_economica" multiple
-                                            data-plugin-selectTwo>
-                                        </select>
-                                        <input type="hidden" id="hiddenSelectedItems"
-                                            name="actividad_economica_seleccionados">
-                                    </div>
-                                </div>
-                                <div class="row">
-                                    <div class="col-md-2">
-                                        &nbsp;
-                                    </div>
-                                    <div class="col-md-4">
-                                        &nbsp;
-                                    </div>
-                                    <div class="col-md-2">
-                                        &nbsp;
-                                    </div>
-                                    <div class="container-selected-items">
-                                        <div id="selectedItemsContainer" class="selected-items">
-                                            <strong>Seleccionados:</strong>
-                                            <div id="selectedList"></div>
-                                        </div>
-                                    </div>
-                                    <div class="row">
-                                        &nbsp;
-                                    </div>
-                                </div>
+                            </div>
                         </div>
                     </div>
                     <div class="modal-footer">
@@ -514,23 +515,23 @@
                                     Secuencial
                                 </div>
                                 <div class="col-md-4">
-                                    <input type="text" class="form-control" name="secuencial_mod"
-                                    id="secuencial_mod" placeholder="Secuencial" disabled>
+                                    <input type="text" class="form-control" name="secuencial_mod" id="secuencial_mod"
+                                        placeholder="Secuencial" disabled>
                                 </div>
                                 <div class="col-md-2">
                                     Estado
                                 </div>
                                 <div class="col-md-4">
                                     <select id="estado_mod" name="estado_mod" class="form-control populate">
-                                        <option value=-1>SELECCIONAR</option> 
-                                        <option value=1>ABIERTO</option> 
-                                        <option value=2>CERRADO</option> 
+                                        <option value=-1>SELECCIONAR</option>
+                                        <option value=1>ABIERTO</option>
+                                        <option value=2>CERRADO</option>
                                     </select>
                                 </div>
                             </div>
                             <div class="row">
                                 &nbsp;
-                            </div> 
+                            </div>
                             <div class="row">
                                 <div class="col-md-2">
                                     Nombre Comercial
@@ -571,16 +572,16 @@
                                         name="fecha_reinicio_actividades_mod" id="fecha_reinicio_actividades_mod"
                                         placeholder="Fecha de Cese de Actividades" disabled>
                                 </div>
-                            </div> 
+                            </div>
                             <div class="row">
                                 <div class="col-md-12">
                                     <hr>
                                 </div>
-                            </div> 
+                            </div>
                             <div class="row">
                                 <div class="col-md-12 text-center">
                                     <b>Dirección</b>
-                                </div> 
+                                </div>
                             </div>
                             <div class="row">
                                 &nbsp;
@@ -740,7 +741,7 @@
                             <div class="row">
                                 <div class="col-md-12 text-center">
                                     <b>Información de Contacto</b>
-                                </div> 
+                                </div>
                             </div>
                             <div class="row">
                                 &nbsp;
@@ -750,15 +751,15 @@
                                     Nombres
                                 </div>
                                 <div class="col-md-4">
-                                    <input type="text" class="form-control" name="nombres_contacto_mod" id="nombres_contacto_mod"
-                                        placeholder="Nombres del Contacto">
+                                    <input type="text" class="form-control" name="nombres_contacto_mod"
+                                        id="nombres_contacto_mod" placeholder="Nombres del Contacto">
                                 </div>
                                 <div class="col-md-2">
                                     Apellidos
                                 </div>
                                 <div class="col-md-4">
-                                    <input type="text" class="form-control" name="apellidos_contacto_mod" id="apellidos_contacto_mod"
-                                        placeholder="Apellidos del Contacto">
+                                    <input type="text" class="form-control" name="apellidos_contacto_mod"
+                                        id="apellidos_contacto_mod" placeholder="Apellidos del Contacto">
                                 </div>
                             </div>
                             <div class="row">
@@ -769,17 +770,18 @@
                                     Teléfono
                                 </div>
                                 <div class="col-md-4">
-                                    <input type="text" class="form-control" name="telefono_contacto_mod" id="telefono_contacto_mod"
-                                        placeholder="Teléfono del Contacto">
+                                    <input type="text" class="form-control" name="telefono_contacto_mod"
+                                        id="telefono_contacto_mod" placeholder="Teléfono del Contacto">
                                 </div>
                                 <div class="col-md-2">
                                     Email
                                 </div>
                                 <div class="col-md-4">
-                                    <input type="text" class="form-control" name="email_contacto_mod" id="email_contacto_mod"
-                                        placeholder="Email del Contacto">
-                                    <div id="error-correo-contacto-mod" style="color: red; display: none;">Ingrese un correo
-                                    electrónico válido.</div>
+                                    <input type="text" class="form-control" name="email_contacto_mod"
+                                        id="email_contacto_mod" placeholder="Email del Contacto">
+                                    <div id="error-correo-contacto-mod" style="color: red; display: none;">Ingrese un
+                                        correo
+                                        electrónico válido.</div>
                                 </div>
                             </div>
                             <div class="row">
@@ -853,7 +855,6 @@
     <script>
         $(document).ready(function() {
             var actividadesEconomicas = @json($actividadesEconomicas);
-            var socios = @json($socios);
             let establecimientoSocioSelected = null;
             let actividadesDisponibles = null;
 
@@ -861,16 +862,6 @@
             var FechaCeseActividades = $('#fecha_cese_actividades_mod');
             var FechaReinicioActividades = $('#fecha_reinicio_actividades_mod');
             var Estado = $('#estado_mod');
-
-            Swal.fire({
-                title: 'Cargando',
-                text: 'Por favor espere',
-                icon: 'info',
-                allowOutsideClick: false,
-                didOpen: () => {
-                    Swal.showLoading()
-                }
-            });
 
             var table = $('#dataTable').DataTable({
                 destroy: true,
@@ -882,14 +873,24 @@
                     data: function(d) {
                         d.start = d.start || 0;
                         d.length = d.length || 10;
-                        d.id_socio = $('#socio').val(); // Enviar el valor de localidad seleccionada
+                        d.estado = $('#estado').val();
+                        if ($('#camara_id').length) d.camara_id = $('#camara_id').val() || '';
                     },
-                    error: function(error) {
-                        console.error("Error al cargar los datos: ", error);
+                    beforeSend: function() {
+                        Swal.fire({
+                            title: 'Cargando',
+                            text: 'Por favor espere',
+                            icon: 'info',
+                            allowOutsideClick: false,
+                            didOpen: () => Swal.showLoading()
+                        });
                     },
-                    complete: function(response) {
+                    complete: function() {
                         Swal.close();
                     },
+                    error: function(err) {
+                        console.error('Error DataTable:', err);
+                    }
                 },
                 pageLength: 10, // Establece el número de registros por página
                 columns: [{
@@ -933,35 +934,44 @@
                 }
             });
 
-            // Escuchar el evento change del select de cámaras
-            /*$('#socio').change(function() {
-                let selectedSocio = $(this).val();
-                let filtered = socios.find(function(socio) {
-                    return socio.id == selectedSocio;
-                });
-                let filteredActividades = filtered.datos_tributarios.actividades_economicas;
 
-                let actividades = Object.keys(actividadesEconomicas).map(function(key) {
-                    return {
-                        id: key,
-                        descripcion: actividadesEconomicas[key]
-                    };
+            // Si hay select de cámara (solo Superadmin/"Ver Todas")
+            if ($('#camara_id').length) {
+                $('#camara_id').select2({
+                    placeholder: 'Seleccionar',
+                    width: '100%',
+                    allowClear: true
                 });
-                let filteredActivities = actividades.filter(function(actividad) {
-                    return filteredActividades.includes(actividad.id);
-                });
+                $('#camara_id').on('change', function() {
+                    const camaraId = $(this).val() || '';
+                    const $soc = $('#socio');
+                    $soc.empty().append('<option value="-1">Seleccionar</option>').trigger('change');
 
-                $('#actividad_economica').empty();
-                $('#actividad_economica_mod').empty();
-                filteredActivities.forEach(function(actividad) {
-                    $('#actividad_economica').append(
-                        `<option value=${actividad.id}>${actividad.descripcion}</option>`
-                    );
-                    $('#actividad_economica_mod').append(
-                        `<option value=${actividad.id}>${actividad.descripcion}</option>`
-                    );
+                    $.get("{{ route('admin.options.socios') }}", {
+                        camara_id: camaraId
+                    }).done(list => {
+                        list.forEach(s => $soc.append(
+                            `<option value="${s.id}">${s.razon_social}</option>`));
+                        $soc.trigger('change'); // si quieres que filtre de una
+                    });
+
+                    table.ajax.reload();
                 });
-            });*/
+            }
+
+            // Select socio y estado
+            $('#socio').select2({
+                placeholder: 'Seleccionar',
+                width: '100%',
+                allowClear: true
+            });
+            $('#estado').select2({
+                    placeholder: 'Todos',
+                    width: '100%',
+                    allowClear: true
+                })
+                .on('change', () => table.ajax.reload());
+
 
             $('#abrirModal').click(function(e) {
                 e.preventDefault(); // Evita el comportamiento predeterminado del botón
@@ -1003,7 +1013,7 @@
                 if (selectedSocio === '-1') {
                     // Limpiar los selects y mostrar mensaje de error
                     let $actividadesSelect = $('#actividad_economica');
-                    let $actividadesSelectMod = $('#actividad_economica_mod'); 
+                    let $actividadesSelectMod = $('#actividad_economica_mod');
 
                     $actividadesSelect.empty(); // Limpiar el select de actividades
                     $actividadesSelectMod.empty(); // Limpiar el select de actividades
@@ -1035,7 +1045,8 @@
                             id_socio: selectedSocio
                         },
                         success: function(response) {
-                            let actividades_economicas = response.actividades_economicas; // Obtener las actividades económicas
+                            let actividades_economicas = response
+                                .actividades_economicas; // Obtener las actividades económicas
                             let $actividadesSelect = $('#actividad_economica');
                             let $actividadesSelectMod = $('#actividad_economica_mod');
 
@@ -1044,18 +1055,22 @@
                             $actividadesSelectMod.empty();
 
                             // Opción por defecto
-                            $actividadesSelect.append('<option value="-1">Seleccionar</option>');
-                            $actividadesSelectMod.append('<option value="-1">Seleccionar</option>');
+                            $actividadesSelect.append(
+                                '<option value="-1">Seleccionar</option>');
+                            $actividadesSelectMod.append(
+                                '<option value="-1">Seleccionar</option>');
 
                             // Asegurarnos que actividades_economicas sea un array válido
-                            if (Array.isArray(actividades_economicas) && actividades_economicas.length > 0) {
+                            if (Array.isArray(actividades_economicas) &&
+                                actividades_economicas.length > 0) {
                                 // Llenar la variable `actividadesDisponibles` con las actividades
-                                actividadesDisponibles = actividades_economicas.map(function(actividad) {
-                                    return {
-                                        id: actividad.id,
-                                        descripcion: actividad.descripcion
-                                    };
-                                });
+                                actividadesDisponibles = actividades_economicas.map(
+                                    function(actividad) {
+                                        return {
+                                            id: actividad.id,
+                                            descripcion: actividad.descripcion
+                                        };
+                                    });
 
                                 // Llenar los selects con las opciones correspondientes
                                 actividades_economicas.forEach(function(actividad) {
@@ -1085,7 +1100,6 @@
 
             // Inicializar Select2 con búsqueda habilitada
             // Inicializar Select2
-            // Inicializar Select2
             $('#actividad_economica').select2({
                 placeholder: "Selecciona una o más opciones",
                 width: '100%',
@@ -1103,16 +1117,7 @@
             $('#actividad_economica').on('select2:select', function(e) {
                 const selectedId = parseInt(e.params.data.id); // Convertir a cadena
                 const selectedText = e.params.data.text;
-                /*if (selectedItems.length >= 6) {
-                    Swal.fire({
-                        target: document.getElementById('ModalEstablecimiento'),
-                        icon: 'error',
-                        title: 'Error',
-                        text: 'No puedes seleccionar más de 6 actividades económicas.'
-                    });
-                    $(this).val(null).trigger('change'); // Resetear el dropdown
-                    return;
-                }*/
+
                 if (!selectedItems.includes(selectedId)) {
                     selectedItems.push(selectedId); // Agregar al array como cadena
                     $('#selectedList').append(`
@@ -1178,16 +1183,7 @@
             $('#actividad_economica_mod').on('select2:select', function(e) {
                 const selectedId = parseInt(e.params.data.id); // Convertir a cadena
                 const selectedText = e.params.data.text;
-                /*if (selectedItemsMod.length >= 6) {
-                    Swal.fire({
-                        target: document.getElementById('ModalModificarEstablecimiento'),
-                        icon: 'error',
-                        title: 'Error',
-                        text: 'No puedes seleccionar más de 6 actividades económicas.'
-                    });
-                    $(this).val(null).trigger('change'); // Resetear el dropdown
-                    return;
-                }*/
+
                 if (!selectedItemsMod.includes(selectedId)) {
                     selectedItemsMod.push(selectedId); // Agregar el ID al array
                     $('#selectedList_mod').append(`
@@ -1390,16 +1386,12 @@
                 $(this).val($(this).val().toUpperCase());
             });
 
-            /*$('#telefono1').on('input', function() {
-                // Convierte el valor del campo a mayúsculas
-                $(this).val($(this).val().toUpperCase());
-            });*/
 
             $('#telefono1').on('input', function() {
                 let value = $(this).val();
                 // Eliminar todos los caracteres no numéricos excepto el guion
                 value = value.replace(/[^0-9]/g, '');
-                
+
                 // Limitar el campo a un máximo de 11 caracteres (10 dígitos + 1 guion)
                 if (value.length > 11) {
                     value = value.slice(0, 11);
@@ -1407,16 +1399,12 @@
                 $(this).val(value);
             });
 
-            /*$('#telefono2').on('input', function() {
-                // Convierte el valor del campo a mayúsculas
-                $(this).val($(this).val().toUpperCase());
-            });*/
 
             $('#telefono2').on('input', function() {
                 let value = $(this).val();
                 // Eliminar todos los caracteres no numéricos excepto el guion
                 value = value.replace(/[^0-9]/g, '');
-                
+
                 // Limitar el campo a un máximo de 11 caracteres (10 dígitos + 1 guion)
                 if (value.length > 11) {
                     value = value.slice(0, 11);
@@ -1424,16 +1412,13 @@
                 $(this).val(value);
             });
 
-            /*$('#telefono3').on('input', function() {
-                // Convierte el valor del campo a mayúsculas
-                $(this).val($(this).val().toUpperCase());
-            });*/
+
 
             $('#telefono3').on('input', function() {
                 let value = $(this).val();
                 // Eliminar todos los caracteres no numéricos excepto el guion
                 value = value.replace(/[^0-9]/g, '');
-                
+
                 // Limitar el campo a un máximo de 11 caracteres (10 dígitos + 1 guion)
                 if (value.length > 11) {
                     value = value.slice(0, 11);
@@ -1445,7 +1430,7 @@
                 let value = $(this).val();
                 // Eliminar todos los caracteres no numéricos excepto el guion
                 value = value.replace(/[^0-9]/g, '');
-                
+
                 // Limitar el campo a un máximo de 11 caracteres (10 dígitos + 1 guion)
                 if (value.length > 11) {
                     value = value.slice(0, 11);
@@ -1516,16 +1501,12 @@
                 }
             });
 
-            /*$('#telefono1_mod').on('input', function() {
-                // Convierte el valor del campo a mayúsculas
-                $(this).val($(this).val().toUpperCase());
-            });*/
 
             $('#telefono1_mod').on('input', function() {
                 let value = $(this).val();
                 // Eliminar todos los caracteres no numéricos excepto el guion
                 value = value.replace(/[^0-9]/g, '');
-                
+
                 // Limitar el campo a un máximo de 11 caracteres (10 dígitos + 1 guion)
                 if (value.length > 11) {
                     value = value.slice(0, 11);
@@ -1533,16 +1514,12 @@
                 $(this).val(value);
             });
 
-            /*$('#telefono2_mod').on('input', function() {
-                // Convierte el valor del campo a mayúsculas
-                $(this).val($(this).val().toUpperCase());
-            });*/
 
             $('#telefono2_mod').on('input', function() {
                 let value = $(this).val();
                 // Eliminar todos los caracteres no numéricos excepto el guion
                 value = value.replace(/[^0-9]/g, '');
-                
+
                 // Limitar el campo a un máximo de 11 caracteres (10 dígitos + 1 guion)
                 if (value.length > 11) {
                     value = value.slice(0, 11);
@@ -1550,28 +1527,12 @@
                 $(this).val(value);
             });
 
-            /*$('#telefono3_mod').on('input', function() {
-                // Convierte el valor del campo a mayúsculas
-                $(this).val($(this).val().toUpperCase());
-            });*/
 
             $('#telefono3_mod').on('input', function() {
                 let value = $(this).val();
                 // Eliminar todos los caracteres no numéricos excepto el guion
                 value = value.replace(/[^0-9]/g, '');
-                
-                // Limitar el campo a un máximo de 11 caracteres (10 dígitos + 1 guion)
-                if (value.length > 11) {
-                    value = value.slice(0, 11);
-                }
-                $(this).val(value);
-            }); 
 
-            $('#telefono_contacto_mod').on('input', function() {
-                let value = $(this).val();
-                // Eliminar todos los caracteres no numéricos excepto el guion
-                value = value.replace(/[^0-9]/g, '');
-                
                 // Limitar el campo a un máximo de 11 caracteres (10 dígitos + 1 guion)
                 if (value.length > 11) {
                     value = value.slice(0, 11);
@@ -1579,373 +1540,212 @@
                 $(this).val(value);
             });
 
+            $('#telefono_contacto_mod').on('input', function() {
+                let value = $(this).val();
+                // Eliminar todos los caracteres no numéricos excepto el guion
+                value = value.replace(/[^0-9]/g, '');
 
-            $("#btn-register-establecimiento").click(function() {
+                // Limitar el campo a un máximo de 11 caracteres (10 dígitos + 1 guion)
+                if (value.length > 11) {
+                    value = value.slice(0, 11);
+                }
+                $(this).val(value);
+            });
 
-                //alert($('#hiddenSelectedItems').val());
-                //return; 
-                //alert($('#socioHidden').val());
-                //alert;
+            // Función de validación unificada
+            function isEmail(str) {
+                return /^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}$/.test((str || '').trim());
+            }
 
-                if ($('#nombre_comercial').val() == "") {
-                    //alert('Debe ingresar el Nombre Comercial');
-                    Swal.fire({
-                        target: document.getElementById('ModalEstablecimiento'),
-                        icon: 'error',
-                        title: 'Error',
-                        text: 'Debe ingresar el Nombre Comercial',
-                        confirmButtonText: 'Aceptar',
-                        allowOutsideClick: false
-                    });
-                    $('#nombre_comercial').focus();
-                    return;
+            function required(v) {
+                return v !== undefined && v !== null && String(v).trim() !== '' && String(v) !== '-1';
+            }
+
+            async function validarEstablecimiento(scope) { // '' (crear) | '_mod' (editar)
+                const get = id => $(`#${id}${scope}`).val();
+                const modal = document.getElementById(scope === '' ? 'ModalEstablecimiento' :
+                    'ModalModificarEstablecimiento');
+
+                const checks = [
+                    ['nombre_comercial', 'Debe ingresar el Nombre Comercial'],
+                    ['fecha_inicio_actividades', 'Debe ingresar la Fecha de inicio de actividades'],
+                    ['pais', 'Debe seleccionar el País'],
+                    ['provincia', 'Debe seleccionar la Provincia'],
+                    ['canton', 'Debe seleccionar el Cantón'],
+                    ['parroquia', 'Debe seleccionar la Parroquia'],
+                    ['calle', 'Debe ingresar la Calle'],
+                    ['manzana', 'Debe ingresar la Manzana'],
+                    ['numero', 'Debe ingresar el Número'],
+                    ['interseccion', 'Debe ingresar la Intersección'],
+                    ['referencia', 'Debe ingresar la Referencia'],
+                ];
+                for (const [id, msg] of checks) {
+                    if (!required(get(id))) {
+                        await Swal.fire({
+                            target: modal,
+                            icon: 'error',
+                            title: 'Error',
+                            text: msg,
+                            allowOutsideClick: false
+                        });
+                        $(`#${id}${scope}`).focus();
+                        return false;
+                    }
                 }
 
-                if ($('#fecha_inicio_actividades').val() == "") {
-                    //alert('Debe ingresar la Fecha de inicio de actividades del Establecimiento');
-                    Swal.fire({
-                        target: document.getElementById('ModalEstablecimiento'),
+                if (!isEmail(get('correo'))) {
+                    await Swal.fire({
+                        target: modal,
                         icon: 'error',
                         title: 'Error',
-                        text: 'Debe ingresar la Fecha de inicio de actividades del Establecimiento',
-                        confirmButtonText: 'Aceptar',
-                        allowOutsideClick: false
+                        text: 'Debe registrar un correo con formato válido'
                     });
-                    $('#fecha_inicio_actividades').focus();
-                    return;
+                    $(`#correo${scope}`).focus();
+                    return false;
                 }
 
-                if ($('#pais').val() == "-1") {
-                    //alert('Debe seleccionar el País');
-                    Swal.fire({
-                        target: document.getElementById('ModalEstablecimiento'),
+                if (!required(get('telefono1'))) {
+                    await Swal.fire({
+                        target: modal,
                         icon: 'error',
                         title: 'Error',
-                        text: 'Debe seleccionar el País',
-                        confirmButtonText: 'Aceptar',
-                        allowOutsideClick: false
+                        text: 'Debe ingresar al menos 1 número de Teléfono'
                     });
-                    $('#pais').focus();
-                    return;
+                    $(`#telefono1${scope}`).focus();
+                    return false;
                 }
 
-                if ($('#provincia').val() == "-1") {
-                    //alert('Debe seleccionar la Provincia');
-                    Swal.fire({
-                        target: document.getElementById('ModalEstablecimiento'),
+                if (!isEmail(get('email_contacto'))) {
+                    await Swal.fire({
+                        target: modal,
                         icon: 'error',
                         title: 'Error',
-                        text: 'Debe seleccionar la Provincia',
-                        confirmButtonText: 'Aceptar',
-                        allowOutsideClick: false
+                        text: 'Email de contacto inválido'
                     });
-                    $('#provincia').focus();
-                    return;
+                    $(`#email_contacto${scope}`).focus();
+                    return false;
                 }
 
-                if ($('#canton').val() == "-1") {
-                    //alert('Debe seleccionar el Cantón');
-                    Swal.fire({
-                        target: document.getElementById('ModalEstablecimiento'),
+                if (!required(get('nombres_contacto'))) {
+                    await Swal.fire({
+                        target: modal,
                         icon: 'error',
                         title: 'Error',
-                        text: 'Debe seleccionar el Cantón',
-                        confirmButtonText: 'Aceptar',
-                        allowOutsideClick: false
+                        text: 'Debe ingresar los Nombres del Contacto'
                     });
-                    $('#canton').focus();
-                    return;
+                    $(`#nombres_contacto${scope}`).focus();
+                    return false;
+                }
+                if (!required(get('apellidos_contacto'))) {
+                    await Swal.fire({
+                        target: modal,
+                        icon: 'error',
+                        title: 'Error',
+                        text: 'Debe ingresar los Apellidos del Contacto'
+                    });
+                    $(`#apellidos_contacto${scope}`).focus();
+                    return false;
+                }
+                if (!required(get('telefono_contacto'))) {
+                    await Swal.fire({
+                        target: modal,
+                        icon: 'error',
+                        title: 'Error',
+                        text: 'Debe ingresar el Teléfono del Contacto'
+                    });
+                    $(`#telefono_contacto${scope}`).focus();
+                    return false;
                 }
 
-                if ($('#parroquia').val() == "-1") {
-                    //alert('Debe seleccionar la Parroquia');
-                    Swal.fire({
-                        target: document.getElementById('ModalEstablecimiento'),
+                // Hidden con actividades seleccionadas (tu flujo actual)
+                const hidden = scope === '_mod' ? '#hiddenSelectedItemsMod' : '#hiddenSelectedItems';
+                if (!required($(hidden).val())) {
+                    await Swal.fire({
+                        target: modal,
                         icon: 'error',
                         title: 'Error',
-                        text: 'Debe seleccionar la Parroquia',
-                        confirmButtonText: 'Aceptar',
-                        allowOutsideClick: false
+                        text: 'Debe seleccionar al menos una Actividad Económica'
                     });
-                    $('#parroquia').focus();
-                    return;
+                    return false;
                 }
 
-                if ($('#calle').val() == "") {
-                    //alert('Debe ingresar la Calle');
-                    Swal.fire({
-                        target: document.getElementById('ModalEstablecimiento'),
-                        icon: 'error',
-                        title: 'Error',
-                        text: 'Debe ingresar la Calle',
-                        confirmButtonText: 'Aceptar',
-                        allowOutsideClick: false
-                    });
-                    $('#calle').focus();
-                    return;
-                }
+                return true;
+            }
 
-                if ($('#manzana').val() == "") {
-                    //alert('Debe ingresar la Manzana');
-                    Swal.fire({
-                        target: document.getElementById('ModalEstablecimiento'),
-                        icon: 'error',
-                        title: 'Error',
-                        text: 'Debe ingresar la Manzana',
-                        confirmButtonText: 'Aceptar',
-                        allowOutsideClick: false
-                    });
-                    $('#manzana').focus();
-                    return;
-                }
 
-                if ($('#numero').val() == "") {
-                    //alert('Debe ingresar el Número');
-                    Swal.fire({
-                        target: document.getElementById('ModalEstablecimiento'),
-                        icon: 'error',
-                        title: 'Error',
-                        text: 'Debe ingresar el Número',
-                        confirmButtonText: 'Aceptar',
-                        allowOutsideClick: false
-                    });
-                    $('#numero').focus();
-                    return;
-                }
 
-                if ($('#interseccion').val() == "") {
-                    //alert('Debe ingresar la Intersección');
-                    Swal.fire({
-                        target: document.getElementById('ModalEstablecimiento'),
-                        icon: 'error',
-                        title: 'Error',
-                        text: 'Debe ingresar la Intersección',
-                        confirmButtonText: 'Aceptar',
-                        allowOutsideClick: false
-                    });
-                    $('#interseccion').focus();
-                    return;
-                }
+            $("#btn-register-establecimiento").click(async function() {
+                // Validación unificada
+                if (!(await validarEstablecimiento(''))) return;
 
-                if ($('#referencia').val() == "") {
-                    //alert('Debe ingresar la Referencia');
-                    Swal.fire({
-                        target: document.getElementById('ModalEstablecimiento'),
-                        icon: 'error',
-                        title: 'Error',
-                        text: 'Debe ingresar la Referencia',
-                        confirmButtonText: 'Aceptar',
-                        allowOutsideClick: false
-                    });
-                    $('#referencia').focus();
-                    return;
-                }
+                const modalEl = document.getElementById('ModalEstablecimiento');
+                const formData = new FormData(document.getElementById("ModalEstablecimiento"));
 
-                if (!/^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}$/.test($('#correo').val())) {
-                    /*$("#error-correo").show();
-                    isValid = false;*/
-                    $("#error-correo").show();
-                    //alert('Debe registrar un correo con formato válido');
-                    Swal.fire({
-                        target: document.getElementById('ModalEstablecimiento'),
-                        icon: 'error',
-                        title: 'Error',
-                        text: 'Debe registrar un correo con formato válido',
-                        confirmButtonText: 'Aceptar',
-                        allowOutsideClick: false
-                    });
-                    $('#correo').focus();
-                    return;
-                }
-
-                if ($('#telefono1').val() == "") {
-                    //alert('Debe ingresar al menos 1 número de Teléfono');
-                    Swal.fire({
-                        target: document.getElementById('ModalEstablecimiento'),
-                        icon: 'error',
-                        title: 'Error',
-                        text: 'Debe ingresar al menos 1 número de Teléfono',
-                        confirmButtonText: 'Aceptar',
-                        allowOutsideClick: false
-                    });
-                    $('#telefono1').focus();
-                    return;
-                }
-
-                /*if ($('#hiddenSelectedItems').val() == "") {
-                    //alert('Debe seleccionar al menos una Actividad Económica');
-                    Swal.fire({
-                        target: document.getElementById('ModalEstablecimiento'),
-                        icon: 'error',
-                        title: 'Error',
-                        text: 'Debe seleccionar al menos una Actividad Económica',
-                        confirmButtonText: 'Aceptar',
-                        allowOutsideClick: false
-                    });
-                    return;
-                }*/
-
-                if (!/^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}$/.test($('#email_contacto').val())) {
-                    /*$("#error-correo").show();
-                    isValid = false;*/
-                    $("#error-correo-contacto").show();
-                    //alert('Debe registrar un correo con formato válido');
-                    Swal.fire({
-                        target: document.getElementById('ModalEstablecimiento'),
-                        icon: 'error',
-                        title: 'Error',
-                        text: 'Debe registrar un correo con formato válido',
-                        confirmButtonText: 'Aceptar',
-                        allowOutsideClick: false
-                    });
-                    $('#correo').focus();
-                    return;
-                }
-
-                if ($('#nombres_contacto').val() == "") { 
-                    Swal.fire({
-                        target: document.getElementById('ModalEstablecimiento'),
-                        icon: 'error',
-                        title: 'Error',
-                        text: 'Debe ingresar los Nombres del Contacto',
-                        confirmButtonText: 'Aceptar',
-                        allowOutsideClick: false
-                    });
-                    $('#nombres_contacto').focus();
-                    return;
-                }
-
-                if ($('#apellidos_contacto').val() == "") { 
-                    Swal.fire({
-                        target: document.getElementById('ModalEstablecimiento'),
-                        icon: 'error',
-                        title: 'Error',
-                        text: 'Debe ingresar los Apellidos del Contacto',
-                        confirmButtonText: 'Aceptar',
-                        allowOutsideClick: false
-                    });
-                    $('#referencia').focus();
-                    return;
-                }
-
-                if ($('#telefono_contacto').val() == "") { 
-                    Swal.fire({
-                        target: document.getElementById('ModalEstablecimiento'),
-                        icon: 'error',
-                        title: 'Error',
-                        text: 'Debe ingresar el Teléfono del Contacto',
-                        confirmButtonText: 'Aceptar',
-                        allowOutsideClick: false
-                    });
-                    $('#referencia').focus();
-                    return;
-                }
-
-                if ($('#hiddenSelectedItems').val() == "") {
-                    //alert('Debe seleccionar al menos una Actividad Económica');
-                    Swal.fire({
-                        target: document.getElementById('ModalEstablecimiento'),
-                        icon: 'error',
-                        title: 'Error',
-                        text: 'Debe seleccionar al menos una Actividad Económica',
-                        confirmButtonText: 'Aceptar',
-                        allowOutsideClick: false
-                    });
-                    return;
-                }
-                
-
-                var formData = new FormData(document.getElementById("ModalEstablecimiento"));
-                Swal.fire({
-                    target: document.getElementById('ModalEstablecimiento'),
+                await Swal.fire({
+                    target: modalEl,
                     title: 'Cargando',
                     text: 'Por favor espere',
                     icon: 'info',
                     allowOutsideClick: false,
-                    didOpen: () => {
-                        Swal.showLoading()
-                    }
+                    didOpen: () => Swal.showLoading()
                 });
 
                 $.ajax({
-                    url: "{{ route('admin.registrar_establecimiento_socio') }}",
-                    type: "POST",
-                    data: formData,
-                    dataType: "json",
-                    cache: false,
-                    contentType: false,
-                    processData: false
-                }).done(function(res) {
-                    //$('#carga').hide();
-                    //alert(res.success); // Mostrar el mensaje de éxito en un alert
-
-                    Swal.close();
-                    //alert(res.success); // Mostrar el mensaje de éxito en un alert
-                    Swal.fire({
-                        target: document.getElementById('ModalEstablecimiento'),
-                        icon: 'success', // Cambiado a 'success' para mostrar un mensaje positivo
-                        title: 'Éxito',
-                        text: res.success,
-                        confirmButtonText: 'Aceptar',
-                        allowOutsideClick: false
-                    });
-                    location.reload(); // Recargar la página
-                }).fail(function(res) {
-                    if (res.status === 400) { // Manejo del error 400 (clave duplicada)
-                        let errors = res.responseJSON;
-                        if (errors.error) {
-                            Swal.fire({
-                                target: document.getElementById('ModalEstablecimiento'),
-                                icon: 'error',
-                                title: 'Error',
-                                text: errors.error, // Mostrar el mensaje enviado desde el servidor
-                                confirmButtonText: 'Aceptar',
-                                allowOutsideClick: false,
-                                showConfirmButton: true
-                            }).then((result) => {
-                                if (result.isConfirmed) {
-                                    console.error('Error:', errors.error);
-                                }
-                            });
-                            return;
-                        }
-                    } else if (res.status === 422) {
-                        // Manejar errores de validación (si existen)
-                        let errors = res.responseJSON;
-                        if (errors.error) {
-                            Swal.fire({
-                                target: document.getElementById('ModalEstablecimiento'),
-                                icon: 'error',
-                                title: 'Error',
-                                text: errors.error,
-                                confirmButtonText: 'Aceptar',
-                                allowOutsideClick: false,
-                                showConfirmButton: true
-                            }).then((result) => {
-                                if (result.isConfirmed) {
-                                    console.error('Error:', errors);
-                                }
-                            });
-                            return;
-                        }
-                    } else {
-                        // Mostrar mensaje genérico si no se recibió un error específico
+                        url: "{{ route('admin.registrar_establecimiento_socio') }}",
+                        type: "POST",
+                        data: formData,
+                        dataType: "json",
+                        cache: false,
+                        contentType: false,
+                        processData: false
+                    })
+                    .done(function(res) {
+                        Swal.close();
                         Swal.fire({
-                            target: document.getElementById('ModalEstablecimiento'),
+                            target: modalEl,
+                            icon: 'success',
+                            title: 'Éxito',
+                            text: res.success || 'Establecimiento registrado correctamente',
+                            confirmButtonText: 'Aceptar',
+                            allowOutsideClick: false
+                        }).then(() => location.reload());
+                    })
+                    .fail(function(res) {
+                        Swal.close();
+                        if (res.status === 400) {
+                            const msg = (res.responseJSON && res.responseJSON.error) ? res
+                                .responseJSON.error : 'Error de validación';
+                            Swal.fire({
+                                target: modalEl,
+                                icon: 'error',
+                                title: 'Error',
+                                text: msg,
+                                allowOutsideClick: false
+                            });
+                            return;
+                        }
+                        if (res.status === 422) {
+                            const msg = (res.responseJSON && res.responseJSON.error) ? res
+                                .responseJSON.error : 'Datos inválidos';
+                            Swal.fire({
+                                target: modalEl,
+                                icon: 'error',
+                                title: 'Error',
+                                text: msg,
+                                allowOutsideClick: false
+                            });
+                            return;
+                        }
+                        Swal.fire({
+                            target: modalEl,
                             icon: 'error',
                             title: 'Error',
                             text: 'Ocurrió un error al registrar el Establecimiento.',
                             confirmButtonText: 'Aceptar',
-                            allowOutsideClick: false,
-                            showConfirmButton: true
-                        }).then((result) => {
-                            if (result.isConfirmed) {
-                                console.error('Error:', res.responseText);
-                            }
-                        }); 
-                    }
-                });
-            }); 
+                            allowOutsideClick: false
+                        });
+                    });
+            });
 
             // Establecer el idioma de forma global para todos los datepickers
             $.datepicker.regional['es'] = {
@@ -2003,7 +1803,7 @@
                 if (!fechaISO) return ''; // Maneja casos nulos o indefinidos
                 const partes = fechaISO.split('-'); // Divide por guión
                 return `${partes[2]}/${partes[1]}/${partes[0]}`; // Formato DD/MM/YYYY
-            } 
+            }
 
             // Convertir fecha de dd/mm/yyyy a yyyy-mm-dd
             function convertirFechaInv(fecha) {
@@ -2029,7 +1829,7 @@
                             text: 'La fecha de cese no puede ser menor que la fecha de reinicio',
                             confirmButtonText: 'Aceptar',
                             allowOutsideClick: false
-                        }); 
+                        });
                         FechaCeseActividades.val('');
                         return false;
                     }
@@ -2042,11 +1842,11 @@
                             text: 'La fecha de cese no puede ser menor que la fecha de inicio',
                             confirmButtonText: 'Aceptar',
                             allowOutsideClick: false
-                        }); 
+                        });
                         FechaCeseActividades.val('');
                         return false;
                     }
-                } 
+                }
 
                 return true;
             }
@@ -2055,7 +1855,7 @@
                 var fechaInicio = convertirFechaInv(FechaInicioActividades.val());
                 var fechaCese = convertirFechaInv(FechaCeseActividades.val());
                 var fechaReinicio = convertirFechaInv(FechaReinicioActividades.val());
- 
+
 
                 // Validación para fecha de reinicio
                 if (fechaReinicio) {
@@ -2068,7 +1868,7 @@
                             text: 'La fecha de reinicio no puede ser menor que la fecha de inicio.',
                             confirmButtonText: 'Aceptar',
                             allowOutsideClick: false
-                        }); 
+                        });
                         FechaReinicioActividades.val('');
                         return false;
                     }
@@ -2081,7 +1881,7 @@
                             text: 'La fecha de reinicio no puede ser menor que la fecha de cese.',
                             confirmButtonText: 'Aceptar',
                             allowOutsideClick: false
-                        }); 
+                        });
                         FechaReinicioActividades.val('');
                         return false;
                     }
@@ -2109,16 +1909,16 @@
                 }
             }
 
-            Estado.change(function () {
+            Estado.change(function() {
                 actualizarEstadoCampos();
             });
 
             // Escuchar cambios en las fechas para validación en tiempo real
-            FechaCeseActividades.change(function () {
+            FechaCeseActividades.change(function() {
                 validarFechasCese();
             });
 
-            FechaReinicioActividades.change(function () {
+            FechaReinicioActividades.change(function() {
                 validarFechasReinicio();
             });
 
@@ -2151,14 +1951,15 @@
 
 
                 $.ajax({
-                    url: "{{ route('admin.detalle_establecimiento_socio', ':id') }}".replace(':id', establecimientoId),
+                    url: "{{ route('admin.detalle_establecimiento_socio', ':id') }}".replace(':id',
+                        establecimientoId),
                     method: 'GET',
                     success: function(response) {
                         establecimientoSocioSelected = response;
                         Swal.close();
                         console.log('Datos recibidos:', response);
 
-                        var establecimientoId = $('#establecimiento_id'); 
+                        var establecimientoId = $('#establecimiento_id');
 
                         var Pais = $('#pais_mod');
                         var Secuencial = $('#secuencial_mod');
@@ -2180,19 +1981,22 @@
                         var TelefonoContacto = $('#telefono_contacto_mod');
                         var EmailContacto = $('#email_contacto_mod');
                         var ActividadEconomica = $('#actividad_economica_mod');
-                        var HiddenSelectedItemsMod = $('#hiddenSelectedItemsMod'); 
+                        var HiddenSelectedItemsMod = $('#hiddenSelectedItemsMod');
 
                         //console.log('Elemento Cargo encontrado:', CargoInput.length); // Verificar que el elemento se encuentra
                         //console.log('Elemento cargo_id encontrado:', establecimientoIdInput.length); // Verificar que el elemento se encuentra
 
                         establecimientoId.val(response.id);
                         Secuencial.val(response.secuencial);
-                        FechaInicioActividades.val(convertirFecha(response.fecha_inicio_actividades)); 
-                        if (response.fecha_cese_actividades  !== null) {
-                            FechaCeseActividades .val(convertirFecha(response.fecha_cese_actividades));
+                        FechaInicioActividades.val(convertirFecha(response
+                            .fecha_inicio_actividades));
+                        if (response.fecha_cese_actividades !== null) {
+                            FechaCeseActividades.val(convertirFecha(response
+                                .fecha_cese_actividades));
                         }
                         if (response.fecha_reinicio_actividades !== null) {
-                            FechaReinicioActividades.val(convertirFecha(response.fecha_reinicio_actividades));
+                            FechaReinicioActividades.val(convertirFecha(response
+                                .fecha_reinicio_actividades));
                         }
                         Pais.val(response.id_pais);
                         Provincia.val(response.id_provincia);
@@ -2241,7 +2045,7 @@
                         Telefono3.val(response.telefono3);
                         NombresContacto.val(response.nombres_contacto);
                         ApellidosContacto.val(response.apellidos_contacto);
-                        TelefonoContacto.val(response.telefono_contacto); 
+                        TelefonoContacto.val(response.telefono_contacto);
                         EmailContacto.val((response.email_contacto ?? "").toLowerCase());
 
                         // Limpia la lista visual y el array
@@ -2249,7 +2053,8 @@
                         selectedItemsMod = [];
                         $('#selectedList_mod').empty();
 
-                        console.log('actJB:', response.actividades_economicas); // Muestra lo que realmente llega
+                        console.log('actJB:', response
+                            .actividades_economicas); // Muestra lo que realmente llega
 
                         // Verifica si response.dato_tributario y response.dato_tributario.actividades_economicas tienen valores
                         if (response.actividades_economicas) {
@@ -2313,7 +2118,7 @@
                                 "No se encontraron actividades económicas en dato_tributario."
                             );
                         }
- 
+
 
                         //$('#carga').hide();
                         $('#ModalModificarEstablecimiento').modal('show');
@@ -2415,376 +2220,99 @@
 
 
             $('#btn-modificar-establecimiento').on('click', async function() {
+                const modalEl = document.getElementById('ModalModificarEstablecimiento');
 
-                //alert($('#hiddenSelectedItemsMod').val());
-                //return;
+                // Validación unificada (campos base)
+                if (!(await validarEstablecimiento('_mod'))) return;
+
+                // Validaciones específicas de EDICIÓN
                 if ($('#estado_mod').val() == "-1") {
-                    //alert('Debe seleccionar el Cantón');
                     await Swal.fire({
-                        target: document.getElementById('ModalModificarEstablecimiento'),
+                        target: modalEl,
                         icon: 'error',
                         title: 'Error',
                         text: 'Debe seleccionar el Estado del Establecimiento',
-                        confirmButtonText: 'Aceptar',
                         allowOutsideClick: false
                     });
                     $('#estado_mod').focus();
                     return;
                 }
 
-                if ($('#nombre_comercial_mod').val() == "") {
-                    //alert('Debe ingresar el Nombre Comercial');
-                    Swal.fire({
-                        target: document.getElementById('ModalModificarEstablecimiento'),
-                        icon: 'error',
-                        title: 'Error',
-                        text: 'Debe ingresar el Nombre Comercial',
-                        confirmButtonText: 'Aceptar',
-                        allowOutsideClick: false
-                    });
-                    $('#nombre_comercial_mod').focus();
-                    return;
-                }
-
-                if ($('#fecha_inicio_actividades_mod').val() == "") {
-                    //alert('Debe ingresar la Fecha de inicio de actividades del Establecimiento');
-                    Swal.fire({
-                        target: document.getElementById('ModalModificarEstablecimiento'),
-                        icon: 'error',
-                        title: 'Error',
-                        text: 'Debe ingresar la Fecha de inicio de actividades del Establecimiento',
-                        confirmButtonText: 'Aceptar',
-                        allowOutsideClick: false
-                    });
-                    $('#fecha_inicio_actividades_mod').focus();
-                    return;
-                }
-
-                if ($('#pais_mod').val() == "-1") {
-                    //alert('Debe seleccionar el País');
-                    Swal.fire({
-                        target: document.getElementById('ModalModificarEstablecimiento'),
-                        icon: 'error',
-                        title: 'Error',
-                        text: 'Debe seleccionar el País',
-                        confirmButtonText: 'Aceptar',
-                        allowOutsideClick: false
-                    });
-                    $('#pais_mod').focus();
-                    return;
-                }
-
-                if ($('#provincia_mod').val() == "-1") {
-                    //alert('Debe seleccionar la Provincia');
-                    Swal.fire({
-                        target: document.getElementById('ModalModificarEstablecimiento'),
-                        icon: 'error',
-                        title: 'Error',
-                        text: 'Debe seleccionar la Provincia',
-                        confirmButtonText: 'Aceptar',
-                        allowOutsideClick: false
-                    });
-                    $('#provincia_mod').focus();
-                    return;
-                }
-
-                if ($('#canton_mod').val() == "-1") {
-                    //alert('Debe seleccionar el Cantón');
-                    Swal.fire({
-                        target: document.getElementById('ModalModificarEstablecimiento'),
-                        icon: 'error',
-                        title: 'Error',
-                        text: 'Debe seleccionar el Cantón',
-                        confirmButtonText: 'Aceptar',
-                        allowOutsideClick: false
-                    });
-                    $('#canton_mod').focus();
-                    return;
-                }
-
-                if ($('#parroquia_mod').val() == "-1") {
-                    //alert('Debe seleccionar la Parroquia');
-                    Swal.fire({
-                        target: document.getElementById('ModalModificarEstablecimiento'),
-                        icon: 'error',
-                        title: 'Error',
-                        text: 'Debe seleccionar la Parroquia',
-                        confirmButtonText: 'Aceptar',
-                        allowOutsideClick: false
-                    });
-                    $('#parroquia_mod').focus();
-                    return;
-                }
-
-                if ($('#calle_mod').val() == "") {
-                    //alert('Debe ingresar la Calle');
-                    Swal.fire({
-                        target: document.getElementById('ModalModificarEstablecimiento'),
-                        icon: 'error',
-                        title: 'Error',
-                        text: 'Debe ingresar la Calle',
-                        confirmButtonText: 'Aceptar',
-                        allowOutsideClick: false
-                    });
-                    $('#calle_mod').focus();
-                    return;
-                }
-
-                if ($('#manzana_mod').val() == "") {
-                    //alert('Debe ingresar la Manzana');
-                    Swal.fire({
-                        target: document.getElementById('ModalModificarEstablecimiento'),
-                        icon: 'error',
-                        title: 'Error',
-                        text: 'Debe ingresar la Manzana',
-                        confirmButtonText: 'Aceptar',
-                        allowOutsideClick: false
-                    });
-                    $('#manzana_mod').focus();
-                    return;
-                }
-
-                if ($('#numero_mod').val() == "") {
-                    //alert('Debe ingresar el Número');
-                    Swal.fire({
-                        target: document.getElementById('ModalModificarEstablecimiento'),
-                        icon: 'error',
-                        title: 'Error',
-                        text: 'Debe ingresar el Número',
-                        confirmButtonText: 'Aceptar',
-                        allowOutsideClick: false
-                    });
-                    $('#numero_mod').focus();
-                    return;
-                }
-
-                if ($('#interseccion_mod').val() == "") {
-                    //alert('Debe ingresar la Intersección');
-                    Swal.fire({
-                        target: document.getElementById('ModalModificarEstablecimiento'),
-                        icon: 'error',
-                        title: 'Error',
-                        text: 'Debe ingresar la Intersección',
-                        confirmButtonText: 'Aceptar',
-                        allowOutsideClick: false
-                    });
-                    $('#interseccion_mod').focus();
-                    return;
-                }
-
-                if ($('#referencia_mod').val() == "") {
-                    //alert('Debe ingresar la Referencia');
-                    Swal.fire({
-                        target: document.getElementById('ModalModificarEstablecimiento'),
-                        icon: 'error',
-                        title: 'Error',
-                        text: 'Debe ingresar la Referencia',
-                        confirmButtonText: 'Aceptar',
-                        allowOutsideClick: false
-                    });
-                    $('#referencia_mod').focus();
-                    return;
-                }
-
-                if (!/^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}$/.test($('#correo_mod').val())) {
-                    /*$("#error-correo").show();
-                    isValid = false;*/
-                    $("#error-correo-mod").show();
-                    //alert('Debe registrar un correo con formato válido');
-                    Swal.fire({
-                        target: document.getElementById('ModalModificarEstablecimiento'),
-                        icon: 'error',
-                        title: 'Error',
-                        text: 'Debe registrar un correo con formato válido',
-                        confirmButtonText: 'Aceptar',
-                        allowOutsideClick: false
-                    });
-                    $('#correo_mod').focus();
-                    return;
-                }
-
-                if ($('#telefono1_mod').val() == "") {
-                    //alert('Debe ingresar al menos 1 número de Teléfono');
-                    Swal.fire({
-                        target: document.getElementById('ModalModificarEstablecimiento'),
-                        icon: 'error',
-                        title: 'Error',
-                        text: 'Debe ingresar al menos 1 número de Teléfono',
-                        confirmButtonText: 'Aceptar',
-                        allowOutsideClick: false
-                    });
-                    $('#telefono1_mod').focus();
-                    return;
-                }
-
-                /* if ($('#hiddenSelectedItemsMod').val() == "") {
-                    //alert('Debe seleccionar al menos una Actividad Económica');
-                    Swal.fire({  
-                        target: document.getElementById('ModalModificarEstablecimiento'),
-                        icon: 'error',
-                        title: 'Error',
-                        text: 'Debe seleccionar al menos una Actividad Económica',
-                        confirmButtonText: 'Aceptar',
-                        allowOutsideClick: false
-                    });
-                    return;
-                }*/
-
-                if ($('#nombres_contacto_mod').val() == "") { 
-                    Swal.fire({
-                        target: document.getElementById('ModalModificarEstablecimiento'),
-                        icon: 'error',
-                        title: 'Error',
-                        text: 'Debe ingresar los Nombres del Contacto',
-                        confirmButtonText: 'Aceptar',
-                        allowOutsideClick: false
-                    });
-                    $('#referencia').focus();
-                    return;
-                }
-
-                if ($('#apellidos_contacto_mod').val() == "") { 
-                    Swal.fire({
-                        target: document.getElementById('ModalModificarEstablecimiento'),
-                        icon: 'error',
-                        title: 'Error',
-                        text: 'Debe ingresar los Apellidos del Contacto',
-                        confirmButtonText: 'Aceptar',
-                        allowOutsideClick: false
-                    });
-                    $('#referencia').focus();
-                    return;
-                }
-
-                if ($('#telefono_contacto_mod').val() == "") { 
-                    Swal.fire({
-                        target: document.getElementById('ModalModificarEstablecimiento'),
-                        icon: 'error',
-                        title: 'Error',
-                        text: 'Debe ingresar el Teléfono del Contacto',
-                        confirmButtonText: 'Aceptar',
-                        allowOutsideClick: false
-                    });
-                    $('#referencia').focus();
-                    return;
-                }
-
-                if (!/^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}$/.test($('#email_contacto_mod').val())) {
-                    /*$("#error-correo").show();
-                    isValid = false;*/
-                    $("#error-correo-contacto-mod").show();
-                    //alert('Debe registrar un correo con formato válido');
-                    Swal.fire({
-                        target: document.getElementById('ModalModificarEstablecimiento'),
-                        icon: 'error',
-                        title: 'Error',
-                        text: 'Debe registrar un correo con formato válido',
-                        confirmButtonText: 'Aceptar',
-                        allowOutsideClick: false
-                    });
-                    $('#correo_mod').focus();
-                    return;
-                }
-
-                if($('#estado_mod').val() == 1){
-                    if ($('#fecha_cese_actividades_mod').val() != ""){
-                        if($('#fecha_reinicio_actividades_mod').val() == ""){
-                            await Swal.fire({
-                                target: document.getElementById('ModalModificarEstablecimiento'),
-                                icon: 'error',
-                                title: 'Error',
-                                text: 'Debe registrar una fecha de Reinicio de Actividades',
-                                confirmButtonText: 'Aceptar',
-                                allowOutsideClick: false
-                            });
-                            $('#fecha_reinicio_actividades_mod').focus();
-                            return;
-                        }
+                // Reglas de estado/fechas (las que ya tenías)
+                if ($('#estado_mod').val() == 1) { // Abierto
+                    if ($('#fecha_cese_actividades_mod').val() != "" && $(
+                            '#fecha_reinicio_actividades_mod').val() == "") {
+                        await Swal.fire({
+                            target: modalEl,
+                            icon: 'error',
+                            title: 'Error',
+                            text: 'Debe registrar una fecha de Reinicio de Actividades',
+                            allowOutsideClick: false
+                        });
+                        $('#fecha_reinicio_actividades_mod').focus();
+                        return;
                     }
                 }
-
-                if($('#estado_mod').val() == 2){
-                    if ($('#fecha_cese_actividades_mod').val() == ""){ 
+                if ($('#estado_mod').val() == 2) { // Cerrado
+                    if ($('#fecha_cese_actividades_mod').val() == "") {
                         await Swal.fire({
-                            target: document.getElementById('ModalModificarEstablecimiento'),
+                            target: modalEl,
                             icon: 'error',
                             title: 'Error',
                             text: 'Debe registrar una fecha de Cese de Actividades',
-                            confirmButtonText: 'Aceptar',
                             allowOutsideClick: false
                         });
                         $('#fecha_cese_actividades_mod').focus();
                         return;
-                    } 
-                } 
-
-
-                if ($('#hiddenSelectedItemsMod').val() == "") {
-                    //alert('Debe seleccionar al menos una Actividad Económica');
-                    Swal.fire({
-                        target: document.getElementById('ModalModificarEstablecimiento'),
-                        icon: 'error',
-                        title: 'Error',
-                        text: 'Debe seleccionar al menos una Actividad Económica',
-                        confirmButtonText: 'Aceptar',
-                        allowOutsideClick: false
-                    });
-                    return;
+                    }
                 }
 
-                //$('#carga').show(); 
-                
-                Swal.fire({
-                    target: document.getElementById('ModalModificarEstablecimiento'),
+                await Swal.fire({
+                    target: modalEl,
                     title: 'Enviando datos para modificación de Establecimiento',
                     text: 'Por favor espere',
                     icon: 'info',
                     allowOutsideClick: false,
-                    didOpen: () => {
-                        Swal.showLoading()
-                    }
+                    didOpen: () => Swal.showLoading()
                 });
 
-                // Aquí puedes añadir la lógica para enviar el formulario modificado
-                var formData = new FormData(document.getElementById("ModalModificarEstablecimiento"));
+                const formData = new FormData(document.getElementById("ModalModificarEstablecimiento"));
+
                 $.ajax({
-                    url: "{{ route('admin.modificar_establecimiento_socio') }}",
-                    type: "post",
-                    dataType: "html",
-                    data: formData,
-                    cache: false,
-                    contentType: false,
-                    processData: false
-                }).done(function(res) {
-                    msg = JSON.parse(res).response.msg
-                    //alert(msg);
-                    //location.reload();
+                        url: "{{ route('admin.modificar_establecimiento_socio') }}",
+                        type: "POST",
+                        dataType: "html",
+                        data: formData,
+                        cache: false,
+                        contentType: false,
+                        processData: false
+                    })
+                    .done(function(res) {
+                        const msg = JSON.parse(res).response?.msg || 'Registro modificado';
+                        Swal.fire({
+                            target: modalEl,
+                            icon: 'success',
+                            title: 'Éxito',
+                            text: msg,
+                            confirmButtonText: 'Aceptar',
+                            allowOutsideClick: false
+                        }).then(() => location.reload());
+                    })
+                    .fail(function() {
+                        Swal.fire({
+                            target: modalEl,
+                            icon: 'error',
+                            title: 'Error',
+                            text: 'Hubo un problema al modificar el Registro.',
+                            confirmButtonText: 'Aceptar',
+                            allowOutsideClick: false
+                        });
+                    });
 
-                    //alert(res.success); // Mostrar el mensaje de éxito en un alert
-                    Swal.fire({
-                        icon: 'success', // Cambiado a 'success' para mostrar un mensaje positivo
-                        title: 'Éxito',
-                        text: msg,
-                        confirmButtonText: 'Aceptar',
-                        allowOutsideClick: false
-                    });
-                    location.reload(); // Recargar la página
-                    ///$('#carga').hide();
-                }).fail(function(res) {
-                    console.log(res);
-                    Swal.fire({
-                        icon: 'error',
-                        title: 'Error',
-                        text: 'Hubo un problema al modificar el Registro.',
-                        confirmButtonText: 'Aceptar',
-                        allowOutsideClick: false
-                    });
-                });
-                //$('#carga').hide();
-                $('#ModalModificarEstablecimiento').modal('hide'); // Cerrar el modal después de guardar
+                // (Opcional) cerrar modal tras enviar
+                // $('#ModalModificarEstablecimiento').modal('hide');
             });
 
-            // $(document).on('click', '.delete-establecimiento', function() {
             $(document).on('click', '.delete-establecimiento', async function() {
                 var button = $(this);
                 var establecimientoId = button.data('id');
@@ -2818,7 +2346,8 @@
                         }
                     });
                     $.ajax({
-                        url: "{{ route('admin.eliminar_establecimiento_socio', ':id') }}".replace(':id', establecimientoId),
+                        url: "{{ route('admin.eliminar_establecimiento_socio', ':id') }}"
+                            .replace(':id', establecimientoId),
                         method: 'POST',
                         data: {
                             _token: '{{ csrf_token() }}' // Asegúrate de incluir el token CSRF

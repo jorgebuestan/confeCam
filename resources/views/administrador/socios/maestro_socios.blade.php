@@ -1313,10 +1313,10 @@
                     const text = $(this).text();
                     if ($list.find(`.selected-item[data-id="${id}"]`).length === 0) {
                         $list.append(`
-        <span class="badge bg-info me-2 selected-item" data-id="${id}">
-          ${text} <span class="remove-item" style="cursor:pointer;">&times;</span>
-        </span>
-      `);
+                                        <span class="badge bg-info me-2 selected-item" data-id="${id}">
+                                            ${text} <span class="remove-item" style="cursor:pointer;">&times;</span>
+                                        </span>
+                                    `);
                         console.log('[renderBadge]', {
                             id,
                             text
@@ -1403,10 +1403,10 @@
                     // Crear badge si no existe
                     if ($list.find(`.selected-item[data-id="${id}"]`).length === 0) {
                         $list.append(`
-        <span class="badge bg-info me-2 selected-item" data-id="${id}">
-          ${text} <span class="remove-item" style="cursor:pointer;">&times;</span>
-        </span>
-      `);
+                                        <span class="badge bg-info me-2 selected-item" data-id="${id}">
+                                            ${text} <span class="remove-item" style="cursor:pointer;">&times;</span>
+                                        </span>
+                                    `);
                         console.log('[ADD badge Socios]', {
                             id,
                             text
@@ -2294,10 +2294,6 @@
             });
 
 
-
-
-
-
             $('#btn-more-info').on('click', function() {
                 let socio = socios.find(socio => socio.id == socioSelected);
                 let socioLogInsert = socio.logs.insert ?? [];
@@ -2375,6 +2371,7 @@
                     allowOutsideClick: false,
                 });
             });
+            
             /**
              * Functions
              */

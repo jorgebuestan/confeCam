@@ -7,6 +7,11 @@ use App\Models\User;
 
 class SolicitudSocioPolicy
 {
+    public function before(User $user, $ability)
+    {
+        if ($user->hasRole('Superadministrador')) return true;
+    }
+
     private function canSeeAll(User $user): bool
     {
         return $user->hasRole('Superadministrador') || $user->can('Camaras - Modulo - Ver Todas');

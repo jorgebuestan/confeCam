@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Models\SolicitudSocio;
+use App\Models\Camara;
 use App\Models\Socio;
 use App\Models\TipoPersoneria;
 use App\Models\Pais;
@@ -22,11 +23,22 @@ class SolicitudSocioController extends Controller
     public function index()
     {
         $this->authorize('viewAny', SolicitudSocio::class);
+        /** @var \App\Models\User|\Spatie\Permission\Traits\HasRoles $u */
+        $u = auth()->user();
 
         // Defaults
         $PAIS_DEFAULT     = 57;
         $PROV_DEFAULT     = 2;
         $CANTON_DEFAULT   = 2;
+
+        // Cámaras disponibles según permiso
+        if ($u->hasPermissionTo('Camaras - Modulo - Ver Todas')) {
+            $camarasOptions = Camara::orderBy('razon_social')->pluck('razon_social', 'id');
+        } elseif ($u->camara_id) {
+            $camarasOptions = Camara::where('id', $u->camara_id)->pluck('razon_social', 'id');
+        } else {
+            $camarasOptions = collect();
+        }
 
         // Catálogos
         $tiposPersoneria      = TipoPersoneria::orderBy('descripcion', 'asc')->pluck('descripcion', 'id');
@@ -47,7 +59,8 @@ class SolicitudSocioController extends Controller
             'provincias',
             'cantones',
             'parroquias',
-            'estados'
+            'estados',
+            'camarasOptions'
         ));
     }
 
@@ -74,10 +87,16 @@ class SolicitudSocioController extends Controller
         $orderDir    = strtolower($r->input('order.0.dir', 'desc')) === 'asc' ? 'asc' : 'desc';
         $orderBy     = $orderableMap[$orderColIdx] ?? 'id';
 
-        $base = SolicitudSocio::query()->with(['estado', 'tipoPersoneria', 'tipoIdentificacion']);
+        $base = SolicitudSocio::query()->with(['estado', 'tipoPersoneria', 'tipoIdentificacion', 'camara'])
+            ->visibleByCamara('camara_id'); // Filtrado por cámara según usuario (Trait)
 
         // Total sin filtros
         $recordsTotal = (clone $base)->count();
+
+        // Filtro explícito por cámara (solo si puede ver todas)
+        if ($user->hasPermissionTo('Camaras - Modulo - Ver Todas') && $r->filled('camara_id')) {
+            $base->where('camara_id', (int)$r->camara_id);
+        }
 
         // Búsqueda básica (identificación, razón social, nombre persona, correo)
         if ($search !== '') {
@@ -131,7 +150,8 @@ class SolicitudSocioController extends Controller
                 'nombre_razon'    => $s->razon_social ?: $s->nombre_persona,
                 'estado_text'     => $s->estado->descripcion ?? '—',
                 'estado_badge'    => $s->estado_badge ?? 'badge bg-light text-dark',
-
+                'camara'          => $s->camara->razon_social ?? '—',
+                // Permisos de acciones según política y estado actual
                 'can_ver'       => $user->can('Socios - Solicitudes - Ver'),
                 'can_agregar'   => $user->can('Socios - Solicitudes - Agregar'),
                 'can_aprobar'   => $user->can('Socios - Solicitudes - Aprobar') && $s->id_estado_formulario !== SolicitudSocio::APROBADO,
@@ -153,6 +173,8 @@ class SolicitudSocioController extends Controller
     public function store(Request $r)
     {
         $this->authorize('create', SolicitudSocio::class);
+        /** @var \App\Models\User|\Spatie\Permission\Traits\HasRoles $u */
+        $u = auth()->user();
 
         $identificacion = $r->input('identificacion') ?: $r->input('identificacion_sin_ruc');
         if (!$identificacion) {
@@ -181,6 +203,13 @@ class SolicitudSocioController extends Controller
             'apellido_representante' => 'nullable|string|max:150',
         ]);
 
+        // Cámara: si NO puede ver todas, se fuerza la suya.
+        $camaraId = $u->hasPermissionTo('Camaras - Modulo - Ver Todas')
+            ? ($r->integer('camara_id') ?: $u->camara_id)
+            : $u->camara_id;
+
+        abort_if(!$camaraId, 422, 'No tiene cámara asignada.');
+
         $row = SolicitudSocio::create([
             'fecha_ingreso'         => $fechaIngreso,
             'id_tipo_personeria'    => (int) $data['tipo_personeria'],
@@ -196,7 +225,7 @@ class SolicitudSocioController extends Controller
             'parroquia_id'          => $r->input('parroquia') > 0 ? (int)$r->input('parroquia') : null,
             'direccion'             => $r->input('calle') ?: null,
             'id_estado_formulario'  => SolicitudSocio::EN_PROCESO,
-            // 'camara_id' => $user->camara_id ?? null, // si corresponde
+            'camara_id'             => $camaraId,
         ]);
 
         return response()->json(['ok' => true, 'msg' => 'Solicitud registrada.', 'id' => $row->id]);
@@ -276,6 +305,7 @@ class SolicitudSocioController extends Controller
             'ok'  => true,
             'data' => [
                 'id'                  => $solicitud->id,
+                'camara_id'           => $solicitud->camara_id,
                 'fecha_ingreso'       => optional($solicitud->fecha_ingreso ?? $solicitud->created_at)->format('d/m/Y'),
                 'id_tipo_personeria'  => $solicitud->id_tipo_personeria,
                 'id_tipo_identificacion' => $solicitud->id_tipo_identificacion,
@@ -300,6 +330,8 @@ class SolicitudSocioController extends Controller
     public function update(Request $r, SolicitudSocio $solicitud)
     {
         $this->authorize('update', $solicitud);
+        /** @var \App\Models\User|\Spatie\Permission\Traits\HasRoles $u */
+        $u = auth()->user();
 
         // Reglas similares al store (ajústalas a tu realidad)
         $rules = [
@@ -330,6 +362,11 @@ class SolicitudSocioController extends Controller
         }
 
         $data = $r->validate($rules);
+
+        // Permitir cambiar camara SOLO a quien ve todas:
+        if ($u->hasPermissionTo('Camaras - Modulo - Ver Todas') && $r->filled('camara_id')) {
+            $solicitud->camara_id = (int)$r->camara_id;
+        }
 
         // Mapear al esquema de BD
         $solicitud->fecha_ingreso        = \Carbon\Carbon::createFromFormat('d/m/Y', $data['fecha_ingreso'])->format('Y-m-d');

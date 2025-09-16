@@ -5,11 +5,12 @@ namespace App\Models;
 use App\Traits\LogsActivity;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
+use App\Models\Concerns\ScopesByCamara;
 
 class SolicitudSocio extends Model
 {
     use HasFactory, LogsActivity;
-    use HasFactory;
+    use ScopesByCamara;
 
     protected $table = 'solicitudes_de_socios';
 
@@ -19,6 +20,7 @@ class SolicitudSocio extends Model
     public const RECHAZADO   = 4;
 
     protected $fillable = [
+        'camara_id',
         'fecha_ingreso',
 
         'id_tipo_personeria',
@@ -68,6 +70,11 @@ class SolicitudSocio extends Model
     public function archivos()
     {
         return $this->hasMany(SolicitudSocioArchivos::class, 'solicitud_id');
+    }
+
+    public function camara()
+    {
+        return $this->belongsTo(Camara::class, 'camara_id');
     }
 
     // app/Models/SolicitudSocio.php
