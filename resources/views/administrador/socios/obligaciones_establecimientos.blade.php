@@ -89,10 +89,6 @@
         }
     </style>
 
-    {{-- <script src="https://code.jquery.com/jquery-3.6.0.min.js"></script> --}}
-    {{-- <script src="https://code.jquery.com/ui/1.12.1/jquery-ui.min.js"></script>
-    <script src="https://code.jquery.com/ui/1.12.1/i18n/datepicker-es.js"></script> --}}
-
 
     <div class="container">
         <div class="row">
@@ -121,17 +117,52 @@
                             <div class="col-md-6">
                                 <div class="row">
                                     <div class="col-md-12">
-                                        <!-- <button class="btn btn-primary mb-3" data-toggle="modal" data-target="#ModalEstablecimiento">Agregar Nuevo Registro</button> -->
                                         <button id="abrirModal" class="btn btn-primary mb-3">Agregar Nuevo Registro</button>
 
                                     </div>
                                 </div>
                             </div>
                             <div class="col-md-6">
+                                <div class="row g-2">
+                                    @if ($puedeVerTodas ?? false)
+                                        <div class="col-md-6">
+                                            <select id="camara_id" class="form-control">
+                                                <option value="-1">Seleccionar Cámara</option>
+                                                @foreach ($camarasSelect as $id => $nombre)
+                                                    <option value="{{ $id }}">{{ $nombre }}</option>
+                                                @endforeach
+                                            </select>
+                                        </div>
+                                        <div class="col-md-6">
+                                            <select id="socio" name="socio" class="form-control populate">
+                                                <option value="-1">Seleccionar Socio</option>
+                                                {{-- se cargará vía AJAX al elegir cámara --}}
+                                            </select>
+                                        </div>
+                                    @else
+                                        <div class="col-md-6 d-flex align-items-center">
+                                            <span class="badge bg-info" title="Cámara asignada">
+                                                {{ $camaraActual->razon_social ?? 'Cámara' }}
+                                            </span>
+                                        </div>
+                                        <div class="col-md-6">
+                                            <select id="socio" name="socio" class="form-control populate">
+                                                <option value="-1">Seleccionar Socio</option>
+                                                @foreach ($sociosSelect as $id => $descripcion)
+                                                    <option value="{{ $id }}">{{ $descripcion }}</option>
+                                                @endforeach
+                                            </select>
+                                        </div>
+                                    @endif
+                                </div>
+                            </div>
+
+                            <div class="col-md-6">
                                 <div class="row">
                                     <div class="col-md-12">
-                                        <select id="socio" name="socio" data-plugin-selectTwo class="form-control  populate" > 
-                                            <option value=-1>Seleccionar Socio</option> 
+                                        <select id="socio" name="socio" data-plugin-selectTwo
+                                            class="form-control  populate">
+                                            <option value=-1>Seleccionar Socio</option>
                                             @foreach ($sociosSelect as $id => $descripcion)
                                                 <option value={{ $id }}>{{ $descripcion }}</option>
                                             @endforeach
@@ -144,7 +175,8 @@
                             <div class="col">
                                 <section class="card">
                                     <header class="card-header">
-                                        <h2 class="card-title">Listado de Obligaciones de Establecimientos registrados por Socio</h2>
+                                        <h2 class="card-title">Listado de Obligaciones de Establecimientos registrados por
+                                            Socio</h2>
                                     </header>
                                     <div class="card-body overflow-x-auto max-w-full">
                                         <table class="table table-bordered table-striped mb-0 " id="dataTable">
@@ -152,7 +184,7 @@
                                                 <tr>
                                                     <th>Establecimiento</th>
                                                     <th>Entidad</th>
-                                                    <th>Obligación</th> 
+                                                    <th>Obligación</th>
                                                     <th>Acciones</th>
                                                 </tr>
                                             </thead>
@@ -165,9 +197,11 @@
                 </section>
             </div>
         </div>
-    </div> 
+    </div>
+
+
     <div class="container">
-        <!-- Modal -->  
+        <!-- Modal -->
         <form enctype="multipart/form-data" class="modal fade" id="ModalObligacion" tabindex="-1"
             aria-labelledby="ModalObligacionLabel" aria-hidden="true">
             @csrf
@@ -180,21 +214,22 @@
                         <div class="form-group">
                             <div class="row">
                                 <div class="col-lg-6">
-                                    <p><strong>Socio Seleccionado:</strong>&nbsp;<span id="nombresocioSeleccionada"></span></p>
+                                    <p><strong>Socio Seleccionado:</strong>&nbsp;<span id="nombresocioSeleccionada"></span>
+                                    </p>
                                     <input type="hidden" id="id_socio" name="id_socio" value="">
                                 </div>
                                 <div class="col-lg-2">
                                     <p><strong>Establecimiento:</strong></p>
                                 </div>
                                 <div class="col-lg-4">
-                                    <select id="establecimiento" name="establecimiento" class="form-control populate"> 
+                                    <select id="establecimiento" name="establecimiento" class="form-control populate">
                                     </select>
                                 </div>
                             </div>
                             <div class="row">
                                 <div class="col-lg-12">
                                     <label for="entidad"><b>Entidad</b></label>
-                                    <select id="entidad" name="entidad" class="form-control populate"> 
+                                    <select id="entidad" name="entidad" class="form-control populate">
                                     </select>
                                 </div>
                             </div>
@@ -204,7 +239,8 @@
                             <div class="row">
                                 <div class="col-md-12">
                                     <label for="obligacion">Obligación</label>
-                                    <input type="text" class="form-control" id="obligacion" name="obligacion" readonly />
+                                    <input type="text" class="form-control" id="obligacion" name="obligacion"
+                                        readonly />
                                     <input type="hidden" id="id_obligacion" name="id_obligacion" value="">
                                 </div>
                             </div>
@@ -217,14 +253,15 @@
                                 <div class="col-md-6">
                                     <label for="fecha_presentacion">Fecha de Presentación</label>
                                     <input type="text" data-plugin-datepicker class="form-control" disabled
-                                        name="fecha_presentacion" id="fecha_presentacion" placeholder="Fecha de Presentación" />
+                                        name="fecha_presentacion" id="fecha_presentacion"
+                                        placeholder="Fecha de Presentación" />
                                 </div>
                             </div>
                             <div class="row">
                                 <div class="col-md-6">
                                     <label for="tipo_presentacion">Tipo de Presentación</label>
-                                    <input type="text" class="form-control" id="tipo_presentacion" name="tipo_presentacion"
-                                        readonly />
+                                    <input type="text" class="form-control" id="tipo_presentacion"
+                                        name="tipo_presentacion" readonly />
                                 </div>
                                 <div class="col-md-6">
                                     <label for="fecha_inicio">Fecha de Inicio</label>
@@ -235,33 +272,35 @@
                             <div class="row">
                                 &nbsp;
                             </div>
-                                <div class="row">
-                                    <div class="col">
-                                        <section class="card">
-                                            <header class="card-header">
-                                                <h2 class="card-title">Listado de Obligaciones por Entidad</h2>
-                                            </header>
-                                            <div class="card-body overflow-x-auto max-w-full">
-                                                <table class="table table-bordered table-striped mb-0 " id="dataTableObligaciones">
-                                                    <thead>
-                                                        <tr>
-                                                            <th>Obligación</th>
-                                                            <th>Tiempo de Presentación</th>
-                                                            <th>Tipo de Presentación</th>
-                                                            <th>Acciones</th>
-                                                        </tr>
-                                                    </thead>
-                                                </table>
-                                            </div>
-                                        </section>
-                                    </div>
-                            </div> 
+                            <div class="row">
+                                <div class="col">
+                                    <section class="card">
+                                        <header class="card-header">
+                                            <h2 class="card-title">Listado de Obligaciones por Entidad</h2>
+                                        </header>
+                                        <div class="card-body overflow-x-auto max-w-full">
+                                            <table class="table table-bordered table-striped mb-0 "
+                                                id="dataTableObligaciones">
+                                                <thead>
+                                                    <tr>
+                                                        <th>Obligación</th>
+                                                        <th>Tiempo de Presentación</th>
+                                                        <th>Tipo de Presentación</th>
+                                                        <th>Acciones</th>
+                                                    </tr>
+                                                </thead>
+                                            </table>
+                                        </div>
+                                    </section>
+                                </div>
+                            </div>
                             <div class="row">
                                 &nbsp;
                             </div>
                             <div class="modal-footer">
                                 <button type="button" class="btn btn-secondary cerrar-modal">Cerrar</button>&nbsp;
-                                <button type="button" class="btn btn-primary" id="agregarObligacion">Agregar Obligación</button>
+                                <button type="button" class="btn btn-primary" id="agregarObligacion">Agregar
+                                    Obligación</button>
                             </div>
                         </div>
                     </div>
@@ -284,7 +323,8 @@
                             <div class="row">
                                 <div class="col-lg-6">
                                     <p><strong>Cámara:</strong> <span id="socioModSeleccionada"></span></p>
-                                    <input type="hidden" id="id_establecimiento_obligacion" name="id_establecimiento_obligacion" value="">
+                                    <input type="hidden" id="id_establecimiento_obligacion"
+                                        name="id_establecimiento_obligacion" value="">
                                 </div>
                                 <div class="col-lg-2">
                                     <p><strong>Establecimiento:</strong></p>
@@ -349,7 +389,7 @@
             </div>
         </form>
 
-    </div> 
+    </div>
     <div id="carga"
         style="display: none; text-align: center; position: fixed; top: 0; left: 0; width: 100%; height: 100%; background-color: rgba(0, 0, 0, 0.5); z-index: 9999;">
         <div style="position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%);">
@@ -368,9 +408,9 @@
     <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
 
     <script>
-        $(document).ready(function() { 
+        $(document).ready(function() {
 
-            let establecimiento_socio_selected = null; 
+            let establecimiento_socio_selected = null;
 
             $.datepicker.regional['es'] = {
                 closeText: 'Cerrar',
@@ -394,7 +434,7 @@
                 yearSuffix: ''
             };
             $.datepicker.setDefaults($.datepicker.regional['es']);
- 
+
 
             $('#fecha_presentacion').datepicker('destroy').datepicker({
                 format: 'dd/mm/yyyy', // Define el formato de fecha
@@ -418,18 +458,20 @@
                 autoclose: true, // Cierra automáticamente al seleccionar
             });
 
+            const swalLoading = (opts = {}) => {
+                Swal.fire({
+                    title: opts.title || 'Cargando',
+                    text: opts.text || 'Por favor espere',
+                    icon: 'info',
+                    allowOutsideClick: false,
+                    showConfirmButton: false,
+                    didOpen: () => Swal.showLoading()
+                });
+            };
+            const swalClose = () => Swal.close();
 
 
-            Swal.fire({
-                title: 'Cargando',
-                text: 'Por favor espere',
-                icon: 'info',
-                allowOutsideClick: false,
-                didOpen: () => {
-                    Swal.showLoading()
-                }
-            });
-
+            // Inicializar DataTable de obligaciones por establecimiento de socio
             var table = $('#dataTable').DataTable({
                 destroy: true,
                 processing: true,
@@ -440,13 +482,17 @@
                     data: function(d) {
                         d.start = d.start || 0;
                         d.length = d.length || 10;
-                        d.id_socio = $('#socio').val(); // Enviar el valor de localidad seleccionada
+                        d.id_socio = $('#socio').val();
+                        // Enviar camara_id solo si existe el select (usuarios con "Ver Todas")
+                        if ($('#camara_id').length) {
+                            d.camara_id = $('#camara_id').val();
+                        }
                     },
                     error: function(error) {
                         console.error("Error al cargar los datos: ", error);
                     },
-                    complete: function(response) {
-                        Swal.close();
+                    complete: function() {
+                        swalClose();
                     },
                 },
                 pageLength: 10, // Establece el número de registros por página
@@ -461,7 +507,7 @@
                     {
                         data: 'obligacion',
                         width: '35%'
-                    }, 
+                    },
                     {
                         data: 'btn',
                         width: '10%'
@@ -479,6 +525,51 @@
                 }
             });
 
+
+            // Cargar socios al cambiar cámara (solo si aplica)
+            $('#camara_id').on('change', function() {
+                const camaraId = $(this).val();
+                $('#socio').empty().append('<option value="-1">Seleccionar Socio</option>');
+
+                if (camaraId && camaraId !== '-1') {
+                    swalLoading();
+                    $.get("{{ route('admin.options.socios_por_camara') }}", {
+                            camara_id: camaraId
+                        })
+                        .done(res => {
+                            (res.socios || []).forEach(s => {
+                                $('#socio').append(
+                                    `<option value="${s.id}">${s.nombre}</option>`);
+                            });
+                        })
+                        .fail(err => console.error(err))
+                        .always(() => {
+                            table.ajax.reload();
+                            swalClose();
+                        });
+                } else {
+                    table.ajax.reload();
+                }
+            });
+
+
+            // Cambiar socio → recargar DataTable
+            $('#socio').on('change', function() {
+                const v = $(this).val();
+                if (v === '-1') {
+                    Swal.fire({
+                        icon: 'error',
+                        title: 'Error',
+                        text: 'Por favor selecciona un socio válido.',
+                        allowOutsideClick: false
+                    });
+                }
+                swalLoading();
+                table.ajax.reload();
+            });
+
+
+            // Inicializar DataTable de obligaciones por entidad
             var tableObligaciones = $('#dataTableObligaciones').DataTable({
                 destroy: true,
                 processing: true,
@@ -489,8 +580,8 @@
                     data: function(d) {
                         d.start = d.start || 0;
                         d.length = d.length || 10;
-                        d.id_entidad = $('#entidad').val(); // Enviar el valor de localidad seleccionada
-                        d.modulo  = 2;
+                        d.id_entidad = $('#entidad').val();
+                        d.modulo = 2;
                     },
                     error: function(error) {
                         console.error("Error al cargar los datos: ", error);
@@ -500,7 +591,7 @@
                         Swal.close();
                     },
                 },
-                pageLength: 10, // Establece el número de registros por página
+                pageLength: 10,
                 columns: [{
                         data: 'obligacion',
                         width: '50%'
@@ -530,100 +621,51 @@
                 }
             });
 
-            
-
-            // Escuchar el evento change del select de cámaras
-            $('#socio').change(function() {
-                let selectedCamera = $(this).val();
-                if (selectedCamera === '-1') {
-                    //alert('Por favor selecciona una cámara válida.');
-                    Swal.fire({
-                        icon: 'error',
-                        title: 'Error',
-                        text: 'Por favor selecciona una socio válido.',
-                        confirmButtonText: 'Aceptar',
-                        allowOutsideClick: false
-                    });
-                    table.ajax.reload();
-                } else {
-                    Swal.fire({
-                        title: 'Cargando',
-                        text: 'Por favor espere',
-                        icon: 'info',
-                        allowOutsideClick: false,
-                        didOpen: () => {
-                            Swal.showLoading()
-                        }
-                    });
-                    table.ajax.reload(); // Recargar la tabla con la cámara seleccionada
-                }  
-            });
 
             $('#abrirModal').click(function(e) {
-                e.preventDefault(); // Evita el comportamiento predeterminado del botón
+                e.preventDefault();
 
-                // Verificar si se seleccionó una opción válida en el select
-                var socioSeleccionada = $('#socio').val();
-                var nombresocioSeleccionada = $('#socio option:selected').text();
- 
-                //alert(socioSeleccionada);
-                let $entidadSelect = $('#entidad');  
+                let socioId = $('#socio').val();
+                let socioTxt = $('#socio option:selected').text();
+                let $entidadSelect = $('#entidad');
                 $entidadSelect.empty();
 
-                if (socioSeleccionada == -1) {
+                if (socioId == -1) {
                     Swal.fire({
                         icon: 'error',
                         title: 'Error',
-                        showConfirmButton: true,
-                        allowOutsideClick: false,
-                        confirmButtonText: 'Aceptar',
                         text: 'Por favor selecciona un Socio válido.',
-                    }).then((result) => {
-                        if (result.isConfirmed) {
-                            console.error("Por favor selecciona un Socio válido.");
-                        }
+                        allowOutsideClick: false
                     });
                     return;
-                } else {
-
-                   // alert(socioSeleccionada);
-                    $('#nombresocioSeleccionada').text(nombresocioSeleccionada);
-                    $('#id_socio').val(socioSeleccionada);
-                    //limpiarFormulario();
-                   // tableObligaciones.clear().draw();
-                    // Abrir el modal
-                    //Carga de Select con los Establecimientos de la socio
-                    $.ajax({
-                        url: "{{ route('funciones_generales.get_establecimientos_socio') }}",
-                        method: 'GET',
-                        data: {
-                            id_socio: socioSeleccionada, // Enviamos el ID de la cámara
-                        },
-                        success: function(response) {
-                            let establecimientos = response.establecimientos;  
-                            let $establecimientoSelect = $('#establecimiento'); // Select de parroquias
-
-                            $establecimientoSelect.empty(); // Limpiamos el select de parroquias
-                            $establecimientoSelect.append(
-                                '<option value=-1>Seleccionar</option>'
-                            ); // Opción por defecto
-
-                            // Agregamos las parroquias al select
-                            establecimientos.forEach(function(establecimiento) {
-                                $establecimientoSelect.append(
-                                    `<option value=${establecimiento.id}>${establecimiento.nombre}</option>`
-                                );
-                            });
-                        },
-                        error: function() {
-                            alert('Hubo un error al cargar los establecimientos.');
-                        }
-                    });
-
-                    $('#ModalObligacion').modal('show');
                 }
+
+                $('#nombresocioSeleccionada').text(socioTxt);
+                $('#id_socio').val(socioId);
+
+                // Cargar establecimientos del socio
+                $.ajax({
+                    url: "{{ route('funciones_generales.get_establecimientos_socio') }}",
+                    method: 'GET',
+                    data: {
+                        id_socio: socioId
+                    },
+                }).done(function(response) {
+                    let $est = $('#establecimiento').empty().append(
+                        '<option value="-1">Seleccionar</option>');
+                    (response.establecimientos || []).forEach(e => {
+                        $est.append(`<option value="${e.id}">${e.nombre}</option>`);
+                    });
+                    $('#ModalObligacion').modal('show');
+                }).fail(() => {
+                    Swal.fire({
+                        icon: 'error',
+                        title: 'Error',
+                        text: 'Hubo un error al cargar los establecimientos.'
+                    });
+                });
             });
-  
+
             function limpiarFormulario() {
                 filteredObligaciones = [];
                 $('#entidad').val(-1);
@@ -650,161 +692,167 @@
                 $('#ModalModificarObligacion').modal('hide'); // Cerrar el modal
             });
 
+            // $('#entidad').change(function() {
+            //     let selectedEntidad = $(this).val();
+
+            //     $('#obligacion').val('');
+            //     $('#id_obligacion').val('');
+            //     $('#tiempo_presentacion').val('');
+            //     $('#tipo_presentacion').val('');
+
+            //     $('#fecha_presentacion').val('');
+            //     $('#fecha_presentacion').prop('disabled', true);
+
+            //     $('#fecha_inicio').val('');
+            //     $('#fecha_inicio').prop('disabled', true);
+
+
+
+            //     if (selectedEntidad === '-1') {
+
+            //     } else {
+            //         Swal.fire({
+            //             title: 'Cargando',
+            //             text: 'Por favor espere',
+            //             icon: 'info',
+            //             allowOutsideClick: false,
+            //             showConfirmButton: false,
+            //             didOpen: () => {
+            //                 Swal.showLoading()
+            //             }
+            //         });
+            //         Swal.fire({
+            //             target: document.getElementById('ModalObligacion'),
+            //             title: 'Cargando',
+            //             text: 'Por favor espere',
+            //             icon: 'info',
+            //             allowOutsideClick: false,
+            //             didOpen: () => {
+            //                 Swal.showLoading()
+            //             }
+            //         });
+            //         tableObligaciones.ajax.reload();
+            //     }
+            // });
+
+            // Entidad → recarga dataTableObligaciones (mantengo tu endpoint existente)
             $('#entidad').change(function() {
-                let selectedEntidad = $(this).val();
+                let selected = $(this).val();
+                $('#obligacion,#id_obligacion,#tiempo_presentacion,#tipo_presentacion,#fecha_presentacion,#fecha_inicio')
+                    .val('');
+                $('#fecha_presentacion,#fecha_inicio').prop('disabled', true);
 
-                $('#obligacion').val('');
-                $('#id_obligacion').val(''); 
-                $('#tiempo_presentacion').val(''); 
-                $('#tipo_presentacion').val(''); 
-
-                $('#fecha_presentacion').val('');
-                $('#fecha_presentacion').prop('disabled', true);
-
-                $('#fecha_inicio').val('');
-                $('#fecha_inicio').prop('disabled', true);
-
-                
-
-                if (selectedEntidad === '-1') {
-                    
-                } else {
-                    Swal.fire({
-                        title: 'Cargando',
-                        text: 'Por favor espere',
-                        icon: 'info',
-                        allowOutsideClick: false,
-                        showConfirmButton: false,
-                        didOpen: () => {
-                            Swal.showLoading()
-                        }
-                    });
-                    Swal.fire({
-                        target: document.getElementById('ModalObligacion'),
-                        title: 'Cargando',
-                        text: 'Por favor espere',
-                        icon: 'info',
-                        allowOutsideClick: false,
-                        didOpen: () => {
-                            Swal.showLoading()
-                        }
-                    });
-                    tableObligaciones.ajax.reload();
-                }
+                swalLoading();
+                $('#dataTableObligaciones').DataTable().ajax.reload(() => swalClose());
             });
 
+            // $('#establecimiento').change(function() {
+            //     let establecimientoId = $('#establecimiento').val();
+
+            //     if (establecimientoId != -1) {
+            //         $.ajax({
+            //             url: "{{ route('funciones_generales.get_entidades_establecimientos_socio') }}",
+            //             method: 'GET',
+            //             data: {
+            //                 id_establecimiento: establecimientoId
+            //             },
+            //             success: function(response) {
+            //                 let entidades = response
+            //                     .entidades; // Asegúrate de usar el nombre correcto en el JSON de respuesta
+            //                 let $entidadSelect = $('#entidad'); // Select de parroquias
+
+            //                 $entidadSelect.empty(); // Limpiamos el select de parroquias
+            //                 $entidadSelect.append(
+            //                     '<option value=-1>Seleccionar</option>'
+            //                 ); // Opción por defecto
+
+            //                 // Agregamos las parroquias al select
+            //                 entidades.forEach(function(entidad) {
+            //                     $entidadSelect.append(
+            //                         `<option value=${entidad.id}>${entidad.nombre}</option>`
+            //                     );
+            //                 });
+            //             },
+            //             error: function() {
+            //                 alert('Hubo un error al cargar las Entidades.');
+            //             }
+            //         });
+            //     } else {
+            //         $('#entidad').empty().append(
+            //             '<option value=-1>Seleccionar</option>'); // Limpiar select de parroquias
+            //     }
+            // });
+
+            // Establecimiento → cargar entidades
             $('#establecimiento').change(function() {
-                let establecimientoId = $('#establecimiento').val();  
-
-                if (establecimientoId != -1 ) {
-                    $.ajax({
-                        url: "{{ route('funciones_generales.get_entidades_establecimientos_socio') }}",
-                        method: 'GET',
-                        data: {
-                            id_establecimiento: establecimientoId 
-                        },
-                        success: function(response) {
-                            let entidades = response.entidades; // Asegúrate de usar el nombre correcto en el JSON de respuesta
-                            let $entidadSelect = $('#entidad'); // Select de parroquias
-
-                            $entidadSelect.empty(); // Limpiamos el select de parroquias
-                            $entidadSelect.append(
-                                '<option value=-1>Seleccionar</option>'
-                            ); // Opción por defecto
-
-                            // Agregamos las parroquias al select
-                            entidades.forEach(function(entidad) {
-                                $entidadSelect.append(
-                                    `<option value=${entidad.id}>${entidad.nombre}</option>`
-                                );
-                            });
-                        },
-                        error: function() {
-                            alert('Hubo un error al cargar las Entidades.');
-                        }
-                    });
-                } else {
-                    $('#entidad').empty().append(
-                        '<option value=-1>Seleccionar</option>'); // Limpiar select de parroquias
+                let idEst = $(this).val();
+                if (idEst == -1) {
+                    $('#entidad').empty().append('<option value="-1">Seleccionar</option>');
+                    return;
                 }
+                $.get("{{ route('funciones_generales.get_entidades_establecimientos_socio') }}", {
+                        id_establecimiento: idEst
+                    })
+                    .done(res => {
+                        let $ent = $('#entidad').empty().append(
+                            '<option value="-1">Seleccionar</option>');
+                        (res.entidades || []).forEach(e => {
+                            $ent.append(`<option value="${e.id}">${e.nombre}</option>`);
+                        });
+                    })
+                    .fail(() => Swal.fire({
+                        icon: 'error',
+                        title: 'Error',
+                        text: 'Hubo un error al cargar las Entidades.'
+                    }));
             });
 
-            $(document).on('click', '.seleccionar-obligacion', function () {
-                var button = $(this);
-                var obligacionId = button.data('id');
-
-                Swal.fire({
-                    target: document.getElementById('ModalObligacion'),
+            // Seleccionar obligación (corrijo ruta detalle)
+            $(document).on('click', '.seleccionar-obligacion', function() {
+                var obligacionId = $(this).data('id');
+                swalLoading({
                     title: 'Cargando',
-                    text: 'Por favor espere',
-                    icon: 'info',
-                    allowOutsideClick: false,
-                    didOpen: () => {
-                        Swal.showLoading();
-                    }
+                    text: 'Por favor espere'
                 });
 
                 $.ajax({
-                    url: "{{ route('admin.detalle_obligacion', ':id') }}".replace(':id', obligacionId),
+                    url: "{{ route('admin.detalle_obligacion', ':id') }}".replace(':id',
+                        obligacionId),
                     method: 'GET',
-                    success: function (response) {
-                        console.log('Datos recibidos:', response);
+                }).done(function(response) {
+                    $('#id_obligacion').val(response.id);
+                    $('#obligacion').val(response.obligacion);
 
-                        // Llenar los campos del formulario
-                        $('#id_obligacion').val(response.id);
-                        $('#obligacion').val(response.obligacion);
+                    // Tiempo presentación
+                    if (response.id_tiempo_presentacion == 1) {
+                        $('#tiempo_presentacion').val('Única vez');
+                        $('#fecha_presentacion').prop('disabled', false);
+                        $('#fecha_inicio').prop('disabled', true);
+                    } else if (response.id_tiempo_presentacion == 2) {
+                        $('#tiempo_presentacion').val('Consecutiva');
+                        $('#fecha_presentacion').prop('disabled', true);
+                        $('#fecha_inicio').prop('disabled', false);
+                    } else {
+                        $('#tiempo_presentacion').val('');
+                    }
 
-                        // Tiempo de presentación (1 -> Única vez, 2 -> Consecutiva)
-                        if (response.id_tiempo_presentacion == 1) {
-                            $('#tiempo_presentacion').val('Única vez');
-                            $('#fecha_presentacion').prop('disabled', false);
-                            $('#fecha_inicio').prop('disabled', true);
-                        } else if (response.id_tiempo_presentacion == 2) {
-                            $('#tiempo_presentacion').val('Consecutiva');
-                            $('#fecha_presentacion').prop('disabled', true);
-                            $('#fecha_inicio').prop('disabled', false);
-                        } 
+                    // Tipo presentación
+                    const tipos = {
+                        1: 'Mensual',
+                        2: 'Bimensual',
+                        3: 'Trimestral',
+                        4: 'Semestral',
+                        5: 'Anual'
+                    };
+                    $('#tipo_presentacion').val(tipos[response.id_tipo_presentacion] || '');
 
-                        // Tipo de presentación
-                        switch (response.id_tipo_presentacion) {
-                            case 1:
-                                $('#tipo_presentacion').val('Mensual');
-                                break;
-                            case 2:
-                                $('#tipo_presentacion').val('Bimensual');
-                                break;
-                            case 3:
-                                $('#tipo_presentacion').val('Trimestral');
-                                break;
-                            case 4:
-                                $('#tipo_presentacion').val('Semestral');
-                                break;
-                            case 5:
-                                $('#tipo_presentacion').val('Anual');
-                                break;
-                            default:
-                                $('#tipo_presentacion').val('');
-                        }
-
-                        // Activar o desactivar el campo de fecha de inicio si hay un valor en id_tipo_presentacion
-                        if (response.id_tipo_presentacion) {
-                            $('#fecha_inicio').prop('disabled', false);
-                        } else {
-                            $('#fecha_inicio').prop('disabled', true);
-                        }
-
-                        // Llenar otros campos si es necesario
-                        $('#fecha_presentacion').val(response.fecha_presentacion);
-                        $('#fecha_inicio').val(response.fecha_inicio);
-                    },
-                    error: function (xhr, status, error) {
-                        console.error(xhr.responseText);
-                    },
-                    complete: function () {
-                        Swal.close();
-                    },
-                });
+                    $('#fecha_presentacion').val(response.fecha_presentacion || '');
+                    $('#fecha_inicio').val(response.fecha_inicio || '');
+                }).fail(function(xhr) {
+                    console.error(xhr.responseText);
+                }).always(swalClose);
             });
+
 
             function validarRegistro() {
                 const entidad = $('#entidad').val();
@@ -823,7 +871,7 @@
 
                 const obligacion = $('#id_obligacion').val();
                 //alert(obligacion);
-                if (obligacion  === '') {
+                if (obligacion === '') {
                     Swal.fire({
                         target: document.getElementById('ModalObligacion'),
                         icon: 'error',
@@ -833,12 +881,12 @@
                         allowOutsideClick: false
                     });
                     return false;
-                } 
+                }
                 const tiempo = $('#tiempo_presentacion').val();
                 //alert(tiempo);
 
-                if (tiempo  === 'Única vez') {
-                    if($('#fecha_presentacion').val() === ''){
+                if (tiempo === 'Única vez') {
+                    if ($('#fecha_presentacion').val() === '') {
                         Swal.fire({
                             target: document.getElementById('ModalObligacion'),
                             icon: 'error',
@@ -851,8 +899,8 @@
                     }
                 }
 
-                if (tiempo  === 'Consecutiva') {
-                    if($('#fecha_inicio').val() === ''){
+                if (tiempo === 'Consecutiva') {
+                    if ($('#fecha_inicio').val() === '') {
                         Swal.fire({
                             target: document.getElementById('ModalObligacion'),
                             icon: 'error',
@@ -863,18 +911,16 @@
                         });
                         return false;
                     }
-                } 
-                 
+                }
+
                 return true;
             }
 
 
-            $("#agregarObligacion").click(async function () {
+            $("#agregarObligacion").click(async function() {
                 if (!validarRegistro()) {
                     return;
                 }
-                //alert($("#id_socio").val());return;
-                //alert($("#id_obligacion").val());return;
 
                 let formData = new FormData();
                 formData.append("id_entidad", $("#entidad").val());
@@ -884,7 +930,7 @@
                 formData.append("fecha_presentacion", $("#fecha_presentacion").val());
                 formData.append("fecha_inicio", $("#fecha_inicio").val());
 
-                const registro = await Swal.fire({
+                const registro = Swal.fire({
                     target: document.getElementById("ModalObligacion"),
                     title: "Agregar Obligaciones",
                     text: "¿Está seguro de que desea agregar la Obligación seleccionada al Establecimiento?",
@@ -897,17 +943,17 @@
 
                 if (registro.isConfirmed) {
                     $.ajax({
-                        url: "{{ route('admin.registrar_obligacion_establecimiento_socio') }}",
-                        type: "POST",
-                        data: formData,
-                        cache: false,
-                        contentType: false,
-                        processData: false,
-                        headers: {
-                            "X-CSRF-TOKEN": $('meta[name="csrf-token"]').attr("content"),
-                        },
-                    })
-                        .done(function (res) {
+                            url: "{{ route('admin.registrar_obligacion_establecimiento_socio') }}",
+                            type: "POST",
+                            data: formData,
+                            cache: false,
+                            contentType: false,
+                            processData: false,
+                            headers: {
+                                "X-CSRF-TOKEN": $('meta[name="csrf-token"]').attr("content"),
+                            },
+                        })
+                        .done(function(res) {
                             Swal.fire({
                                 target: document.getElementById("ModalObligacion"),
                                 icon: "success",
@@ -919,7 +965,7 @@
                                 table.ajax.reload(null, false);
                             });
                         })
-                        .fail(function (res) {
+                        .fail(function(res) {
                             if (res.status === 400 || res.status === 422) {
                                 let errors = res.responseJSON.errors;
                                 let errorMessages = Object.values(errors).flat().join("\n");
@@ -952,301 +998,188 @@
                 }
             });
 
+            // DELETE obligación (cambio a DELETE + CSRF)
             $(document).on('click', '.delete-obligacion', function() {
-                let button = $(this);
-                let id = button.data('id');
+                let id = $(this).data('id');
 
                 Swal.fire({
-                    title: '¿Estás seguro?',
-                    text: "¿Deseas eliminar esta obligación del establecimiento seleccionado?",
+                    title: '¿Eliminar obligación?',
+                    text: "Esta acción no se puede deshacer.",
                     icon: 'warning',
                     showCancelButton: true,
-                    confirmButtonColor: '#3085d6',
-                    cancelButtonColor: '#d33',
-                    confirmButtonText: 'Sí',
-                    cancelButtonText: 'No',
+                    confirmButtonText: 'Sí, eliminar',
+                    cancelButtonText: 'Cancelar',
+                    allowOutsideClick: false,
                 }).then((result) => {
-                    if (result.isConfirmed) {
-                        $.ajax({
-                            url: "{{ route('admin.eliminarObligacionEstablecimientoSocio', ':id') }}".replace(':id', id),
-                            method: 'POST',
-                            data: {
-                                id: id
-                            },
+                    if (!result.isConfirmed) return;
+
+                    swalLoading({
+                        title: 'Eliminando...'
+                    });
+
+                    $.ajax({
+                            url: "{{ route('admin.eliminarObligacionEstablecimientoSocio', ':id') }}"
+                                .replace(':id', id),
+                            type: 'DELETE',
                             headers: {
-                                'X-CSRF-TOKEN': $('meta[name="csrf-token"]').attr(
-                                    'content')
+                                'X-CSRF-TOKEN': $('meta[name="csrf-token"]').attr('content')
                             },
-                        }).done(function(response) {
+                        })
+                        .done(function() {
                             Swal.fire({
-                                icon: 'success',
-                                title: 'Éxito',
-                                text: 'Obligación eliminada correctamente.',
-                                showConfirmButton: true,
-                                allowOutsideClick: false,
-                                confirmButtonText: 'Aceptar',
-                            }).then((result) => {
-                                if (result.isConfirmed) {
-                                    table.ajax.reload(null, false);
-                                }
-                            });
-                        }).fail(function(error) {
+                                    icon: 'success',
+                                    title: 'Éxito',
+                                    text: 'Obligación eliminada correctamente.'
+                                })
+                                .then(() => table.ajax.reload(null, false));
+                        })
+                        .fail(function(error) {
                             Swal.fire({
                                 icon: 'error',
                                 title: 'Error',
                                 text: error.responseJSON?.message ||
-                                    "Error al eliminar la obligación.",
-                                showConfirmButton: true,
-                                allowOutsideClick: false,
-                                confirmButtonText: 'Aceptar',
-                                text: error.responseJSON?.message ||
-                                    "Error al eliminar la obligación.",
-                            }).then((result) => {
-                                if (result.isConfirmed) {
-                                    console.error(
-                                        "Error al eliminar la obligación: ",
-                                        error);
-                                }
+                                    "Error al eliminar la obligación."
                             });
-                            return;
                         });
-                    }
                 });
             });
 
+
+            // EDIT modal
             $(document).on('click', '.edit-modal', function() {
-
-
-                console.log('Botón clicado...');
-                var button = $(this);
-                var Id = button.data('id');
-
-                console.log('Cargo ID:', Id);
-
-                //alert(Id);
-
-                //$('#carga').show();
-                Swal.fire({
-                    target: document.getElementById('ModalModificarObligacion'),
-                    title: 'Cargando información de Cámara',
-                    text: 'Por favor espere',
-                    icon: 'info',
-                    allowOutsideClick: false,
-                    didOpen: () => {
-                        Swal.showLoading()
-                    }
+                let id = $(this).data('id');
+                swalLoading({
+                    title: 'Cargando información',
+                    text: 'Por favor espere'
                 });
 
-                // Función para convertir fecha en formato dd/mm/yyyy a objeto Date
-                // Función para convertir fecha en formato dd/mm/yyyy o yyyy-mm-dd a objeto Date
-                function convertirFecha(fecha) {
-                    let partes;
-
-                    // Detectar el formato según el separador
+                const convertirFecha = (fecha) => {
+                    if (!fecha) return '';
                     if (fecha.includes('/')) {
-                        // Formato dd/mm/yyyy
-                        partes = fecha.split('/');
-                        return new Date(partes[2], partes[1] - 1, partes[0]); // Mes base 0
-                    } else if (fecha.includes('-')) {
-                        // Formato yyyy-mm-dd
-                        partes = fecha.split('-');
-                        return new Date(partes[0], partes[1] - 1, partes[2]); // Mes base 0
+                        let p = fecha.split('/');
+                        return new Date(p[2], p[1] - 1, p[0]).toLocaleDateString();
                     }
-
-                    // Si no coincide con ninguno, devolver null o lanzar un error
-                    console.error("Formato de fecha desconocido:", fecha);
-                    return null;
-                }
+                    if (fecha.includes('-')) {
+                        let p = fecha.split('-');
+                        return new Date(p[0], p[1] - 1, p[2]).toLocaleDateString();
+                    }
+                    return '';
+                };
 
                 $.ajax({
-                    url: "{{ route('admin.detalle_obligacion_establecimiento_socio', ':id') }}".replace(':id', id),
+                    url: "{{ route('admin.detalle_obligacion_establecimiento_socio', ':id') }}"
+                        .replace(':id', id),
                     method: 'GET',
-                    success: function(response) { 
-                        establecimiento_socio_selected = response;
-                        console.log('Datos recibidos:', response);
- 
-                        var IdEstablecimientoObligacion = $('#id_establecimiento_obligacion'); 
-                        var socio = $('#socioModSeleccionada ');
-                        var Establecimiento = $('#establecimientoMod');
-                        var Entidad = $('#entidad_mod');
-                        var Obligacion = $('#obligacion_mod');
-                        var TiempoPresentacion = $('#tiempo_presentacion_mod');
-                        var FechaPresentacion = $('#fecha_presentacion_mod');
-                        var TipoPresentacion = $('#tipo_presentacion_mod');
-                        var FechaInicio = $('#fecha_inicio_mod');  
+                }).done(function(response) {
+                    // cache para btn-more-info
+                    establecimiento_socio_selected = response;
 
-                        socio.text(null);  
-                        Establecimiento.text(null); 
-                        Entidad.val(null); 
-                        Obligacion.val(null); 
-                        TiempoPresentacion.val(null); 
-                        FechaPresentacion.val(null); 
-                        TipoPresentacion.val(null); 
-                        FechaInicio.val(null);  
-                        //alert(response.id);
+                    $('#id_establecimiento_obligacion').val(response.id);
+                    $('#socioModSeleccionada').text(response.socio?.razon_social || '');
+                    $('#establecimientoMod').text(response.establecimientos?.secuencial || '');
+                    $('#entidad_mod').val(response.entidad?.entidad || '');
+                    $('#obligacion_mod').val(response.obligacion?.obligacion || '');
 
-                        IdEstablecimientoObligacion.val(response.id);  
-                        socio.text(response.socio.razon_social);  
-                        Establecimiento.text(response.establecimientos.secuencial); 
-                        Entidad.val(response.entidad.entidad); 
-                        Obligacion.val(response.obligacion.obligacion); 
-
-
-                        /*TiempoPresentacion.val(response.obligacion.id_tiempo_presentacion); 
-                        FechaPresentacion.val(response.fecha_presentacion); 
-                        TipoPresentacion.val(response.obligacion.id_tipo_presentacacion); 
-                        FechaInicio.val(response.fecha_inicio);   // var fechaConstitucionDate = convertirFecha(fechaConstitucion);
-                        */
-                       // Validaciones y asignaciones
-                        if (response.obligacion.id_tiempo_presentacion !== undefined) {
-                            // Asignar el texto correspondiente al valor de id_tiempo_presentacion
-                            const tiempoPresentacion = response.obligacion.id_tiempo_presentacion === 1 ? "Único" : "Consecutivo";
-                            TiempoPresentacion.val(tiempoPresentacion);
-
-                            // Habilitar el campo correspondiente
-                            if (response.obligacion.id_tiempo_presentacion === 1) {
-                                FechaPresentacion.prop("disabled", false);
-                                FechaInicio.prop("disabled", true);
-                            } else if (response.obligacion.id_tiempo_presentacion === 2) {
-                                FechaPresentacion.prop("disabled", true);
-                                FechaInicio.prop("disabled", false);
-                            }
-                        }
-
-                        //alert(response.obligacion.id_tipo_presentacion);
-                        if (response.obligacion.id_tipo_presentacion !== undefined) {
-                            // Asignar el texto correspondiente al valor de id_tipo_presentacacion
-                            const tiposPresentacion = {
-                                1: "Mensual",
-                                2: "Bimensual",
-                                3: "Trimestral",
-                                4: "Semestral",
-                                5: "Anual"
-                            };
-                            const tipoPresentacion = tiposPresentacion[response.obligacion.id_tipo_presentacion] || "N/A";
-                            TipoPresentacion.val(tipoPresentacion);
-                        }
-
-                       // alert (response.fecha_presentacion);
-                        // Validar y asignar FechaPresentacion
-                        if (response.fecha_presentacion) {
-                            // Si el campo no es null ni vacío, convertir la fecha y asignarla
-                            if (response.fecha_presentacion !== null && response.fecha_presentacion.trim() !== "") {
-                                const fechaConvertida = convertirFecha(response.fecha_presentacion);
-                                FechaPresentacion.val(fechaConvertida.toLocaleDateString());
-                            } else {
-                                // Si es null o vacío, dejar el campo vacío
-                                FechaPresentacion.val("");
-                            }
-                        }
-
-                        // Validar y asignar FechaInicio
-                        if (response.fecha_inicio) {
-                            // Si el campo no es null ni vacío, convertir la fecha y asignarla
-                            if (response.fecha_inicio !== null && response.fecha_inicio.trim() !== "") {
-                                const fechaConvertida = convertirFecha(response.fecha_inicio);
-                                FechaInicio.val(fechaConvertida.toLocaleDateString());
-                            } else {
-                                // Si es null o vacío, dejar el campo vacío
-                                FechaInicio.val("");
-                            }
-                        }
-                        //alert(response.socio.razon_social);
-
-                        Swal.close();
-                        $('#ModalModificarsocio').modal('show');
-                    },
-                    error: function(xhr, status, error) {
-                        console.error(xhr.responseText);
-                        Swal.fire({
-                            target: document.getElementById("ModalModificarObligacion"),
-                            icon: 'error',
-                            title: 'Error',
-                            text: 'Error al momento de Cargar el Establecimiento',
-                            confirmButtonText: 'Aceptar',
-                            allowOutsideClick: false
-                        });
+                    const tp = response.obligacion?.id_tiempo_presentacion;
+                    if (tp === 1) {
+                        $('#tiempo_presentacion_mod').val('Único');
+                        $('#fecha_presentacion_mod').prop('disabled', false);
+                        $('#fecha_inicio_mod').prop('disabled', true);
+                    } else if (tp === 2) {
+                        $('#tiempo_presentacion_mod').val('Consecutivo');
+                        $('#fecha_presentacion_mod').prop('disabled', true);
+                        $('#fecha_inicio_mod').prop('disabled', false);
+                    } else {
+                        $('#tiempo_presentacion_mod').val('');
+                        $('#fecha_presentacion_mod,#fecha_inicio_mod').prop('disabled', true);
                     }
-                }); 
 
-                $('#ModalModificarObligacion').modal('show');
+                    const tipos = {
+                        1: 'Mensual',
+                        2: 'Bimensual',
+                        3: 'Trimestral',
+                        4: 'Semestral',
+                        5: 'Anual'
+                    };
+                    $('#tipo_presentacion_mod').val(tipos[response.obligacion
+                        ?.id_tipo_presentacion] || '');
+
+                    $('#fecha_presentacion_mod').val(convertirFecha(response.fecha_presentacion));
+                    $('#fecha_inicio_mod').val(convertirFecha(response.fecha_inicio));
+
+                    swalClose();
+                    $('#ModalModificarObligacion').modal('show');
+                }).fail(function() {
+                    swalClose();
+                    Swal.fire({
+                        target: document.getElementById('ModalModificarObligacion'),
+                        icon: 'error',
+                        title: 'Error',
+                        text: 'Error al cargar el registro.'
+                    });
+                });
             });
-            $('#modificar_obligacion').click(function() {
-                 
-                // Usando el contenedor como referencia
-                let $modal = $('#ModalModificarObligacion'); // Modal contenedor
 
-                let id = $modal.find('#id_establecimiento_obligacion').val(); 
-                let fecha_inicio = $modal.find('#fecha_inicio_mod').val();
-                let fecha_presentacion = $modal.find('#fecha_presentacion_mod').val();
-                //alert($('#id_establecimiento_obligacion').val());
-                //alert(id);
+
+            // Guardar modificaciones
+            $('#modificar_obligacion').click(function() {
+                let $m = $('#ModalModificarObligacion');
                 let data = {
-                    id: id,  
-                    fecha_presentacion: fecha_presentacion == 'N/A' ? null : fecha_presentacion,
-                    fecha_inicio: fecha_inicio == 'N/A' ? null : fecha_inicio,
+                    id: $('#id_establecimiento_obligacion').val(),
+                    fecha_presentacion: $m.find('#fecha_presentacion_mod').val() || null,
+                    fecha_inicio: $m.find('#fecha_inicio_mod').val() || null,
                 };
+
                 Swal.fire({
                     target: document.getElementById('ModalModificarObligacion'),
                     title: '¿Estás seguro?',
-                    text: '¿Deseas modificar esta obligación de la cámara seleccionada?',
+                    text: '¿Deseas modificar esta obligación?',
                     icon: 'warning',
                     showCancelButton: true,
                     confirmButtonText: 'Sí',
                     cancelButtonText: 'No',
-                }).then((result) => {
-                    if (result.isConfirmed) {
-                        $.ajax({
+                }).then((res) => {
+                    if (!res.isConfirmed) return;
+
+                    $.ajax({
                             url: "{{ route('admin.modificar_obligacion_establecimiento_socio') }}",
                             type: 'POST',
                             data: data,
                             headers: {
-                                'X-CSRF-TOKEN': $('meta[name="csrf-token"]').attr(
-                                    'content')
+                                'X-CSRF-TOKEN': $('meta[name="csrf-token"]').attr('content')
                             },
-                        }).done(function(response) {
+                        })
+                        .done(function() {
+                            Swal.fire({
+                                    target: document.getElementById(
+                                        'ModalModificarObligacion'),
+                                    icon: 'success',
+                                    title: 'Éxito',
+                                    text: 'Obligación modificada correctamente.'
+                                })
+                                .then(() => {
+                                    $('#ModalModificarObligacion').modal('hide');
+                                    table.ajax.reload(null, false);
+                                });
+                        })
+                        .fail(function(error) {
+                            let msg = 'Error al modificar la obligación.';
+                            if (error.responseJSON?.errors) {
+                                msg = Object.values(error.responseJSON.errors).flat().join(
+                                '\n');
+                            }
                             Swal.fire({
                                 target: document.getElementById(
                                     'ModalModificarObligacion'),
-                                icon: 'success',
-                                title: 'Éxito',
-                                text: 'Obligación modificada correctamente.',
-                                showConfirmButton: true,
-                                allowOutsideClick: false,
-                                confirmButtonText: 'Aceptar',
-                            }).then((result) => {
-                                if (result.isConfirmed) {
-                                    $('#ModalModificarObligacion').modal('hide');
-                                    table.ajax.reload(null, false);
-                                }
-                            });
-                        }).fail(function (error) {
-                            let errorMessage = 'Error al modificar la obligación.';
-                            if (error.responseJSON?.errors) {
-                                // Construir un mensaje de error detallado
-                                errorMessage = Object.entries(error.responseJSON.errors)
-                                    .map(([key, messages]) => `${messages.join(' ')}`)
-                                    .join('\n');
-                            }
-
-                            Swal.fire({
-                                target: document.getElementById('ModalModificarObligacion'),
                                 icon: 'error',
                                 title: 'Error',
-                                text: errorMessage,
-                                showConfirmButton: true,
-                                allowOutsideClick: false,
-                                confirmButtonText: 'Aceptar',
-                            }).then((result) => {
-                                if (result.isConfirmed) {
-                                    console.error("Error al modificar la obligación: ", error);
-                                }
+                                text: msg
                             });
                         });
-                    }
                 });
             });
-                        
+
+            // Más información (logs)
             $('#btn-more-info').on('click', function() {
                 let camaraLogInsert = establecimiento_socio_selected.insert;
                 let camaraLogUpdate = establecimiento_socio_selected.update;

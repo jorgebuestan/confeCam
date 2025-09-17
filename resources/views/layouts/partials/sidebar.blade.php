@@ -109,11 +109,11 @@
                                 <li><a href="{{ route('admin.establecimientos_socio') }}"
                                         class="block text-gray-300 hover:text-white">Establecimientos por Socios</a></li>
                             @endcan
-                            @can('Socios - Ver Adherentes')
+                            @can('Socios-Ver-Adherentes') {{-- TODAVIA NO SE ENCUENTRA OPERATIVO--}}
                                 <li><a href="{{ route('admin.adherentes_socio') }}"
                                         class="block text-gray-300 hover:text-white">Adherentes por Socios</a></li>
                             @endcan
-                            @can('Socios - Ver Obligaciones')
+                            @can('Socios - Obligaciones - Ver')
                                 <li><a href="{{ route('admin.obligaciones_establecimientos_socio') }}"
                                         class="block text-gray-300 hover:text-white">Obligaciones por Socios</a></li>
                             @endcan

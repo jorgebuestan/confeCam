@@ -18,7 +18,7 @@ class EstablecimientoSocioPolicy
         return $user->can('Socios - Establecimientos - Ver');
     }
 
-    public function view(User $user, EstablecimientoSocio $model): bool
+    public function view(User $user): bool
     {
         // Si puede ver todas las cámaras, solo valida permiso del módulo
         if ($user->can('Camaras - Modulo - Ver Todas')) {
@@ -33,7 +33,7 @@ class EstablecimientoSocioPolicy
         return $user->can('Socios - Establecimientos - Crear');
     }
 
-    public function update(User $user, EstablecimientoSocio $model): bool
+    public function update(User $user): bool
     {
         if ($user->can('Camaras - Modulo - Ver Todas')) {
             return $user->can('Socios - Establecimientos - Editar');
@@ -41,7 +41,7 @@ class EstablecimientoSocioPolicy
         return $user->can('Socios - Establecimientos - Editar');
     }
 
-    public function delete(User $user, EstablecimientoSocio $model): bool
+    public function delete(User $user): bool
     {
         if ($user->can('Camaras - Modulo - Ver Todas')) {
             return $user->can('Socios - Establecimientos - Eliminar');

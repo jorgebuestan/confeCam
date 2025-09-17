@@ -22,6 +22,7 @@ class AuthServiceProvider extends ServiceProvider
         \App\Models\Socio::class => \App\Policies\SocioPolicy::class,
         \App\Models\SolicitudSocio::class => \App\Policies\SolicitudSocioPolicy::class,
         \App\Models\EstablecimientoSocio::class => \App\Policies\EstablecimientoSocioPolicy::class,
+        \App\Models\SocioObligacion::class => \App\Policies\SocioObligacionPolicy::class,
     ];
 
     /**

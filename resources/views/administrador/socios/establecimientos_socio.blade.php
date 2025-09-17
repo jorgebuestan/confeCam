@@ -863,6 +863,7 @@
             var FechaReinicioActividades = $('#fecha_reinicio_actividades_mod');
             var Estado = $('#estado_mod');
 
+            // Inicializa DataTable
             var table = $('#dataTable').DataTable({
                 destroy: true,
                 processing: true,
@@ -874,6 +875,7 @@
                         d.start = d.start || 0;
                         d.length = d.length || 10;
                         d.estado = $('#estado').val();
+                        d.id_socio = $('#socio').val() || '';
                         if ($('#camara_id').length) d.camara_id = $('#camara_id').val() || '';
                     },
                     beforeSend: function() {
@@ -972,6 +974,8 @@
                 })
                 .on('change', () => table.ajax.reload());
 
+            $('#socio').on('change', () => table.ajax.reload());
+
 
             $('#abrirModal').click(function(e) {
                 e.preventDefault(); // Evita el comportamiento predeterminado del botón
@@ -1006,99 +1010,66 @@
                 $('#ModalEstablecimiento').modal('hide'); // Cerrar el modal
             });
 
-            // Escuchar el evento change del select de cámaras
-            $('#socio').change(async function() {
-                var selectedSocio = $(this).val();
+            // Escuchar el evento change del select de socio
+            $('#socio').on('change', async function() {
+                try {
+                    const selectedSocio = $(this).val();
+                    const $sel = $('#actividad_economica');
+                    const $selMod = $('#actividad_economica_mod');
 
-                if (selectedSocio === '-1') {
-                    // Limpiar los selects y mostrar mensaje de error
-                    let $actividadesSelect = $('#actividad_economica');
-                    let $actividadesSelectMod = $('#actividad_economica_mod');
+                    // Limpia opciones actuales de ambos selects
+                    $sel.empty().append('<option value="-1">Seleccionar</option>');
+                    $selMod.empty().append('<option value="-1">Seleccionar</option>');
+                    actividadesDisponibles = null;
 
-                    $actividadesSelect.empty(); // Limpiar el select de actividades
-                    $actividadesSelectMod.empty(); // Limpiar el select de actividades
+                    // Si no hay socio válido, no hacemos nada más (NO sweetalert, NO reload de tabla)
+                    if (!selectedSocio || selectedSocio === '-1') return;
 
-                    await Swal.fire({
+                    // (Opcional) bloquea selects mientras carga
+                    $sel.prop('disabled', true);
+                    $selMod.prop('disabled', true);
+
+                    // Cargar actividades definidas por el socio (flujo actual)
+                    const resp = await $.get(
+                        "{{ route('funciones_generales.get_actividades_economicas_por_socio') }}", {
+                            id_socio: selectedSocio
+                        }
+                    );
+
+                    const list = Array.isArray(resp.actividades_economicas) ?
+                        resp.actividades_economicas : [];
+
+                    // Guarda en la global para que el modal de edición pueda filtrar si lo necesita
+                    actividadesDisponibles = list.map(a => ({
+                        id: parseInt(a.id),
+                        descripcion: a.descripcion
+                    }));
+
+                    // Poblar ambos selects
+                    for (const a of actividadesDisponibles) {
+                        const opt = `<option value="${a.id}">${a.descripcion}</option>`;
+                        $sel.append(opt);
+                        $selMod.append(opt);
+                    }
+
+                    // Rehabilita y refresca Select2 (sin disparar tu lógica de selección)
+                    $sel.prop('disabled', false).trigger('change.select2');
+                    $selMod.prop('disabled', false).trigger('change.select2');
+
+                    // Nota: NO sincronizamos los hidden aquí; eso ocurre cuando el usuario selecciona opciones
+
+                } catch (e) {
+                    console.error('Error cargando actividades por socio:', e);
+                    Swal.fire({
                         icon: 'error',
                         title: 'Error',
-                        text: 'Por favor selecciona un Socio válido.',
-                        confirmButtonText: 'Aceptar',
+                        text: 'No se pudieron cargar las actividades económicas.',
                         allowOutsideClick: false
                     });
-
-                    table.ajax.reload();
-                } else {
-                    Swal.fire({
-                        title: 'Cargando',
-                        text: 'Por favor espere',
-                        icon: 'info',
-                        allowOutsideClick: false,
-                        didOpen: () => {
-                            Swal.showLoading()
-                        }
-                    });
-
-                    $.ajax({
-                        url: "{{ route('funciones_generales.get_actividades_economicas_por_socio') }}",
-                        method: 'GET',
-                        data: {
-                            id_socio: selectedSocio
-                        },
-                        success: function(response) {
-                            let actividades_economicas = response
-                                .actividades_economicas; // Obtener las actividades económicas
-                            let $actividadesSelect = $('#actividad_economica');
-                            let $actividadesSelectMod = $('#actividad_economica_mod');
-
-                            // Limpiar ambos selects antes de llenarlos
-                            $actividadesSelect.empty();
-                            $actividadesSelectMod.empty();
-
-                            // Opción por defecto
-                            $actividadesSelect.append(
-                                '<option value="-1">Seleccionar</option>');
-                            $actividadesSelectMod.append(
-                                '<option value="-1">Seleccionar</option>');
-
-                            // Asegurarnos que actividades_economicas sea un array válido
-                            if (Array.isArray(actividades_economicas) &&
-                                actividades_economicas.length > 0) {
-                                // Llenar la variable `actividadesDisponibles` con las actividades
-                                actividadesDisponibles = actividades_economicas.map(
-                                    function(actividad) {
-                                        return {
-                                            id: actividad.id,
-                                            descripcion: actividad.descripcion
-                                        };
-                                    });
-
-                                // Llenar los selects con las opciones correspondientes
-                                actividades_economicas.forEach(function(actividad) {
-                                    // Añadir las opciones al select actividad_economica
-                                    $actividadesSelect.append(
-                                        `<option value="${actividad.id}">${actividad.descripcion}</option>`
-                                    );
-
-                                    // Añadir las opciones al select actividad_economica_mod
-                                    $actividadesSelectMod.append(
-                                        `<option value="${actividad.id}">${actividad.descripcion}</option>`
-                                    );
-                                });
-                            }
-
-                            // Sincronizar el campo oculto con los valores seleccionados si es necesario
-                            syncHiddenInputMod();
-                        },
-                        error: function() {
-                            alert('Hubo un error al cargar las actividades económicas.');
-                        }
-                    });
-
-                    table.ajax.reload(); // Recargar la tabla con la cámara seleccionada
                 }
             });
 
-            // Inicializar Select2 con búsqueda habilitada
+
             // Inicializar Select2
             $('#actividad_economica').select2({
                 placeholder: "Selecciona una o más opciones",
@@ -1681,7 +1652,7 @@
                 const modalEl = document.getElementById('ModalEstablecimiento');
                 const formData = new FormData(document.getElementById("ModalEstablecimiento"));
 
-                await Swal.fire({
+                Swal.fire({
                     target: modalEl,
                     title: 'Cargando',
                     text: 'Por favor espere',
@@ -1744,7 +1715,7 @@
                             confirmButtonText: 'Aceptar',
                             allowOutsideClick: false
                         });
-                    });
+                    })
             });
 
             // Establecer el idioma de forma global para todos los datepickers
@@ -1983,8 +1954,6 @@
                         var ActividadEconomica = $('#actividad_economica_mod');
                         var HiddenSelectedItemsMod = $('#hiddenSelectedItemsMod');
 
-                        //console.log('Elemento Cargo encontrado:', CargoInput.length); // Verificar que el elemento se encuentra
-                        //console.log('Elemento cargo_id encontrado:', establecimientoIdInput.length); // Verificar que el elemento se encuentra
 
                         establecimientoId.val(response.id);
                         Secuencial.val(response.secuencial);
@@ -2267,7 +2236,7 @@
                     }
                 }
 
-                await Swal.fire({
+                Swal.fire({
                     target: modalEl,
                     title: 'Enviando datos para modificación de Establecimiento',
                     text: 'Por favor espere',
@@ -2288,6 +2257,7 @@
                         processData: false
                     })
                     .done(function(res) {
+                        Swal.close();
                         const msg = JSON.parse(res).response?.msg || 'Registro modificado';
                         Swal.fire({
                             target: modalEl,
@@ -2299,6 +2269,7 @@
                         }).then(() => location.reload());
                     })
                     .fail(function() {
+                        Swal.close();
                         Swal.fire({
                             target: modalEl,
                             icon: 'error',
@@ -2313,19 +2284,17 @@
                 // $('#ModalModificarEstablecimiento').modal('hide');
             });
 
+            // Eliminar Establecimiento (DELETE)
             $(document).on('click', '.delete-establecimiento', async function() {
-                var button = $(this);
-                var establecimientoId = button.data('id');
-
-                // Mostrar la confirmación antes de proceder con la eliminación
-                //var confirmDelete = confirm('¿Está seguro de que desea eliminar este registro?');
-
+                const $btn = $(this);
+                const establecimientoId = $btn.data('id');
+                console.log('Eliminar Establecimiento ID:', establecimientoId);
 
                 const {
                     isConfirmed
                 } = await Swal.fire({
                     title: '¿Está seguro de eliminar el Establecimiento del Socio?',
-                    text: "Esta acción no se puede deshacer.",
+                    text: 'Esta acción no se puede deshacer.',
                     icon: 'warning',
                     showCancelButton: true,
                     confirmButtonColor: '#d33',
@@ -2335,56 +2304,67 @@
                     allowOutsideClick: false,
                 });
 
-                if (isConfirmed) {
-                    Swal.fire({
-                        title: 'Cargando',
-                        text: 'Por favor espere',
-                        icon: 'info',
-                        allowOutsideClick: false,
-                        didOpen: () => {
-                            Swal.showLoading()
-                        }
-                    });
-                    $.ajax({
-                        url: "{{ route('admin.eliminar_establecimiento_socio', ':id') }}"
-                            .replace(':id', establecimientoId),
-                        method: 'POST',
-                        data: {
-                            _token: '{{ csrf_token() }}' // Asegúrate de incluir el token CSRF
-                        },
-                        success: function(response) {
-                            //alert('Registro eliminado correctamente.');
+                if (!isConfirmed) return;
 
-                            Swal.close();
-                            //alert(res.success); // Mostrar el mensaje de éxito en un alert
-                            Swal.fire({
-                                icon: 'success', // Cambiado a 'success' para mostrar un mensaje positivo
-                                title: 'Éxito',
-                                text: 'Registro eliminado correctamente.',
-                                confirmButtonText: 'Aceptar',
-                                allowOutsideClick: false
-                            });
-                            // Actualizar la interfaz, por ejemplo, recargando la página o eliminando el Cargo de la lista
-                            location
-                                .reload(); // O cualquier otra lógica para actualizar la interfaz
-                        },
-                        error: function(xhr, status, error) {
-                            console.error(xhr.responseText);
-                            //alert('Hubo un problema al eliminar el Registro.');
-                            Swal.fire({
-                                icon: 'error',
-                                title: 'Error',
-                                text: 'Hubo un problema al eliminar el Registro.',
-                                confirmButtonText: 'Aceptar',
-                                allowOutsideClick: false
-                            });
+                // Deshabilitar botón para evitar doble clic
+                $btn.prop('disabled', true);
+
+                // Mostrar loader (¡sin await!)
+                Swal.fire({
+                    title: 'Eliminando',
+                    text: 'Por favor espere',
+                    icon: 'info',
+                    allowOutsideClick: false,
+                    showConfirmButton: false,
+                    didOpen: () => Swal.showLoading()
+                });
+
+                $.ajax({
+                        url: "{{ route('admin.eliminar_establecimiento_socio', ':id') }}".replace(
+                            ':id', establecimientoId),
+                        type: 'DELETE',
+                        headers: {
+                            'X-CSRF-TOKEN': $('meta[name="csrf-token"]').attr('content')
                         }
+                    })
+                    .done(function(res) {
+                        Swal.close();
+                        Swal.fire({
+                            icon: 'success',
+                            title: 'Éxito',
+                            text: (res && res.success) ? res.success :
+                                'Registro eliminado correctamente.',
+                            confirmButtonText: 'Aceptar',
+                            allowOutsideClick: false
+                        }).then(() => {
+                            if (typeof table !== 'undefined' && table.ajax) {
+                                table.ajax.reload(null,
+                                false); // mantiene la página/paginación
+                            } else {
+                                location.reload();
+                            }
+                        });
+                    })
+                    .fail(function(xhr) {
+                        Swal.close();
+                        const msg = (xhr.responseJSON && xhr.responseJSON.error) ?
+                            xhr.responseJSON.error :
+                            'Hubo un problema al eliminar el Registro.';
+                        Swal.fire({
+                            icon: 'error',
+                            title: 'Error',
+                            text: msg,
+                            confirmButtonText: 'Aceptar',
+                            allowOutsideClick: false
+                        });
+                        console.error('Eliminar fallo:', xhr.responseText || xhr.statusText);
+                    })
+                    .always(function() {
+                        // Rehabilitar el botón pase lo que pase
+                        $btn.prop('disabled', false);
                     });
-                } else {
-                    // El usuario canceló la eliminación
-                    console.log('Eliminación cancelada por el usuario.');
-                }
             });
+            // Selects dependientes para país, provincia, cantón y parroquia (crear y modificar)
 
             $('#pais').change(function() {
                 let paisId = $(this).val();
