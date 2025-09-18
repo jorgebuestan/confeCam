@@ -2,169 +2,419 @@
 
 namespace App\Http\Controllers;
 
-use Illuminate\Http\Request;
-use Illuminate\Support\Facades\Auth;
-use Illuminate\Support\Facades\Storage;
-use App\Models\User;
 use App\Models\ArchivoObligacionSocio;
 use App\Models\Camara;
 use App\Models\Socio;
-use App\Models\SocioObligacion;
+use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\Facades\Validator;
 
 class ArchivoObligacionSocioController extends Controller
 {
-    //
+    /**
+     * Vista principal
+     * - Superadmin o con "Camaras - Modulo - Ver Todas": ve TODAS las cámaras.
+     * - Caso contrario: sólo su cámara y precargamos sus socios.
+     */
     public function index()
     {
-        $user = Auth::user();
-        $camaras = Camara::pluck('razon_social', 'id');
+        $this->authorize('viewAny', ArchivoObligacionSocio::class);
+
+        /** @var \App\Models\User|\Spatie\Permission\Traits\HasRoles $u */
+        $u = auth()->user();
+        $canVerTodas = $u->hasRole('Superadministrador') || $u->can('Camaras - Modulo - Ver Todas');
+
+        $camarasQ = Camara::query()->where('estado', 1);
+        if (!$canVerTodas) {
+            $camarasQ->where('id', $u->camara_id);
+        }
+        $camaras = $camarasQ->orderBy('razon_social')->pluck('razon_social', 'id');
+
+        // Socios dependientes de cámara (sólo si no puede ver todas)
         $socios = [];
-        $obligaciones = []; // Vacío inicialmente porque el admin seleccionará la cámara
+        if (!$canVerTodas) {
+            $socios = DB::table('camaras_socios as cs')
+                ->join('socios as s', 's.id', '=', 'cs.id_socio')
+                ->where('cs.estado', 1)
+                ->where('s.estado', 1)
+                ->whereIn('s.id_tipo_personeria', [2, 3])
+                ->where('cs.id_camara', $u->camara_id)
+                ->orderBy('s.razon_social')
+                ->pluck('s.razon_social', 's.id');
+        }
+
+        $obligaciones = []; // (si lo usas para otros flujos, se llena por AJAX)
 
         return view('camara.archivos.obligaciones_socios', compact('camaras', 'socios', 'obligaciones'));
     }
-    
 
-    public function obtener_listado_archivos_obligaciones_socio(Request $request)
+    /**
+     * DataTables (server-side)
+     * Filtros: id_camara (op), id_socio (req), con_archivo ('1'|'0'|null)
+     */
+    public function rows(Request $request)
     {
-        $columns = [
-            0 => 'archivos_obligaciones_socios.id',
-            1 => 'archivos_obligaciones_socios.id_entidad',
-            2 => 'archivos_obligaciones_socios.id_obligacion',
-            3 => 'archivos_obligaciones_socios.validado'
-        ];
+        $this->authorize('viewAny', ArchivoObligacionSocio::class);
 
-        $query = DB::table('archivos_obligaciones_socios')
-            ->join('entidades', 'entidades.id', '=', 'archivos_obligaciones_socios.id_entidad')
-            ->join('establecimientos_socios', 'establecimientos_socios.id', '=', 'archivos_obligaciones_socios.id_establecimiento')
-            ->join('obligaciones', 'obligaciones.id', '=', 'archivos_obligaciones_socios.id_obligacion')
-            ->select(
-                'archivos_obligaciones_socios.id',
-                'entidades.entidad',
-                'establecimientos_socios.secuencial',
-                'obligaciones.obligacion',
-                'archivos_obligaciones_socios.validado',
-                'archivos_obligaciones_socios.ruta_archivo'
-            )
-            ->where('archivos_obligaciones_socios.estado', 1);
+        /** @var \App\Models\User|\Spatie\Permission\Traits\HasRoles $u */
+        $u = auth()->user();
+        $canVerTodas = $u->hasRole('Superadministrador') || $u->can('Camaras - Modulo - Ver Todas');
 
-        // Filtro de localidad 
+        $draw        = (int) $request->input('draw', 1);
+        $start       = (int) $request->input('start', 0);
+        $length      = (int) $request->input('length', 10);
+        $idCamaraReq = $request->input('id_camara');
+        $idSocio     = $request->input('id_socio');
+        $conArchivo  = $request->input('con_archivo'); // '1'|'0'|null
+        $search      = trim((string) $request->input('search.value', ''));
 
-        // Búsqueda
-        if ($search = $request->input('search.value')) {
-            $query->where(function ($query) use ($search) {
-                $query->where('archivos_obligaciones_socios.id', 'LIKE', "%{$search}%")
-                    ->orWhere('archivos_obligaciones_socios.id_entidad', 'LIKE', "%{$search}%")
-                    ->orWhere('archivos_obligaciones_socios.id_obligacion', 'LIKE', "%{$search}%")
-                    ->orWhere('archivos_obligaciones_socios.validado', 'LIKE', "%{$search}%");
+        if (!$idSocio || (string)$idSocio === '-1') {
+            return response()->json([
+                'draw' => $draw,
+                'recordsTotal' => 0,
+                'recordsFiltered' => 0,
+                'data' => [],
+            ]);
+        }
+
+        // Forzar cámara si no puede ver todas
+        $idCamara = $canVerTodas ? $idCamaraReq : $u->camara_id;
+
+        // Base sin filtros de búsqueda ni con_archivo (para recordsTotal)
+        $base = DB::table('socios_obligaciones as so')
+            ->join('establecimientos_socios as es', 'es.id', '=', 'so.id_establecimiento')
+            ->join('entidades as e', 'e.id', '=', 'so.id_entidad')
+            ->join('obligaciones as o', 'o.id', '=', 'so.id_obligacion')
+            ->leftJoin('archivos_obligaciones_socios as aos', function ($j) {
+                $j->on('aos.id_socio', '=', 'so.id_socio')
+                    ->on('aos.id_establecimiento', '=', 'so.id_establecimiento')
+                    ->on('aos.id_entidad', '=', 'so.id_entidad')
+                    ->on('aos.id_obligacion', '=', 'so.id_obligacion');
+            })
+            ->join('socios as s', 's.id', '=', 'so.id_socio')
+            ->where('so.estado', 1) // SOLO obligaciones activas
+            ->where('s.estado', 1)
+            ->whereIn('s.id_tipo_personeria', [2, 3])
+            ->where('so.id_socio', $idSocio);
+
+        // Restringir por cámara (pivot)
+        if ($idCamara && (string)$idCamara !== '-1') {
+            $base->join('camaras_socios as cs', function ($j) use ($idCamara) {
+                $j->on('cs.id_socio', '=', 'so.id_socio')
+                    ->where('cs.estado', 1)
+                    ->where('cs.id_camara', $idCamara);
+            });
+        } elseif (!$canVerTodas) {
+            $base->join('camaras_socios as cs', function ($j) use ($u) {
+                $j->on('cs.id_socio', '=', 'so.id_socio')
+                    ->where('cs.estado', 1)
+                    ->where('cs.id_camara', $u->camara_id);
             });
         }
 
-        // **Filtrar por id_camara si está presente en el request**
-        //if ($idCamara = $request->input('id_camara')) {
-        $idCamara = $request->input('id_socio');
-        $query->where('archivos_obligaciones_socios.id_socio', $idCamara);
-        //}
+        // Conteo antes de filtros de búsqueda y con_archivo
+        $recordsTotal = (clone $base)->count();
 
-        $totalFiltered = $query->count();
+        // Aplica filtros de con_archivo y búsqueda para recordsFiltered + datos
+        $filtered = clone $base;
 
-        // Orden
-        $orderColumnIndex = $request->input('order.0.column', 0); // Por defecto, columna 0
-        $orderDir = $request->input('order.0.dir', 'asc'); // Por defecto, orden ascendente
-
-        if (isset($columns[$orderColumnIndex])) {
-            $orderColumn = $columns[$orderColumnIndex];
-            $query->orderBy($orderColumn, $orderDir);
+        // Filtro Con/Sin Archivo REAL
+        if ($conArchivo === '1') {
+            $filtered->whereNotNull('aos.id')
+                ->where('aos.estado', 1)
+                ->where('aos.validado', 1)
+                ->whereNotNull('aos.ruta_archivo')
+                ->where('aos.ruta_archivo', '!=', '');
+        } elseif ($conArchivo === '0') {
+            $filtered->where(function ($q) {
+                $q->whereNull('aos.id')
+                    ->orWhere('aos.estado', '!=', 1)
+                    ->orWhere('aos.validado', '!=', 1)
+                    ->orWhereNull('aos.ruta_archivo')
+                    ->orWhere('aos.ruta_archivo', '=', '');
+            });
         }
 
-        // Paginación
-        $start = $request->input('start') ?? 0;
-        $length = $request->input('length') ?? 10;
-        $query->skip($start)->take($length);
+        if ($search !== '') {
+            $filtered->where(function ($q) use ($search) {
+                $q->where('e.entidad', 'like', "%{$search}%")
+                    ->orWhere('o.obligacion', 'like', "%{$search}%")
+                    ->orWhere('es.secuencial', 'like', "%{$search}%");
+            });
+        }
 
-        $archivos = $query->get();
+        $recordsFiltered = (clone $filtered)->count();
 
-        $data = $archivos->map(function ($archivo) {
-            $boton = "";
-            //<i class='bx bxs-checkbox-checked'></i>
-            //$archivo->validado 
-            if ($archivo->validado == 1) {
-                // Generar el botón con el enlace al archivo
-                $boton = "<a href='" . asset('storage/' . $archivo->ruta_archivo) . "' 
-                            target='_blank' 
-                            class='btn btn-primary btn-sm'>
-                            Ver Archivo
-                          </a>";
-            } else {
-                // Si no está validado, mostrar un texto o mantener vacío
-                $boton = "<span class='text-muted'>Sin archivo</span>";
-            }
+        // Orden
+        $orderIdx = (int) $request->input('order.0.column', 0);
+        $orderDir = $request->input('order.0.dir', 'asc') === 'desc' ? 'desc' : 'asc';
+        $orderable = [
+            0 => 'es.secuencial',
+            1 => 'e.entidad',
+            2 => 'o.obligacion',
+            3 => 'aos.id',
+        ];
+        $orderCol = $orderable[$orderIdx] ?? 'es.secuencial';
+
+        $rows = (clone $filtered)
+            ->select([
+                'so.id_socio',
+                'so.id_establecimiento',
+                'so.id_entidad',
+                'so.id_obligacion',
+                'es.secuencial as establecimiento_codigo',
+                'e.entidad',
+                'o.obligacion',
+                'aos.id as archivo_id',
+                'aos.estado as archivo_estado',
+                'aos.validado',
+                'aos.ruta_archivo',
+                DB::raw(($idCamara && (string)$idCamara !== '-1') ? (int)$idCamara . ' as id_camara' : 'NULL as id_camara'),
+            ])
+            ->orderBy($orderCol, $orderDir)
+            ->skip($start)->take($length)
+            ->get();
+
+        // Permisos globales (sin Gate; Spatie can())
+        $permSubir      = $u->can('Socios - Archivos Obligaciones - Subir') || $u->can('Socios - Archivos Obligaciones - Guardar');
+        $permReemplazar = $u->can('Socios - Archivos Obligaciones - Reemplazar') || $u->can('Socios - Archivos Obligaciones - Guardar');
+        $permEliminar   = $u->can('Socios - Archivos Obligaciones - Eliminar');
+        $permVer        = true; // si agregas permiso explícito, ajústalo aquí
+
+        $data = $rows->map(function ($r) use ($permSubir, $permReemplazar, $permEliminar, $permVer) {
+            $tieneArchivo = ($r->archivo_id !== null)
+                && ((int)$r->archivo_estado === 1)
+                && ((int)$r->validado === 1)
+                && !empty($r->ruta_archivo);
 
             return [
-                'secuencial' => $archivo->secuencial,
-                'entidad' => $archivo->entidad,
-                'obligacion' => $archivo->obligacion,
-                'archivo' => $boton
+                'establecimiento_codigo' => $r->establecimiento_codigo,
+                'entidad'                => $r->entidad,
+                'obligacion'             => $r->obligacion,
+                'archivo_id'             => $r->archivo_id,
+                'tiene_archivo'          => $tieneArchivo,
+                'id_camara'              => $r->id_camara,
+                'id_socio'               => $r->id_socio,
+                'id_establecimiento'     => $r->id_establecimiento,
+                'id_entidad'             => $r->id_entidad,
+                'id_obligacion'          => $r->id_obligacion,
+                'co_id'                  => $r->archivo_id ?: sprintf('%s-%s-%s-%s', $r->id_socio, $r->id_establecimiento, $r->id_entidad, $r->id_obligacion),
+
+                // Permisos para el front
+                'can_subir'      => !$tieneArchivo && $permSubir,
+                'can_reemplazar' =>  $tieneArchivo && $permReemplazar,
+                'can_eliminar'   =>  $tieneArchivo && $permEliminar,
+                'can_ver'        =>  $tieneArchivo && $permVer,
             ];
         });
 
-        $json_data = [
-            "draw" => intval($request->input('draw')),
-            "recordsTotal" => DB::table('archivos_obligaciones_socios')->count(),
-            "recordsFiltered" => $totalFiltered,
-            "data" => $data
-        ];
-
-        return response()->json($json_data);
+        return response()->json([
+            'draw'            => $draw,
+            'recordsTotal'    => $recordsTotal,
+            'recordsFiltered' => $recordsFiltered,
+            'data'            => $data,
+        ]);
     }
 
-    public function guardar_archivo_socio(Request $request)
+    /**
+     * Subir/Reemplazar archivo
+     * - Si no existe el registro, se crea con estado=0 y luego se marca a 1 tras guardar el archivo.
+     */
+    public function upload(Request $request)
     {
-        try {
-            // Obtener el usuario autenticado
-            $user = Auth::user();
+        $validator = Validator::make($request->all(), [
+            'archivo'           => 'required|file|mimes:jpg,jpeg,png,pdf,xls,xlsx,doc,docx,zip|max:5120',
+            'id_socio'          => 'required|integer|exists:socios,id',
+            'id_establecimiento' => 'required|integer|exists:establecimientos_socios,id',
+            'id_entidad'        => 'required|integer|exists:entidades,id',
+            'id_obligacion'     => 'required|integer|exists:obligaciones,id',
+        ], [
+            'archivo.required'  => 'Debes seleccionar un archivo.',
+            'archivo.mimes'     => 'Tipo de archivo no permitido.',
+            'archivo.max'       => 'El archivo no debe superar 5MB.',
+        ]);
 
-            // Validaciones
-            $request->validate([
-                'archivo' => 'required|file|mimes:jpg,jpeg,png,pdf,xls,xlsx,doc,docx|max:2048'
-            ]);
-
-            $socioObligacion = SocioObligacion::where('id', $request->input('obligacion'))->first();
-            $socioDestino = Socio::where('id', $socioObligacion->id_socio)->first();
-
-            // Obtener el archivo subido
-            $archivo = $request->file('archivo');
-            $nombreArchivo = time() . '_' . $archivo->getClientOriginalName();
-            $rutaArchivo = $archivo->storeAs(
-                'archivos/socio_obligaciones/' . $socioDestino->identificacion,
-                $nombreArchivo,
-                'public'
-            );
-
-            $archivoObligacionCamara = ArchivoObligacionSocio::where('id_socio', $socioObligacion->id_socio)
-                ->where('id_entidad', $socioObligacion->id_entidad)
-                ->where('id_obligacion', $socioObligacion->id_obligacion)
-                ->first();
-
-            // Actualizar los campos del registro existente
-            $archivoObligacionCamara->update([
-                'subido_por' => $user->id,
-                'ruta_archivo' => $rutaArchivo,
-                'validado' => 1
-            ]);
-
-            // Respuesta JSON
-            return response()->json([
-                'success' => true,
-                'message' => 'Archivo subido correctamente a la carpeta del usuario: ' . $user->name
-            ]);
-        } catch (\Exception $e) {
-            return response()->json([
-                'success' => false,
-                'message' => 'Hubo un error al subir el archivo: ' . $e->getMessage()
-            ], 500);
+        if ($validator->fails()) {
+            return response()->json(['errors' => $validator->errors()], 422);
         }
+        $data = $validator->validated();
+
+        // Restringir por cámara si no puede ver todas
+        /** @var \App\Models\User|\Spatie\Permission\Traits\HasRoles $u */
+        $u = auth()->user();
+        $canVerTodas = $u->hasRole('Superadministrador') || $u->can('Camaras - Modulo - Ver Todas');
+        if (!$canVerTodas) {
+            $pertenece = DB::table('camaras_socios')
+                ->where('estado', 1)
+                ->where('id_camara', $u->camara_id)
+                ->where('id_socio', $data['id_socio'])
+                ->exists();
+            if (!$pertenece) {
+                return response()->json(['message' => 'No autorizado para operar fuera de su cámara.'], 403);
+            }
+        }
+
+        $archivo = ArchivoObligacionSocio::where('id_socio', $data['id_socio'])
+            ->where('id_establecimiento', $data['id_establecimiento'])
+            ->where('id_entidad', $data['id_entidad'])
+            ->where('id_obligacion', $data['id_obligacion'])
+            ->first();
+
+        if ($archivo) {
+            $this->authorize('update', $archivo);
+        } else {
+            $this->authorize('create', ArchivoObligacionSocio::class);
+            $archivo = new ArchivoObligacionSocio([
+                'id_socio'           => $data['id_socio'],
+                'id_establecimiento' => $data['id_establecimiento'],
+                'id_entidad'         => $data['id_entidad'],
+                'id_obligacion'      => $data['id_obligacion'],
+                'ruta_archivo'       => '',
+                'validado'           => 0,
+                'estado'             => 0, // empieza sin archivo
+                'subido_por'         => null,
+            ]);
+        }
+
+        // Guardar archivo físico
+        $socio   = Socio::findOrFail($data['id_socio']);
+        $file    = $request->file('archivo');
+        $nombre  = time() . '_' . $file->getClientOriginalName();
+        $disk    = 'public';
+        $destino = 'archivos/documentos/socios/socio_obligaciones/' . $socio->identificacion;
+        $ruta    = $file->storeAs($destino, $nombre, $disk);
+
+        // Actualizar registro: ahora sí hay archivo
+        $archivo->subido_por   = $u->id;
+        $archivo->ruta_archivo = $ruta;
+        $archivo->validado     = 1;
+        $archivo->estado       = 1;
+        $archivo->save();
+
+        return response()->json(['message' => 'Archivo subido correctamente.']);
+    }
+
+    /**
+     * Ver/streamear archivo
+     */
+    public function ver($id)
+    {
+        $archivo = ArchivoObligacionSocio::findOrFail($id);
+        $this->authorize('view', $archivo);
+
+        /** @var \App\Models\User|\Spatie\Permission\Traits\HasRoles $u */
+        $u = auth()->user();
+        $canVerTodas = $u->hasRole('Superadministrador') || $u->can('Camaras - Modulo - Ver Todas');
+        if (!$canVerTodas) {
+            $pertenece = DB::table('camaras_socios')
+                ->where('estado', 1)
+                ->where('id_camara', $u->camara_id)
+                ->where('id_socio', $archivo->id_socio)
+                ->exists();
+            if (!$pertenece) abort(403, 'No autorizado para ver este archivo.');
+        }
+
+        if (!$archivo->ruta_archivo) abort(404, 'Archivo no encontrado.');
+
+        $absolutePath = storage_path('app/public/' . ltrim($archivo->ruta_archivo, '/'));
+        if (!file_exists($absolutePath)) abort(404, 'Archivo no disponible en el servidor.');
+
+        return response()->file($absolutePath);
+        // return response()->download($absolutePath);
+    }
+
+    /**
+     * Eliminar archivo (limpia ruta y marca sin archivo)
+     */
+    public function eliminar($id)
+    {
+        $archivo = ArchivoObligacionSocio::findOrFail($id);
+        $this->authorize('delete', $archivo);
+
+        /** @var \App\Models\User|\Spatie\Permission\Traits\HasRoles $u */
+        $u = auth()->user();
+        $canVerTodas = $u->hasRole('Superadministrador') || $u->can('Camaras - Modulo - Ver Todas');
+        if (!$canVerTodas) {
+            $pertenece = DB::table('camaras_socios')
+                ->where('estado', 1)
+                ->where('id_camara', $u->camara_id)
+                ->where('id_socio', $archivo->id_socio)
+                ->exists();
+            if (!$pertenece) {
+                return response()->json(['message' => 'No autorizado para eliminar fuera de su cámara.'], 403);
+            }
+        }
+
+        $disk = 'public';
+        if ($archivo->ruta_archivo && Storage::disk($disk)->exists($archivo->ruta_archivo)) {
+            Storage::disk($disk)->delete($archivo->ruta_archivo);
+        }
+
+        $archivo->ruta_archivo = '';
+        $archivo->validado = 0;
+        $archivo->estado = 0;
+        $archivo->save();
+
+        return response()->json(['message' => 'Archivo eliminado correctamente.']);
+    }
+
+    /**
+     * AJAX: socios por cámara (select dependiente)
+     */
+    public function sociosPorCamara(Request $request)
+    {
+        $this->authorize('viewAny', ArchivoObligacionSocio::class);
+
+        /** @var \App\Models\User|\Spatie\Permission\Traits\HasRoles $u */
+        $u = auth()->user();
+        $canVerTodas = $u->hasRole('Superadministrador') || $u->can('Camaras - Modulo - Ver Todas');
+
+        $idCamara = $request->input('id_camara');
+        if (!$canVerTodas) $idCamara = $u->camara_id;
+
+        if (!$idCamara || (string)$idCamara === '-1') {
+            return response()->json(['socios' => []]);
+        }
+
+        $socios = DB::table('camaras_socios as cs')
+            ->join('socios as s', 's.id', '=', 'cs.id_socio')
+            ->where('cs.estado', 1)
+            ->where('s.estado', 1)
+            ->whereIn('s.id_tipo_personeria', [2, 3])
+            ->where('cs.id_camara', $idCamara)
+            ->orderBy('s.razon_social')
+            ->select('s.id', 's.razon_social')
+            ->get()
+            ->map(fn($r) => ['id' => $r->id, 'nombre' => $r->razon_social])
+            ->values();
+
+        return response()->json(['socios' => $socios]);
+    }
+
+    /**
+     * (Opcional) AJAX: obligaciones activas por socio (si decides mantener este select)
+     */
+    public function obligacionesActivasPorSocio(Request $request)
+    {
+        $this->authorize('viewAny', ArchivoObligacionSocio::class);
+
+        $idSocio = $request->input('id_socio');
+        if (!$idSocio || (string)$idSocio === '-1') {
+            return response()->json(['obligaciones' => []]);
+        }
+
+        $rows = DB::table('socios_obligaciones as so')
+            ->join('obligaciones as o', 'o.id', '=', 'so.id_obligacion')
+            ->where('so.estado', 1)
+            ->where('so.id_socio', $idSocio)
+            ->orderBy('o.obligacion')
+            ->distinct()
+            ->select('o.id', 'o.obligacion')
+            ->get();
+
+        $obligs = $rows->map(fn($r) => ['id' => $r->id, 'nombre' => $r->obligacion])->values();
+
+        return response()->json(['obligaciones' => $obligs]);
     }
 }

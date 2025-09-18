@@ -48,11 +48,11 @@ class ObligacionesEntidadController extends Controller
                 'entidades_obligaciones.id as register'
             )
             ->where('entidades_obligaciones.estado', 1);
-        
+
         // **Filtrar por id_camara si está presente en el request**
         if ($idEntidad = $request->input('id_entidad')) {
             $query->where('entidades_obligaciones.id_entidad', $idEntidad);
-        }else{
+        } else {
             $query->where('entidades_obligaciones.id_entidad', -1);
         }
 
@@ -84,11 +84,11 @@ class ObligacionesEntidadController extends Controller
 
         $obligaciones = $query->get();
 
-         // Obtener el valor del módulo del request
+        // Obtener el valor del módulo del request
         $modulo = $request->input('modulo', 1); // Por defecto, módulo 1
 
         //$data = $obligaciones->map(function ($obligacion) {
-        $data = $obligaciones->map(function ($obligacion) use ($modulo) { 
+        $data = $obligaciones->map(function ($obligacion) use ($modulo) {
 
             $btn = '';
 
@@ -102,13 +102,13 @@ class ObligacionesEntidadController extends Controller
             } elseif ($modulo == 2) {
                 $btn = '<button type="button" class="btn btn-primary mb-3 seleccionar-obligacion" data-id="' . $obligacion->id . '">Seleccionar</button>';
             }
-            
+
             return [
                 'id' => $obligacion->id,
                 'obligacion' => $obligacion->obligacion,
                 'tiempo_presentacion' => $obligacion->tiempo_presentacion,
                 'tipo_presentacion' => $obligacion->tipo_presentacion ?? 'N/A',
-                'btn' => $btn 
+                'btn' => $btn
             ];
         });
 
@@ -121,6 +121,31 @@ class ObligacionesEntidadController extends Controller
 
         return response()->json($json_data);
     }
+
+    public function detalle_obligacion($id)
+    {
+        $row = DB::table('obligaciones')->where('id', $id)->first();
+
+        if (!$row) {
+            return response()->json(['error' => 'No encontrado'], 404);
+        }
+
+        return response()->json([
+            'id'                     => $row->id,
+            'obligacion'             => $row->obligacion,
+            'id_tiempo_presentacion' => $row->id_tiempo_presentacion,
+            'id_tipo_presentacion'   => $row->id_tipo_presentacion,
+            // Estos no pertenecen al catálogo; devuélvelos nulos para no romper el JS:
+            'fecha_presentacion'     => null,
+            'fecha_inicio'           => null,
+        ]);
+    }
+
+
+
+
+
+
 
     public function registrar_obligacion_entidad(Request $request)
     {

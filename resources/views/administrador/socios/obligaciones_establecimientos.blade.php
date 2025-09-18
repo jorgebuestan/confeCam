@@ -88,6 +88,16 @@
             border-color: transparent !important;
         }
     </style>
+    <style>
+        .swal2-container {
+            z-index: 200000 !important;
+        }
+
+        #entidad:disabled {
+            background-color: #f8f9fa;
+            cursor: not-allowed;
+        }
+    </style>
 
 
     <div class="container">
@@ -154,20 +164,6 @@
                                             </select>
                                         </div>
                                     @endif
-                                </div>
-                            </div>
-
-                            <div class="col-md-6">
-                                <div class="row">
-                                    <div class="col-md-12">
-                                        <select id="socio" name="socio" data-plugin-selectTwo
-                                            class="form-control  populate">
-                                            <option value=-1>Seleccionar Socio</option>
-                                            @foreach ($sociosSelect as $id => $descripcion)
-                                                <option value={{ $id }}>{{ $descripcion }}</option>
-                                            @endforeach
-                                        </select>
-                                    </div>
                                 </div>
                             </div>
                         </div>
@@ -239,8 +235,7 @@
                             <div class="row">
                                 <div class="col-md-12">
                                     <label for="obligacion">Obligación</label>
-                                    <input type="text" class="form-control" id="obligacion" name="obligacion"
-                                        readonly />
+                                    <input type="text" class="form-control" id="obligacion" name="obligacion" readonly />
                                     <input type="hidden" id="id_obligacion" name="id_obligacion" value="">
                                 </div>
                             </div>
@@ -399,16 +394,33 @@
         </div>
     </div>
 
+    <!-- jQuery (una sola vez y versión completa) -->
+    <script src="https://code.jquery.com/jquery-3.6.0.min.js"></script>
 
-
-    <script src="https://code.jquery.com/jquery-3.5.1.slim.min.js"></script>
+    <!-- Bootstrap JS -->
     <script src="https://cdn.jsdelivr.net/npm/bootstrap@4.5.3/dist/js/bootstrap.bundle.min.js"></script>
 
-    <script src="https://code.jquery.com/jquery-1.11.1.min.js"></script>
+    <!-- SweetAlert2 (está bien así) -->
     <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
+
+    <!-- Select2 -->
+    <link href="https://cdn.jsdelivr.net/npm/select2@4.0.13/dist/css/select2.min.css" rel="stylesheet" />
+    <script src="https://cdn.jsdelivr.net/npm/select2@4.0.13/dist/js/select2.min.js"></script>
 
     <script>
         $(document).ready(function() {
+
+            // Inicializar Select2 para el campo #camara_id (solo si existe, usuarios con "Ver Todas")
+            $('#camara_id').select2({
+                placeholder: "Seleccionar Cámara",
+                allowClear: true
+            });
+
+            // Inicializar Select2 para el campo #socio
+            $('#socio').select2({
+                placeholder: "Seleccionar Socio",
+                allowClear: true
+            });
 
             let establecimiento_socio_selected = null;
 
@@ -531,26 +543,37 @@
                 const camaraId = $(this).val();
                 $('#socio').empty().append('<option value="-1">Seleccionar Socio</option>');
 
+                // Si la cámara es válida
                 if (camaraId && camaraId !== '-1') {
-                    swalLoading();
+                    swalLoading(); // Mostrar el loading
+
+                    // Llamada AJAX para obtener los socios
                     $.get("{{ route('admin.options.socios_por_camara') }}", {
                             camara_id: camaraId
                         })
                         .done(res => {
-                            (res.socios || []).forEach(s => {
-                                $('#socio').append(
-                                    `<option value="${s.id}">${s.nombre}</option>`);
-                            });
+                            if (res.socios) {
+                                // Agregar los socios a Select2
+                                res.socios.forEach(s => {
+                                    $('#socio').append(new Option(s.nombre, s.id));
+                                });
+                                // Actualizar Select2 para reflejar las nuevas opciones
+                                $('#socio').trigger('change');
+                            }
                         })
                         .fail(err => console.error(err))
                         .always(() => {
+                            // Recargar tabla
                             table.ajax.reload();
-                            swalClose();
+                            swalClose(); // Cerrar el loading
                         });
                 } else {
+                    // Si no se selecciona una cámara válida, recargar la tabla y limpiar Select2
                     table.ajax.reload();
+                    $('#socio').val('-1').trigger('change');
                 }
             });
+
 
 
             // Cambiar socio → recargar DataTable
@@ -620,6 +643,46 @@
                     td2.attr("title", td2.text());
                 }
             });
+
+            function renderEntidadOptions(entidades) {
+                const $entidad = $('#entidad');
+                $entidad.empty();
+
+                // Quita helptext previo si existiera
+                $('#help-entidad').remove();
+
+                if (!entidades || !entidades.length) {
+                    // Mensaje claro y select deshabilitado
+                    $entidad
+                        .append(
+                            '<option value="-1" selected disabled>No hay entidades disponibles para este establecimiento</option>'
+                        )
+                        .prop('disabled', true);
+                    // Agrega helptext
+                    const help = `
+                                    <small id="help-entidad" class="text-muted d-block mt-1">
+                                        No hay entidades configuradas (nacionales o locales) para este establecimiento.
+                                    </small>`;
+                    $entidad.closest('.col-lg-12, .col-md-12, .col').append(help);
+
+                    // Limpia el DataTable del listado por entidad
+                    if ($.fn.DataTable.isDataTable('#dataTableObligaciones')) {
+                        $('#dataTableObligaciones').DataTable().clear().draw();
+                    }
+                } else {
+                    // Hay entidades: habilita y muestra opción de selección
+                    $entidad
+                        .prop('disabled', false)
+                        .append('<option value="-1">Seleccionar</option>');
+
+                    entidades.forEach(e => {
+                        $entidad.append(`<option value="${e.id}">${e.nombre}</option>`);
+                    });
+                }
+
+                // Si usas Select2 en #entidad, refresca:
+                // $entidad.trigger('change.select2');
+            }
 
 
             $('#abrirModal').click(function(e) {
@@ -692,48 +755,6 @@
                 $('#ModalModificarObligacion').modal('hide'); // Cerrar el modal
             });
 
-            // $('#entidad').change(function() {
-            //     let selectedEntidad = $(this).val();
-
-            //     $('#obligacion').val('');
-            //     $('#id_obligacion').val('');
-            //     $('#tiempo_presentacion').val('');
-            //     $('#tipo_presentacion').val('');
-
-            //     $('#fecha_presentacion').val('');
-            //     $('#fecha_presentacion').prop('disabled', true);
-
-            //     $('#fecha_inicio').val('');
-            //     $('#fecha_inicio').prop('disabled', true);
-
-
-
-            //     if (selectedEntidad === '-1') {
-
-            //     } else {
-            //         Swal.fire({
-            //             title: 'Cargando',
-            //             text: 'Por favor espere',
-            //             icon: 'info',
-            //             allowOutsideClick: false,
-            //             showConfirmButton: false,
-            //             didOpen: () => {
-            //                 Swal.showLoading()
-            //             }
-            //         });
-            //         Swal.fire({
-            //             target: document.getElementById('ModalObligacion'),
-            //             title: 'Cargando',
-            //             text: 'Por favor espere',
-            //             icon: 'info',
-            //             allowOutsideClick: false,
-            //             didOpen: () => {
-            //                 Swal.showLoading()
-            //             }
-            //         });
-            //         tableObligaciones.ajax.reload();
-            //     }
-            // });
 
             // Entidad → recarga dataTableObligaciones (mantengo tu endpoint existente)
             $('#entidad').change(function() {
@@ -746,59 +767,19 @@
                 $('#dataTableObligaciones').DataTable().ajax.reload(() => swalClose());
             });
 
-            // $('#establecimiento').change(function() {
-            //     let establecimientoId = $('#establecimiento').val();
-
-            //     if (establecimientoId != -1) {
-            //         $.ajax({
-            //             url: "{{ route('funciones_generales.get_entidades_establecimientos_socio') }}",
-            //             method: 'GET',
-            //             data: {
-            //                 id_establecimiento: establecimientoId
-            //             },
-            //             success: function(response) {
-            //                 let entidades = response
-            //                     .entidades; // Asegúrate de usar el nombre correcto en el JSON de respuesta
-            //                 let $entidadSelect = $('#entidad'); // Select de parroquias
-
-            //                 $entidadSelect.empty(); // Limpiamos el select de parroquias
-            //                 $entidadSelect.append(
-            //                     '<option value=-1>Seleccionar</option>'
-            //                 ); // Opción por defecto
-
-            //                 // Agregamos las parroquias al select
-            //                 entidades.forEach(function(entidad) {
-            //                     $entidadSelect.append(
-            //                         `<option value=${entidad.id}>${entidad.nombre}</option>`
-            //                     );
-            //                 });
-            //             },
-            //             error: function() {
-            //                 alert('Hubo un error al cargar las Entidades.');
-            //             }
-            //         });
-            //     } else {
-            //         $('#entidad').empty().append(
-            //             '<option value=-1>Seleccionar</option>'); // Limpiar select de parroquias
-            //     }
-            // });
 
             // Establecimiento → cargar entidades
             $('#establecimiento').change(function() {
                 let idEst = $(this).val();
                 if (idEst == -1) {
-                    $('#entidad').empty().append('<option value="-1">Seleccionar</option>');
+                    renderEntidadOptions([]); // muestra el mensaje y deshabilita
                     return;
                 }
                 $.get("{{ route('funciones_generales.get_entidades_establecimientos_socio') }}", {
                         id_establecimiento: idEst
                     })
-                    .done(res => {
-                        let $ent = $('#entidad').empty().append(
-                            '<option value="-1">Seleccionar</option>');
-                        (res.entidades || []).forEach(e => {
-                            $ent.append(`<option value="${e.id}">${e.nombre}</option>`);
-                        });
+                    .done(function(response) {
+                        renderEntidadOptions(response.entidades || []);
                     })
                     .fail(() => Swal.fire({
                         icon: 'error',
@@ -917,10 +898,9 @@
             }
 
 
+            // Agregar obligación
             $("#agregarObligacion").click(async function() {
-                if (!validarRegistro()) {
-                    return;
-                }
+                if (!validarRegistro()) return;
 
                 let formData = new FormData();
                 formData.append("id_entidad", $("#entidad").val());
@@ -930,7 +910,7 @@
                 formData.append("fecha_presentacion", $("#fecha_presentacion").val());
                 formData.append("fecha_inicio", $("#fecha_inicio").val());
 
-                const registro = Swal.fire({
+                const registro = await Swal.fire({
                     target: document.getElementById("ModalObligacion"),
                     title: "Agregar Obligaciones",
                     text: "¿Está seguro de que desea agregar la Obligación seleccionada al Establecimiento?",
@@ -941,63 +921,59 @@
                     allowOutsideClick: false,
                 });
 
-                if (registro.isConfirmed) {
-                    $.ajax({
-                            url: "{{ route('admin.registrar_obligacion_establecimiento_socio') }}",
-                            type: "POST",
-                            data: formData,
-                            cache: false,
-                            contentType: false,
-                            processData: false,
-                            headers: {
-                                "X-CSRF-TOKEN": $('meta[name="csrf-token"]').attr("content"),
-                            },
-                        })
-                        .done(function(res) {
-                            Swal.fire({
-                                target: document.getElementById("ModalObligacion"),
-                                icon: "success",
-                                title: "Éxito",
-                                text: res.message,
-                                confirmButtonText: "Aceptar",
-                            }).then(() => {
-                                $("#ModalObligacion").modal("hide");
-                                table.ajax.reload(null, false);
-                            });
-                        })
-                        .fail(function(res) {
-                            if (res.status === 400 || res.status === 422) {
-                                let errors = res.responseJSON.errors;
-                                let errorMessages = Object.values(errors).flat().join("\n");
-                                Swal.fire({
-                                    target: document.getElementById("ModalObligacion"),
-                                    icon: "error",
-                                    title: "Error de validación",
-                                    text: errorMessages,
-                                    confirmButtonText: "Aceptar",
-                                });
-                            } else if (res.status === 409) {
-                                Swal.fire({
-                                    target: document.getElementById("ModalObligacion"),
-                                    icon: "error",
-                                    title: "Error",
-                                    text: res.responseJSON.message,
-                                    confirmButtonText: "Aceptar",
-                                });
-                            } else {
-                                Swal.fire({
-                                    target: document.getElementById("ModalObligacion"),
-                                    icon: "error",
-                                    title: "Error inesperado",
-                                    text: "Ocurrió un error al registrar la obligación.",
-                                    confirmButtonText: "Aceptar",
-                                });
-                            }
-                            console.error(res.responseText);
-                        });
+                if (!registro.isConfirmed) return;
+
+                // (Opcional) loader mientras guarda
+                Swal.fire({
+                    target: document.getElementById("ModalObligacion"),
+                    title: "Guardando...",
+                    allowOutsideClick: false,
+                    showConfirmButton: false,
+                    didOpen: () => Swal.showLoading(),
+                });
+
+                try {
+                    const res = await $.ajax({
+                        url: "{{ route('admin.registrar_obligacion_establecimiento_socio') }}",
+                        type: "POST",
+                        data: formData,
+                        cache: false,
+                        contentType: false,
+                        processData: false,
+                        headers: {
+                            "X-CSRF-TOKEN": $('meta[name="csrf-token"]').attr("content")
+                        },
+                    });
+
+                    await Swal.fire({
+                        target: document.getElementById("ModalObligacion"),
+                        icon: "success",
+                        title: "Éxito",
+                        text: res.message || "Obligación registrada con éxito",
+                        confirmButtonText: "Aceptar",
+                    });
+
+                    $("#ModalObligacion").modal("hide");
+                    table.ajax.reload(null, false);
+                } catch (res) {
+                    let msg = "Ocurrió un error al registrar la obligación.";
+                    if (res.status === 400 || res.status === 422) {
+                        const errors = res.responseJSON?.errors || {};
+                        msg = Object.values(errors).flat().join("\n") || 'Datos inválidos.';
+                    } else if (res.status === 409) {
+                        msg = res.responseJSON?.message || msg;
+                    }
+                    Swal.fire({
+                        target: document.getElementById("ModalObligacion"),
+                        icon: "error",
+                        title: "Error",
+                        text: msg,
+                        confirmButtonText: "Aceptar",
+                    });
                 }
             });
 
+            
             // DELETE obligación (cambio a DELETE + CSRF)
             $(document).on('click', '.delete-obligacion', function() {
                 let id = $(this).data('id');
@@ -1166,7 +1142,7 @@
                             let msg = 'Error al modificar la obligación.';
                             if (error.responseJSON?.errors) {
                                 msg = Object.values(error.responseJSON.errors).flat().join(
-                                '\n');
+                                    '\n');
                             }
                             Swal.fire({
                                 target: document.getElementById(

@@ -78,7 +78,7 @@ Route::middleware(['auth', SetCurrentCamaraContext::class])->group(function () {
 
     // Route::get('/get-obligaciones-camaras', [FuncionesGeneralesController::class, 'get_obligaciones_camara'])->name('funciones_generales.get_obligaciones_camara');
     Route::get('/get-obligaciones-socios', [FuncionesGeneralesController::class, 'get_obligaciones_socio'])->name('funciones_generales.get_obligaciones_socio');
-    //Route::get('/get-camaras-socios', [FuncionesGeneralesController::class, 'get_socios_por_camara'])->name('funciones_generales.get_socios_por_camara');
+    Route::get('/get-camaras-socios', [FuncionesGeneralesController::class, 'get_socios_por_camara'])->name('funciones_generales.get_socios_por_camara');
 
     //Route::get('/get-establecimientos-camara', [FuncionesGeneralesController::class, 'get_establecimientos_camara'])->name('funciones_generales.get_establecimientos_camara');
     //Route::get('/get-entidades-establecimiento', [FuncionesGeneralesController::class, 'get_entidades_establecimientos'])->name('funciones_generales.get_entidades_establecimientos');
@@ -410,30 +410,83 @@ Route::middleware(['auth', SetCurrentCamaraContext::class])->group(function () {
 
 
     //Obligaciones por Establecimientos de Socios
-        Route::get('/administrador/camara/obligaciones_establecimientos_socio', [EstablecimientoSocioObligacionController::class, 'obligaciones_establecimientos_socio'])->name('admin.obligaciones_establecimientos_socio');
-        Route::get('/administrador/obtener_listado_obligaciones_establecimientos_socios', [EstablecimientoSocioObligacionController::class, 'obtener_listado_obligaciones_establecimientos_socios'])->name('admin.obtener_listado_obligaciones_establecimientos_socios');
-        Route::post('/administrador/obligacion_socio/registrar_obligacion_establecimiento_socio', [EstablecimientoSocioObligacionController::class, 'registrar_obligacion_establecimiento_socio'])->name('admin.registrar_obligacion_establecimiento_socio');
-        //Route::post('/administrador/obligacion_establecimiento_socio/eliminar/{id}', [EstablecimientoSocioObligacionController::class, 'eliminarObligacionEstablecimientoSocio'])->name('admin.eliminarObligacionEstablecimientoSocio');
-        Route::get('/administrador/obligacion_establecimiento_socio/detalle/{id}', [EstablecimientoSocioObligacionController::class, 'detalle_obligacion_establecimiento_socio'])->name('admin.detalle_obligacion_establecimiento_socio');
-        Route::post('/administrador/obligacion_socio/modificar_obligacion_establecimiento', [EstablecimientoSocioObligacionController::class, 'modificar_obligacion_establecimiento_socio'])->name('admin.modificar_obligacion_establecimiento_socio');
+    Route::get('/administrador/camara/obligaciones_establecimientos_socio', [EstablecimientoSocioObligacionController::class, 'obligaciones_establecimientos_socio'])->name('admin.obligaciones_establecimientos_socio');
+    Route::get('/administrador/obtener_listado_obligaciones_establecimientos_socios', [EstablecimientoSocioObligacionController::class, 'obtener_listado_obligaciones_establecimientos_socios'])->name('admin.obtener_listado_obligaciones_establecimientos_socios');
+    Route::post('/administrador/obligacion_socio/registrar_obligacion_establecimiento_socio', [EstablecimientoSocioObligacionController::class, 'registrar_obligacion_establecimiento_socio'])->name('admin.registrar_obligacion_establecimiento_socio');
+    Route::get('/administrador/obligacion_establecimiento_socio/detalle/{id}', [EstablecimientoSocioObligacionController::class, 'detalle_obligacion_establecimiento_socio'])->name('admin.detalle_obligacion_establecimiento_socio');
+    Route::post('/administrador/obligacion_socio/modificar_obligacion_establecimiento', [EstablecimientoSocioObligacionController::class, 'modificar_obligacion_establecimiento_socio'])->name('admin.modificar_obligacion_establecimiento_socio');
 
     // DELETE en lugar de POST
-    Route::delete('/administrador/obligacion_establecimiento_socio/eliminar/{id}',
-        [EstablecimientoSocioObligacionController::class, 'eliminarObligacionEstablecimientoSocio'])
+    Route::delete(
+        '/administrador/obligacion_establecimiento_socio/eliminar/{id}',
+        [EstablecimientoSocioObligacionController::class, 'eliminarObligacionEstablecimientoSocio']
+    )
         ->middleware('can:Socios - Obligaciones - Eliminar')
         ->name('admin.eliminarObligacionEstablecimientoSocio');
 
     // NUEVO: options socios por cámara (para select dependiente)
-    Route::get('/administrador/options/socios_por_camara',
-        [EstablecimientoSocioObligacionController::class, 'optionsSociosPorCamara'])
+    Route::get(
+        '/administrador/options/socios_por_camara',
+        [EstablecimientoSocioObligacionController::class, 'optionsSociosPorCamara']
+    )
         ->name('admin.options.socios_por_camara');
 
 
+    /*----------------------------------------------------
+        RUTAS PARA OBLIGACIONES DE ESTABLECIMIENTOS 
+              (ACTUALMENTE FUNCIONAN 
+                SOLO PARA SOCIOS, PARA CAMARAS EXISTE 
+                OTRA IMPLEMENTACION)
+       ----------------------------------------------------*/
+
+        // Listado server-side para el DataTable del modal (modulo=2 muestra botón “Seleccionar”)
+        Route::get(
+            '/administrador/obtener_listado_obligaciones_por_entidad',
+            [ObligacionesEntidadController::class, 'obtener_listado_obligaciones_por_entidad']
+        )->name('admin.obtener_listado_obligaciones_por_entidad');
+
+        // Detalle simple de obligación (lo llama .seleccionar-obligacion en tu JS)
+        Route::get(
+            '/administrador/obligacion/detalle/{id}',
+            [ObligacionesEntidadController::class, 'detalle_obligacion']
+        )->name('admin.detalle_obligacion');
+
+
+    /*---------------------------------------------------------
+                 MODULO SOCIOS - SUBMODULO ARCHIVOS 
+                       OBLIGACIONES DE SOCIOS
+    ----------------------------------------------------------*/
+
+    //Manejo de Archivos de Obligaciones por Socio
+        // Route::get('/camara/archivos/archivos_obligaciones_socio', [ArchivoObligacionSocioController::class, 'index'])->name('camara.archivos_obligaciones_socio');
+        // Route::get('/administrador/obtener_listado_archivos_obligaciones_socio', [ArchivoObligacionSocioController::class, 'obtener_listado_archivos_obligaciones_socio'])->name('admin.obtener_listado_archivos_obligaciones_socio');
+        // Route::post('/camara/archivos/guardar_archivo_socio', [ArchivoObligacionSocioController::class, 'guardar_archivo_socio'])->name('socio.guardar_archivo_socio');
 
 
 
+        Route::middleware(['auth'])->group(function () {
+    Route::get('/administrador/socios/archivos-obligaciones', [ArchivoObligacionSocioController::class, 'index'])
+        ->name('socio.obligaciones.index');
 
+    Route::get('/administrador/socios/archivos-obligaciones/rows', [ArchivoObligacionSocioController::class, 'rows'])
+        ->name('socio.obligaciones.rows');
 
+    Route::post('/administrador/socios/archivos-obligaciones/upload', [ArchivoObligacionSocioController::class, 'upload'])
+        ->name('socio.obligaciones.archivo.subir');
+
+    Route::get('/administrador/socios/archivos-obligaciones/ver/{id}', [ArchivoObligacionSocioController::class, 'ver'])
+        ->name('socio.obligaciones.archivo.ver');
+
+    Route::delete('/administrador/socios/archivos-obligaciones/eliminar/{id}', [ArchivoObligacionSocioController::class, 'eliminar'])
+        ->name('socio.obligaciones.archivo.eliminar');
+
+    // Selects dependientes
+    Route::get('/administrador/socios/archivos-obligaciones/socios-por-camara', [ArchivoObligacionSocioController::class, 'sociosPorCamara'])
+        ->name('socio.obligaciones.socios.por.camara');
+
+    Route::get('/administrador/socios/archivos-obligaciones/obligaciones-por-socio', [ArchivoObligacionSocioController::class, 'obligacionesActivasPorSocio'])
+        ->name('socio.obligaciones.activas.por.socio');
+});
 
 
 
@@ -454,29 +507,29 @@ Route::middleware(['auth', SetCurrentCamaraContext::class])->group(function () {
 
 
 
-     //Maestro de Adherentes de Socios
-        Route::get('/administrador/adherentes_socio', [AdherenteController::class, 'adherentes_socio'])->name('admin.adherentes_socio');
-        Route::get('/administrador/adherentes_socio/index', [AdherenteController::class, 'index'])->name('admin.obtener_listado_adherentes_socio');
-        Route::post('/administrador/adherente_socio/registrar_adherente_socio', [AdherenteController::class, 'store'])->name('admin.registrar_adherente_socio');
-        Route::post('/administrador/adherente_socio/modificar', [AdherenteController::class, 'update'])->name('admin.modificar_adherente_socio');
-        Route::post('/administrador/adherente_socio/reafiliar_adherente', [AdherenteController::class, 'reafiliarAdherente'])->name('admin.reafiliar_adherente_socio');
-        Route::post('/administrador/adherente_socio/eliminar/{id}', [AdherenteController::class, 'eliminarAdherente'])->name('admin.eliminar_adherente_socio');
+    //Maestro de Adherentes de Socios
+    Route::get('/administrador/adherentes_socio', [AdherenteController::class, 'adherentes_socio'])->name('admin.adherentes_socio');
+    Route::get('/administrador/adherentes_socio/index', [AdherenteController::class, 'index'])->name('admin.obtener_listado_adherentes_socio');
+    Route::post('/administrador/adherente_socio/registrar_adherente_socio', [AdherenteController::class, 'store'])->name('admin.registrar_adherente_socio');
+    Route::post('/administrador/adherente_socio/modificar', [AdherenteController::class, 'update'])->name('admin.modificar_adherente_socio');
+    Route::post('/administrador/adherente_socio/reafiliar_adherente', [AdherenteController::class, 'reafiliarAdherente'])->name('admin.reafiliar_adherente_socio');
+    Route::post('/administrador/adherente_socio/eliminar/{id}', [AdherenteController::class, 'eliminarAdherente'])->name('admin.eliminar_adherente_socio');
 
 
 
 
 
 
-    
 
-   
+
+
     //Maestro de Obligaciones
-        Route::get('/administrador/maestro_obligaciones', [ObligacionesController::class, 'maestro_obligaciones'])->name('admin.maestro_obligaciones');
-        Route::get('/administrador/obtener_listado_obligaciones', [ObligacionesController::class, 'obtener_listado_obligaciones'])->name('admin.obtener_listado_obligaciones');
-        Route::post('/administrador/registrar_obligacion', [ObligacionesController::class, 'registrar_obligacion'])->name('admin.registrar_obligacion');
-        Route::post('/administrador/obligacion/eliminar/{id}', [ObligacionesController::class, 'eliminar_obligacion'])->name('admin.eliminar_obligacion');
-        Route::get('/administrador/obligacion/detalle/{id}', [ObligacionesController::class, 'detalle_obligacion'])->name('admin.detalle_obligacion');
-        Route::post('/administrador/obligacion/modificar_obligacion', [ObligacionesController::class, 'modificar_obligacion'])->name('admin.modificar_obligacion');
+    // Route::get('/administrador/maestro_obligaciones', [ObligacionesController::class, 'maestro_obligaciones'])->name('admin.maestro_obligaciones');
+    // Route::get('/administrador/obtener_listado_obligaciones', [ObligacionesController::class, 'obtener_listado_obligaciones'])->name('admin.obtener_listado_obligaciones');
+    // Route::post('/administrador/registrar_obligacion', [ObligacionesController::class, 'registrar_obligacion'])->name('admin.registrar_obligacion');
+    // Route::post('/administrador/obligacion/eliminar/{id}', [ObligacionesController::class, 'eliminar_obligacion'])->name('admin.eliminar_obligacion');
+    // Route::get('/administrador/obligacion/detalle/{id}', [ObligacionesController::class, 'detalle_obligacion'])->name('admin.detalle_obligacion');
+    // Route::post('/administrador/obligacion/modificar_obligacion', [ObligacionesController::class, 'modificar_obligacion'])->name('admin.modificar_obligacion');
 
 
 
@@ -517,15 +570,16 @@ Route::middleware(['auth', SetCurrentCamaraContext::class])->group(function () {
 
 
     //Manejo de Obligaciones por Entidad
-        Route::get('/administrador/entidades_obligaciones', [ObligacionesEntidadController::class, 'entidades_obligaciones'])->name('admin.entidades_obligaciones');
-        Route::get('/administrador/obtener_listado_obligaciones_por_entidad', [ObligacionesEntidadController::class, 'obtener_listado_obligaciones_por_entidad'])->name('admin.obtener_listado_obligaciones_por_entidad');
-        Route::post('/administrador/registrar_obligacion_entidad', [ObligacionesEntidadController::class, 'registrar_obligacion_entidad'])->name('admin.registrar_obligacion_entidad');
-        Route::post('/administrador/entidades_obligaciones/eliminar/{id}', [ObligacionesEntidadController::class, 'eliminar_entidad_obligacion'])->name('admin.eliminar_entidad_obligacion');
-        Route::get('/administrador/entidad_obligacion/detalle/{id}', [ObligacionesEntidadController::class, 'detalle_entidad_obligacion'])->name('admin.detalle_entidad_obligacion');
-        Route::post('/administrador/entidad_obligacion/modificar_entidad_obligacion', [ObligacionesEntidadController::class, 'modificar_entidad_obligacion'])->name('admin.modificar_entidad_obligacion');
+    // Route::get('/administrador/entidades_obligaciones', [ObligacionesEntidadController::class, 'entidades_obligaciones'])->name('admin.entidades_obligaciones');
+    // Route::get('/administrador/obtener_listado_obligaciones_por_entidad', [ObligacionesEntidadController::class, 'obtener_listado_obligaciones_por_entidad'])->name('admin.obtener_listado_obligaciones_por_entidad');
+    // Route::post('/administrador/registrar_obligacion_entidad', [ObligacionesEntidadController::class, 'registrar_obligacion_entidad'])->name('admin.registrar_obligacion_entidad');
+    // Route::post('/administrador/entidades_obligaciones/eliminar/{id}', [ObligacionesEntidadController::class, 'eliminar_entidad_obligacion'])->name('admin.eliminar_entidad_obligacion');
+    // Route::get('/administrador/entidad_obligacion/detalle/{id}', [ObligacionesEntidadController::class, 'detalle_entidad_obligacion'])->name('admin.detalle_entidad_obligacion');
+    // Route::post('/administrador/entidad_obligacion/modificar_entidad_obligacion', [ObligacionesEntidadController::class, 'modificar_entidad_obligacion'])->name('admin.modificar_entidad_obligacion');
 
 
 
+    
 
 
 
@@ -546,20 +600,6 @@ Route::middleware(['auth', SetCurrentCamaraContext::class])->group(function () {
     });
 
 
-
-
-    //Manejo de Archivos de Obligaciones por Socio
-    Route::middleware(['auth', 'can:Socios - Ver Archivos Obligaciones'])->group(function () {
-        Route::get('/camara/archivos/archivos_obligaciones_socio', [ArchivoObligacionSocioController::class, 'index'])->name('camara.archivos_obligaciones_socio');
-        Route::get('/administrador/obtener_listado_archivos_obligaciones_socio', [ArchivoObligacionSocioController::class, 'obtener_listado_archivos_obligaciones_socio'])->name('admin.obtener_listado_archivos_obligaciones_socio');
-        Route::post('/camara/archivos/guardar_archivo_socio', [ArchivoObligacionSocioController::class, 'guardar_archivo_socio'])->name('socio.guardar_archivo_socio');
-    });
-
-
-
-
-
-    
 });
 
 require __DIR__ . '/auth.php';
