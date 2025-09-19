@@ -2,33 +2,46 @@
 
 namespace App\Http\Controllers;
 
-use DateTime;
-use Carbon\Carbon;
-use Illuminate\Http\Request;
-use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Log;
-use App\Models\Pais;
-use App\Models\Provincia;
-use App\Models\Canton;
-use App\Models\TiempoPresentacion;
-use App\Models\TipoPresentacion;
 use App\Models\Obligacion;
 use App\Models\EntidadObligacion;
-use App\Models\LogActivity;
+use App\Models\TiempoPresentacion;
+use App\Models\TipoPresentacion;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Log;
+use Carbon\Carbon;
 
 class ObligacionesController extends Controller
 {
-    //
     public function maestro_obligaciones()
     {
-        $tiempo_presentacion = TiempoPresentacion::pluck('descripcion', 'id');
-        $tipo_presentacion = TipoPresentacion::pluck('descripcion', 'id');
+        $this->authorize('viewAny', Obligacion::class);
 
-        return view('administrador.obligaciones.maestro_obligaciones', compact('tiempo_presentacion', 'tipo_presentacion'));
+        $tiempo_presentacion = TiempoPresentacion::pluck('descripcion', 'id');
+        $tipo_presentacion   = TipoPresentacion::pluck('descripcion', 'id');
+
+        // Flags para renderizar botones en Blade/JS si los necesitas
+
+         /** @var \App\Models\User|\Spatie\Permission\Traits\HasRoles $u */
+        $u = Auth::user();
+        $canCreate  = $u->can('Obligaciones Legales - Obligaciones - Crear');
+        $canEdit    = $u->can('Obligaciones Legales - Obligaciones - Editar');
+        $canDelete  = $u->can('Obligaciones Legales - Obligaciones - Eliminar');
+
+        return view('administrador.obligaciones.maestro_obligaciones', compact(
+            'tiempo_presentacion',
+            'tipo_presentacion',
+            'canCreate',
+            'canEdit',
+            'canDelete'
+        ));
     }
 
     public function obtener_listado_obligaciones(Request $request)
     {
+        $this->authorize('viewAny', Obligacion::class);
+
         $columns = [
             0 => 'obligaciones.obligacion',
             1 => 'tiempo_presentacion.descripcion',
@@ -49,8 +62,8 @@ class ObligacionesController extends Controller
 
         // Búsqueda
         if ($search = $request->input('search.value')) {
-            $query->where(function ($query) use ($search) {
-                $query->where('obligaciones.obligacion', 'LIKE', "%{$search}%")
+            $query->where(function ($q) use ($search) {
+                $q->where('obligaciones.obligacion', 'LIKE', "%{$search}%")
                     ->orWhere('tiempo_presentacion.descripcion', 'LIKE', "%{$search}%")
                     ->orWhere('tipo_presentacion.descripcion', 'LIKE', "%{$search}%");
             });
@@ -59,12 +72,10 @@ class ObligacionesController extends Controller
         $totalFiltered = $query->count();
 
         // Orden
-        $orderColumnIndex = $request->input('order.0.column', 0); // Por defecto, columna 0
-        $orderDir = $request->input('order.0.dir', 'asc'); // Por defecto, orden ascendente
-
+        $orderColumnIndex = $request->input('order.0.column', 0);
+        $orderDir = $request->input('order.0.dir', 'asc');
         if (isset($columns[$orderColumnIndex])) {
-            $orderColumn = $columns[$orderColumnIndex];
-            $query->orderBy($orderColumn, $orderDir);
+            $query->orderBy($columns[$orderColumnIndex], $orderDir);
         } else {
             $query->orderBy('obligaciones.obligacion', 'asc');
         }
@@ -74,171 +85,168 @@ class ObligacionesController extends Controller
         $length = $request->input('length', 10);
         $obligaciones = $query->skip($start)->take($length)->get();
 
-        $data = $obligaciones->map(function ($obligacion) use ($request) {
-            $boton = "";
+        // Permisos para acciones
+
+        /** @var \App\Models\User|\Spatie\Permission\Traits\HasRoles $u */
+        $u = Auth::user();
+        $canEdit   = $u->can('Obligaciones Legales - Obligaciones - Editar');
+        $canDelete = $u->can('Obligaciones Legales - Obligaciones - Eliminar');
+
+        $data = $obligaciones->map(function ($obligacion) use ($request, $canEdit, $canDelete) {
+            $boton = '';
             $checkbox = false;
 
-            if ($request->input('tipo_boton') == 1) {
-                /*$boton = '<button class="btn btn-primary mb-3 open-modal" data-id="' . $obligacion->id . '">Modificar</button>' .
-                    '&nbsp;&nbsp;&nbsp;<button class="btn btn-warning mb-3 delete-obligacion" data-id="' . $obligacion->id . '">Eliminar</button>' .
-                    '&nbsp;&nbsp;&nbsp;';*/
-
-                $boton = '<div class="d-flex justify-content-center align-items-center gap-2">' .
-                        '<button class="btn btn-outline-warning mb-3 btn-sm rounded-pill open-modal" title="Modificar" data-id="' . $obligacion->id . '">&nbsp;<i class="fa-solid fa-pencil"></i>&nbsp;</button>' .
-                        '<button class="btn btn-outline-danger btn-sm rounded-pill mb-3 delete-obligacion" title="Eliminar" data-id="' . $obligacion->id . '">&nbsp;<i class="fa-solid fa-trash"></i>&nbsp;</button>' .
-                        '</div>';
-            }
-
-            if ($request->input('tipo_boton') == 2) {
-                $obligacionExiste = EntidadObligacion::where('id_obligacion', $obligacion->id)->where('id_entidad', $request->input('id_entidad'))->where('estado', 1)->exists();
-                $checkbox = false;
-                if ($obligacionExiste) {
-                    $checkbox = true;
+            // Grid administrativo (CRUD)
+            if ((int)$request->input('tipo_boton') === 1) {
+                $acciones = [];
+                if ($canEdit) {
+                    $acciones[] = '<button class="btn btn-outline-warning mb-3 btn-sm rounded-pill open-modal" title="Modificar" data-id="' . $obligacion->id . '">&nbsp;<i class="fa fa-pen"></i>&nbsp;</button>';
                 }
-                $boton = '<div class="flex justify-center w-full items-center"><input type="checkbox" style="width:1rem;height:1rem;" class="form-check-input seleccionar-obligacion" data-id="' . $obligacion->id . '" value="' . ($checkbox ? 'true' : 'false') . '"' . ($checkbox ? ' checked' : '') . '></div>';
-                return array_merge((array) $obligacion, [
-                    'obligacion' => $obligacion->obligacion,
-                    'tiempo_presentacion' => $obligacion->tiempo_presentacion,
-                    'tipo_presentacion' => $obligacion->tipo_presentacion ?? 'N/A',
-                    'btn' => $boton,
-                    'selected' => $checkbox
-                ]);
+                if ($canDelete) {
+                    $acciones[] = '<button class="btn btn-outline-danger btn-sm rounded-pill mb-3 delete-obligacion" title="Eliminar" data-id="' . $obligacion->id . '">&nbsp;<i class="fa fa-trash"></i>&nbsp;</button>';
+                }
+                $boton = '<div class="d-flex justify-content-center align-items-center gap-2">' . implode('', $acciones) . '</div>';
             }
-            $obligacionArr = (array) $obligacion;
-            return array_merge($obligacionArr, [
-                'obligacion' => $obligacion->obligacion,
+
+            // Grid de selección por entidad (checkboxes)
+            if ((int)$request->input('tipo_boton') === 2) {
+                $existe = EntidadObligacion::where('id_obligacion', $obligacion->id)
+                    ->where('id_entidad', (int)$request->input('id_entidad'))
+                    ->where('estado', 1)
+                    ->exists();
+                $checkbox = $existe;
+                $boton = '<div class="flex justify-center w-full items-center">
+                    <input type="checkbox" style="width:1rem;height:1rem;"
+                        class="form-check-input seleccionar-obligacion"
+                        data-id="' . $obligacion->id . '" ' . ($checkbox ? 'checked' : '') . '>
+                </div>';
+
+                return [
+                    'id'                  => $obligacion->id,
+                    'obligacion'          => $obligacion->obligacion,
+                    'tiempo_presentacion' => $obligacion->tiempo_presentacion,
+                    'tipo_presentacion'   => $obligacion->tipo_presentacion ?? 'N/A',
+                    'btn'                 => $boton,
+                    'selected'            => $checkbox,
+                ];
+            }
+
+            return [
+                'id'                  => $obligacion->id,
+                'obligacion'          => $obligacion->obligacion,
                 'tiempo_presentacion' => $obligacion->tiempo_presentacion,
-                'tipo_presentacion' => $obligacion->tipo_presentacion ?? 'N/A',
-                'btn' => $boton,
-            ]);
+                'tipo_presentacion'   => $obligacion->tipo_presentacion ?? 'N/A',
+                'btn'                 => $boton,
+            ];
         });
 
-        $json_data = [
-            "draw" => intval($request->input('draw')),
-            "recordsTotal" => DB::table('obligaciones')->where('obligaciones.estado', 1)->count(),
+        return response()->json([
+            "draw"            => intval($request->input('draw')),
+            "recordsTotal"    => DB::table('obligaciones')->where('estado', 1)->count(),
             "recordsFiltered" => $totalFiltered,
-            "data" => $data
-        ];
-
-        return response()->json($json_data);
+            "data"            => $data
+        ]);
     }
 
     public function checkObligacion(Request $request)
     {
-        // Validar si el campo obligacion está vacío o nulo
-        $obligacion = $request->input('obligacion');
-        if (!$obligacion) {
-            return response()->json([
-                'similar' => [],
-            ]);
+        // sin autorización; solo validación ligera de texto
+        $ob = $request->input('obligacion');
+        if (!$ob) {
+            return response()->json(['similar' => []]);
         }
 
-        // Consulta para encontrar registros similares
-        $query = DB::table('obligaciones')
+        $q = DB::table('obligaciones')
             ->select('obligacion_busqueda')
-            ->whereRaw("MATCH(obligacion_busqueda) AGAINST(? IN BOOLEAN MODE)", [strtoupper($obligacion)]);
+            ->whereRaw("MATCH(obligacion_busqueda) AGAINST(? IN BOOLEAN MODE)", [strtoupper($ob)]);
 
-        // Excluir el ID actual si se proporciona
         if ($request->filled('obligacion_id')) {
-            $query->where('id', '!=', $request->input('obligacion_id'));
+            $q->where('id', '!=', $request->input('obligacion_id'));
         }
 
-        $similares = $query->pluck('obligacion_busqueda');
-
-        // Responder con los registros similares
-        return response()->json([
-            'similar' => $similares,
-        ]);
+        return response()->json(['similar' => $q->pluck('obligacion_busqueda')]);
     }
-
 
     public function registrar_obligacion(Request $request)
     {
+        $this->authorize('create', Obligacion::class);
 
         try {
-
             DB::beginTransaction();
+
             $id_tipo_presentacion = 0;
-            if ($request->input('tiempo_presentacion')) {
-                $id_tipo_presentacion = $request->input('tipo_presentacion');
+            if ($request->filled('tiempo_presentacion')) {
+                $id_tipo_presentacion = (int) $request->input('tipo_presentacion', 0);
             }
 
             $fecha_inicio = $request->input('fecha_inicio');
-            if ($fecha_inicio) {
-                $fecha_inicio = \Carbon\Carbon::createFromFormat('d/m/Y', $fecha_inicio)->format('Y-m-d');
-            } else {
-                $fecha_inicio = null;
-            }
+            $fecha_inicio = $fecha_inicio
+                ? Carbon::createFromFormat('d/m/Y', $fecha_inicio)->format('Y-m-d')
+                : null;
 
             $fecha_presentacion = $request->input('fecha_presentacion');
-            if ($fecha_presentacion) {
-                $fecha_presentacion = \Carbon\Carbon::createFromFormat('d/m/Y', $fecha_presentacion)->format('Y-m-d');
-            } else {
-                $fecha_presentacion = null;
-            }
+            $fecha_presentacion = $fecha_presentacion
+                ? Carbon::createFromFormat('d/m/Y', $fecha_presentacion)->format('Y-m-d')
+                : null;
 
-
-            // Crear registro en la base de datos
-            $camara = Obligacion::create([
-                'obligacion' => strtoupper($request->input('obligacion')),
-                'obligacion_busqueda' => strtoupper($request->input('obligacion')),
-                'id_tiempo_presentacion' => strtoupper($request->input('tiempo_presentacion')),
-                'id_tipo_presentacion' => $id_tipo_presentacion,
-                'fecha_inicio' => $fecha_inicio,
-                'fecha_presentacion' => $fecha_presentacion,
-                'estado' => 1
+            Obligacion::create([
+                'obligacion'             => strtoupper($request->input('obligacion')),
+                'obligacion_busqueda'    => strtoupper($request->input('obligacion')),
+                'id_tiempo_presentacion' => (int) $request->input('tiempo_presentacion'),
+                'id_tipo_presentacion'   => $id_tipo_presentacion,
+                'fecha_inicio'           => $fecha_inicio,
+                'fecha_presentacion'     => $fecha_presentacion,
+                'estado'                 => 1
             ]);
 
             DB::commit();
-
             return response()->json(['success' => 'Obligación registrada correctamente'], 200);
         } catch (\Illuminate\Database\QueryException $e) {
-
-            Log::error($e);
             DB::rollBack();
-            if ($e->getCode() == 23000) { // Código SQL para violación de restricción única
+            Log::error($e);
+            if ($e->getCode() == 23000) {
                 return response()->json(['error' => 'La Obligación ya existe en el Sistema.'], 422);
             }
-            return response()->json(['error' => 'Error al registrar la cámara: ' . $e->getMessage()], 500);
+            return response()->json(['error' => 'Error al registrar la obligación: ' . $e->getMessage()], 500);
         } catch (\Exception $e) {
-
-            Log::error($e);
             DB::rollBack();
-            return response()->json(['error' => 'Error al registrar la cámara: ' . $e->getMessage()], 500);
+            Log::error($e);
+            return response()->json(['error' => 'Error al registrar la obligación: ' . $e->getMessage()], 500);
         }
     }
 
     public function eliminar_obligacion($id)
     {
+        $obligacion = Obligacion::find($id);
+        if (!$obligacion) {
+            return response()->json(['error' => 'Obligación no encontrada'], 404);
+        }
+
+        $this->authorize('delete', $obligacion);
+
         try {
-
             DB::beginTransaction();
-            //$colaborador = Colaborador::find($id);
-            $obligacion = Obligacion::where('id', $id)->first();
 
-
-            if (!$obligacion) {
-                return response()->json(['error' => 'Obligacion no encontrada'], 404);
-            }
-
-            // Cambiar el valor del campo 'activo' a 0
             $obligacion->estado = 0;
             $obligacion->save();
 
             DB::commit();
-
-            return response()->json(['success' => 'Obligacion eliminada correctamente']);
+            return response()->json(['success' => 'Obligación eliminada correctamente']);
         } catch (\Exception $e) {
-            Log::error($e);
             DB::rollBack();
-            return response()->json(['error' => 'Error al eliminar la Obligacion: ' . $e->getMessage()], 500);
+            Log::error($e);
+            return response()->json(['error' => 'Error al eliminar la Obligación: ' . $e->getMessage()], 500);
         }
     }
 
     public function detalle_obligacion($id)
     {
-        // Buscar la cámara por ID
         $obligacion = Obligacion::find($id);
+        if (!$obligacion) {
+            return response()->json(['error' => 'Registro no encontrado'], 404);
+        }
+
+        $this->authorize('view', $obligacion);
 
         if ($obligacion->fecha_inicio) {
             $obligacion->fecha_inicio = Carbon::parse($obligacion->fecha_inicio)->format('d/m/Y');
@@ -247,117 +255,94 @@ class ObligacionesController extends Controller
             $obligacion->fecha_presentacion = Carbon::parse($obligacion->fecha_presentacion)->format('d/m/Y');
         }
 
-        if (!$obligacion) {
-            return response()->json(['error' => 'Registro no encontrado'], 404);
-        }
+        $logIns = DB::table('log_activities')->where('record_id', $id)
+            ->where('table_name', 'obligaciones')->where('action', 'insert')->get();
+        $logUpd = DB::table('log_activities')->where('record_id', $id)
+            ->where('table_name', 'obligaciones')->where('action', 'update')->get();
 
-        $logObligacionIns = LogActivity::with('user')->where('record_id', $id)->where('table_name', 'obligaciones')->where('action', 'insert')->get();
-        $logObligacionMod = LogActivity::with('user')->where('record_id', $id)->where('table_name', 'obligaciones')->where('action', 'update')->get();
-
-        $logObligacionIns = $logObligacionIns->map(function ($log) {
+        $logIns = $logIns->map(function ($log) {
+            $user = DB::table('users')->where('id', $log->user_id)->first();
             return [
                 'created_at' => $log->created_at,
-                'user_id' => $log->user_id,
-                'user' => [
-                    'name' => $log->user->name,
-                    'email' => $log->user->email,
-                    'username' => $log->user->username
-                ]
+                'user_id'    => $log->user_id,
+                'user'       => $user ? [
+                    'name' => $user->name,
+                    'email' => $user->email,
+                    'username' => $user->username ?? null
+                ] : null
             ];
         });
 
-        $logObligacionMod = $logObligacionMod->map(function ($log) {
+        $logUpd = $logUpd->map(function ($log) {
+            $user = DB::table('users')->where('id', $log->user_id)->first();
             return [
                 'created_at' => $log->created_at,
-                'user_id' => $log->user_id,
-                'user' => [
-                    'name' => $log->user->name,
-                    'email' => $log->user->email,
-                    'username' => $log->user->username
-                ]
+                'user_id'    => $log->user_id,
+                'user'       => $user ? [
+                    'name' => $user->name,
+                    'email' => $user->email,
+                    'username' => $user->username ?? null
+                ] : null
             ];
         });
 
-        $logObligacion = [
-            'insert' => $logObligacionIns[0] ?? null,
-            'update' => $logObligacionMod ?? null
-        ];
+        $payload = array_merge($obligacion->toArray(), [
+            'insert' => $logIns[0] ?? null,
+            'update' => $logUpd ?? null,
+        ]);
 
-        // Convertir el modelo Obligacion a un array
-        //$obligacionArray = $obligacion->toArray(); 
-        $obligacionArray = array_merge($obligacion->toArray(), $logObligacion);
-
-        // Devolver la respuesta JSON
-        return response()->json($obligacionArray);
+        return response()->json($payload);
     }
 
     public function modificar_obligacion(Request $request)
     {
+        $obligacion = Obligacion::find($request->input('obligacion_id'));
+        if (!$obligacion) {
+            return response()->json(['error' => 'La Obligación no existe.'], 404);
+        }
+
+        $this->authorize('update', $obligacion);
+
         try {
-
             DB::beginTransaction();
-            // Convertir fecha_ingreso al formato MySQL (YYYY-MM-DD)
-
-            // Buscar el registro existente por ID
-            $obligacion = Obligacion::find($request->input('obligacion_id'));
-
-            if (!$obligacion) {
-                return response()->json(['error' => 'La Obligacion no existe.'], 404);
-            }
 
             $id_tipo_presentacion = 0;
-            if ($request->input('tiempo_presentacion_mod')) {
-                $id_tipo_presentacion = $request->input('tipo_presentacion_mod');
+            if ($request->filled('tiempo_presentacion_mod')) {
+                $id_tipo_presentacion = (int) $request->input('tipo_presentacion_mod', 0);
             }
 
             $fecha_inicio = $request->input('fecha_inicio_mod');
-            if ($fecha_inicio) {
-                $fecha_inicio = \Carbon\Carbon::createFromFormat('d/m/Y', $fecha_inicio)->format('Y-m-d');
-            } else {
-                $fecha_inicio = null;
-            }
+            $fecha_inicio = $fecha_inicio
+                ? Carbon::createFromFormat('d/m/Y', $fecha_inicio)->format('Y-m-d')
+                : null;
 
             $fecha_presentacion = $request->input('fecha_presentacion_mod');
-            if ($fecha_presentacion) {
-                $fecha_presentacion = \Carbon\Carbon::createFromFormat('d/m/Y', $fecha_presentacion)->format('Y-m-d');
-            } else {
-                $fecha_presentacion = null;
-            }
+            $fecha_presentacion = $fecha_presentacion
+                ? Carbon::createFromFormat('d/m/Y', $fecha_presentacion)->format('Y-m-d')
+                : null;
 
-
-            // Actualizar los campos del registro existente
             $obligacion->update([
-                'obligacion' => strtoupper($request->input('obligacion_mod')),
-                'obligacion_busqueda' => strtoupper($request->input('obligacion_mod')),
-                'id_tiempo_presentacion' => strtoupper($request->input('tiempo_presentacion_mod')),
-                'id_tipo_presentacion' => $id_tipo_presentacion,
-                'fecha_inicio' => $fecha_inicio,
-                'fecha_presentacion' => $fecha_presentacion,
-                'estado' => 1
+                'obligacion'             => strtoupper($request->input('obligacion_mod')),
+                'obligacion_busqueda'    => strtoupper($request->input('obligacion_mod')),
+                'id_tiempo_presentacion' => (int) $request->input('tiempo_presentacion_mod'),
+                'id_tipo_presentacion'   => $id_tipo_presentacion,
+                'fecha_inicio'           => $fecha_inicio,
+                'fecha_presentacion'     => $fecha_presentacion,
+                'estado'                 => 1
             ]);
 
-
-            //return response()->json(['success' => 'Cámara actualizada correctamente'], 200);
-            /*return response()->json(['response' => [
-                'msg' => "Registro modificado",
-                ]
-            ], 201);*/
-
             DB::commit();
-
             return response()->json(['success' => 'Obligación modificada correctamente'], 200);
         } catch (\Illuminate\Database\QueryException $e) {
-
-            Log::error($e);
             DB::rollBack();
-            if ($e->getCode() == 23000) { // Código SQL para violación de restricción única
+            Log::error($e);
+            if ($e->getCode() == 23000) {
                 return response()->json(['error' => 'La Obligación que intenta modificar ya existe en el Sistema.'], 422);
             }
             return response()->json(['error' => 'Error al modificar la Obligación: ' . $e->getMessage()], 500);
         } catch (\Exception $e) {
-
-            Log::error($e);
             DB::rollBack();
+            Log::error($e);
             return response()->json(['error' => 'Error al modificar la Obligación: ' . $e->getMessage()], 500);
         }
     }

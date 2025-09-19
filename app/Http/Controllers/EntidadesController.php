@@ -17,38 +17,46 @@ use App\Models\Obligacion;
 
 class EntidadesController extends Controller
 {
-    //
     public function maestro_entidades()
     {
-        $paises = Pais::orderBy('nombre', 'asc')->pluck('nombre', 'id');
-        $provincias = Provincia::where('id_pais', 57)->orderBy('nombre', 'asc')->pluck('nombre', 'id'); // Provincias de Ecuador
-        $cantones = Canton::where('id_pais', 57)->where('id_provincia', 2)->orderBy('nombre', 'asc')->pluck('nombre', 'id'); // Provincias de Ecuador
+        $this->authorize('viewAny', Entidad::class);
+
+        $paises      = Pais::orderBy('nombre', 'asc')->pluck('nombre', 'id');
+        $provincias  = Provincia::where('id_pais', 57)->orderBy('nombre', 'asc')->pluck('nombre', 'id');
+        $cantones    = Canton::where('id_pais', 57)->where('id_provincia', 2)->orderBy('nombre', 'asc')->pluck('nombre', 'id');
         $tipo_entidad = TipoEntidad::pluck('descripcion', 'id');
 
-        $provinciaDefault = Provincia::find(1); // Obtenemos la provincia con ID = 1
-        if ($provinciaDefault) {
-            $provincias->put($provinciaDefault->id, $provinciaDefault->nombre); // Añadimos al listado
-        }
+        // (opcional) defaults
+        if ($provinciaDefault = Provincia::find(1)) $provincias->put($provinciaDefault->id, $provinciaDefault->nombre);
+        if ($cantonDefault = Canton::find(1))       $cantones->put($cantonDefault->id,   $cantonDefault->nombre);
 
-        $cantonDefault = Canton::find(1); // Obtenemos la provincia con ID = 1
-        if ($cantonDefault) {
-            $cantones->put($cantonDefault->id, $cantonDefault->nombre); // Añadimos al listado
-        }
+        // Permisos (útil si quieres mostrar/ocultar botones en Blade)
+        /** @var \App\Models\User|\Spatie\Permission\Traits\HasRoles $u */
+        $u = auth()->user();
+        $canCrear   = $u->can('Obligaciones Legales - Entidades - Crear');
+        $canEditar  = $u->can('Obligaciones Legales - Entidades - Editar');
+        $canEliminar = $u->can('Obligaciones Legales - Entidades - Eliminar');
 
-        return view('administrador.entidades.maestro_entidades', compact('paises', 'provincias', 'cantones', 'tipo_entidad'));
+        return view(
+            'administrador.entidades.maestro_entidades',
+            compact('paises', 'provincias', 'cantones', 'tipo_entidad', 'canCrear', 'canEditar', 'canEliminar')
+        );
     }
+
 
     public function obtener_listado_entidades(Request $request)
     {
+        $this->authorize('viewAny', Entidad::class);
+
         $columns = [
             0 => 'entidades.id',
             1 => 'entidades.entidad',
             2 => 'tipo_entidad',
             3 => 'entidades.direccion',
-            4 => 'entidades.representante'
+            4 => 'entidades.representante',
         ];
 
-        $query = DB::table('entidades')
+        $q = DB::table('entidades')
             ->join('tipo_entidad', 'tipo_entidad.id', '=', 'entidades.id_tipo_entidad')
             ->select(
                 'entidades.id',
@@ -59,84 +67,77 @@ class EntidadesController extends Controller
                 'entidades.representante',
                 'entidades.created_at'
             )
-            ->where('entidades.estado', 1)
-            ->orderBy('entidades.entidad', 'asc');
+            ->where('entidades.estado', 1);
 
-        // Filtro de localidad 
-
-        // Búsqueda
         if ($search = $request->input('search.value')) {
-            $query->where(function ($query) use ($search) {
-                $query->where('entidades.entidad', 'LIKE', "%{$search}%")
-                    ->orWhere('entidades.representante', 'LIKE', "%{$search}%")
-                    ->orWhere('entidades.direccion', 'LIKE', "%{$search}%");
+            $q->where(function ($q) use ($search) {
+                $q->where('entidades.entidad', 'like', "%{$search}%")
+                    ->orWhere('entidades.representante', 'like', "%{$search}%")
+                    ->orWhere('entidades.direccion', 'like', "%{$search}%");
             });
         }
 
-        $totalFiltered = $query->count();
+        $totalFiltered = (clone $q)->count();
 
         // Orden
-        $orderColumnIndex = $request->input('order.0.column', 0); // Por defecto, columna 0
-        $orderDir = $request->input('order.0.dir', 'asc'); // Por defecto, orden ascendente
-
+        $orderColumnIndex = $request->input('order.0.column', 0);
+        $orderDir = $request->input('order.0.dir', 'asc');
         if (isset($columns[$orderColumnIndex])) {
-            $orderColumn = $columns[$orderColumnIndex];
-            $query->orderBy($orderColumn, $orderDir);
+            $q->orderBy($columns[$orderColumnIndex], $orderDir);
+        } else {
+            $q->orderBy('entidades.entidad', 'asc');
         }
 
         // Paginación
-        $start = $request->input('start') ?? 0;
-        $length = $request->input('length') ?? 10;
-        $query->skip($start)->take($length);
+        $start  = (int)($request->input('start') ?? 0);
+        $length = (int)($request->input('length') ?? 10);
+        $rows = $q->skip($start)->take($length)->get();
 
-        $entidades = $query->get();
+        // Permisos de acción
+        /** @var \App\Models\User|\Spatie\Permission\Traits\HasRoles $u */
+        $u = auth()->user();
+        $canEditar   = $u->can('Obligaciones Legales - Entidades - Editar');
+        $canEliminar = $u->can('Obligaciones Legales - Entidades - Eliminar');
 
-        $data = $entidades->map(function ($entidad) {
-            $boton = "";
+        $data = $rows->map(function ($r) use ($canEditar, $canEliminar) {
+            $btns = '<div class="d-flex justify-content-center align-items-center gap-2">';
+
+            if ($canEditar) {
+                $btns .= '<button type="button" class="btn btn-outline-warning mb-3 btn-sm rounded-pill open-modal" title="Modificar" data-id="' . $r->id . '">&nbsp;<i class="fa fa-pen"></i>&nbsp;</button>';
+            } else {
+                $btns .= '<button type="button" class="btn btn-outline-secondary mb-3 btn-sm rounded-pill" disabled title="Sin permiso">&nbsp;<i class="fa fa-pen"></i>&nbsp;</button>';
+            }
+
+            if ($canEliminar) {
+                $btns .= '<button type="button" class="btn btn-outline-danger btn-sm rounded-pill mb-3 delete-entidad" title="Eliminar" data-id="' . $r->id . '">&nbsp;<i class="fa fa-trash"></i>&nbsp;</button>';
+            } else {
+                $btns .= '<button type="button" class="btn btn-outline-secondary btn-sm rounded-pill mb-3" disabled title="Sin permiso">&nbsp;<i class="fa fa-trash"></i>&nbsp;</button>';
+            }
+
+            $btns .= '</div>';
 
             return [
-                'fecha_ingreso' => $entidad->created_at,
-                'entidad' => $entidad->entidad,
-                'tipo_entidad' => $entidad->tipo_entidad,
-                'direccion' => $entidad->direccion,
-                'representante' => $entidad->representante, 
-                'btn' => '<div class="d-flex justify-content-center align-items-center gap-2">' .
-                            '<button class="btn btn-outline-warning mb-3 btn-sm rounded-pill open-modal" title="Modificar" data-id="' . $entidad->id . '">&nbsp;<i class="fa-solid fa-pencil"></i>&nbsp;</button>' .
-                            '<button class="btn btn-outline-danger btn-sm rounded-pill mb-3 delete-entidad" title="Eliminar" data-id="' . $entidad->id . '">&nbsp;<i class="fa-solid fa-trash"></i>&nbsp;</button>' .
-                          '</div>'
+                'fecha_ingreso' => $r->created_at,
+                'entidad'       => $r->entidad,
+                'tipo_entidad'  => $r->tipo_entidad,
+                'direccion'     => $r->direccion,
+                'representante' => $r->representante,
+                'btn'           => $btns,
             ];
         });
 
-        $json_data = [
-            "draw" => intval($request->input('draw')),
-            "recordsTotal" => DB::table('entidades')->count(),
+        return response()->json([
+            "draw"            => (int)$request->input('draw'),
+            "recordsTotal"    => DB::table('entidades')->where('estado', 1)->count(),
             "recordsFiltered" => $totalFiltered,
-            "data" => $data
-        ];
-
-        return response()->json($json_data);
+            "data"            => $data,
+        ]);
     }
 
-    /*public function checkEntidad(Request $request)
-    {
-        $entidad = $request->input('entidad');
 
-        // Buscar entidades similares 
-
-        $stopWords = ['CAMARA', 'COMERCIO', 'DE']; // Palabras genéricas a excluir
-        $cleanEntidad = str_replace($stopWords, '', strtoupper($entidad));
-
-        $similares = DB::table('entidades')
-            ->select('entidad_busqueda')
-            ->whereRaw("MATCH(entidad_busqueda) AGAINST(? IN BOOLEAN MODE)", [$cleanEntidad])
-            ->pluck('entidad_busqueda');
-
-        return response()->json([
-            'similar' => $similares,
-        ]);
-    }*/
     public function checkEntidad(Request $request)
     {
+        $this->authorize('viewAny', Entidad::class);
         $entidad = strtoupper($request->input('entidad'));
 
         // Lista de palabras genéricas que no queremos comparar
@@ -166,6 +167,7 @@ class EntidadesController extends Controller
 
     public function checkEntidadMod(Request $request)
     {
+        $this->authorize('viewAny', Entidad::class);
         $entidad = strtoupper($request->input('entidad'));
 
         // Lista de palabras genéricas que no queremos comparar
@@ -195,81 +197,59 @@ class EntidadesController extends Controller
 
     public function registrar_entidad(Request $request)
     {
+        $this->authorize('create', Entidad::class);
 
         try {
-
             DB::beginTransaction();
 
-            $pais = 0;
-            $provincia = 0;
-            $canton = 0;
-            if ($request->input('pais')) {
-                $pais = $request->input('pais');
-            }
-            if ($request->input('provincia')) {
-                $provincia = $request->input('provincia');
-            }
-            if ($request->input('canton')) {
-                $canton = $request->input('canton');
-            }
-            // Crear registro en la base de datos
-            $camara = Entidad::create([
-                'ruc' => strtoupper($request->input('ruc')),
-                'entidad' => strtoupper($request->input('entidad')),
-                'entidad_busqueda' => strtoupper($request->input('entidad')),
-                'id_tipo_entidad' => strtoupper($request->input('tipo_entidad')),
-                'alcance' => strtoupper($request->input('alcance')),
-                'direccion' => strtoupper($request->input('direccion')),
-                'telefono' => strtoupper($request->input('telefono')),
-                'representante' => strtoupper($request->input('representante')),
+            $pais = $request->integer('pais', 0);
+            $provincia = $request->integer('provincia', 0);
+            $canton = $request->integer('canton', 0);
+
+            Entidad::create([
+                'ruc'                    => strtoupper($request->input('ruc')),
+                'entidad'                => strtoupper($request->input('entidad')),
+                'entidad_busqueda'       => strtoupper($request->input('entidad')),
+                'id_tipo_entidad'        => (int)$request->input('tipo_entidad'),
+                'alcance'                => (int)$request->input('alcance'),
+                'direccion'              => strtoupper($request->input('direccion')),
+                'telefono'               => strtoupper($request->input('telefono')),
+                'representante'          => strtoupper($request->input('representante')),
                 'telefono_representante' => strtoupper($request->input('telefono_representante')),
-                'id_pais' => strtoupper($pais),
-                'id_provincia' => strtoupper($provincia),
-                'id_canton' => strtoupper($canton),
-                'estado' => 1
+                'id_pais'                => $pais,
+                'id_provincia'           => $provincia,
+                'id_canton'              => $canton,
+                'estado'                 => 1,
             ]);
 
             DB::commit();
-
             return response()->json(['success' => 'Entidad registrada correctamente'], 200);
         } catch (\Illuminate\Database\QueryException $e) {
-
-            Log::error($e);
             DB::rollBack();
-            if ($e->getCode() == 23000) { // Código SQL para violación de restricción única
+            if ($e->getCode() == 23000) {
                 return response()->json(['error' => 'El RUC o nombre de Entidad ingresado ya existe en el Sistema.'], 422);
             }
-            return response()->json(['error' => 'Error al registrar la cámara: ' . $e->getMessage()], 500);
+            return response()->json(['error' => 'Error al registrar la Entidad: ' . $e->getMessage()], 500);
         } catch (\Exception $e) {
-
-            Log::error($e);
             DB::rollBack();
-            return response()->json(['error' => 'Error al registrar la cámara: ' . $e->getMessage()], 500);
+            return response()->json(['error' => 'Error al registrar la Entidad: ' . $e->getMessage()], 500);
         }
     }
 
     public function eliminar_entidad($id)
     {
+        $entidad = Entidad::find($id);
+        if (!$entidad) return response()->json(['error' => 'Entidad no encontrada'], 404);
+
+        $this->authorize('delete', $entidad);
+
         try {
-
             DB::beginTransaction();
-            //$colaborador = Colaborador::find($id);
-            $entidad = Entidad::where('id', $id)->first();
-
-
-            if (!$entidad) {
-                return response()->json(['error' => 'Entidad no encontrada'], 404);
-            }
-
-            // Cambiar el valor del campo 'activo' a 0
             $entidad->estado = 0;
             $entidad->save();
-
             DB::commit();
-
             return response()->json(['success' => 'Entidad eliminada correctamente']);
         } catch (\Exception $e) {
-            Log::error($e);
             DB::rollBack();
             return response()->json(['error' => 'Error al eliminar la Entidad: ' . $e->getMessage()], 500);
         }
@@ -277,12 +257,13 @@ class EntidadesController extends Controller
 
     public function detalle_entidad($id)
     {
-        // Buscar la cámara por ID
         $entidad = Entidad::find($id);
 
         if (!$entidad) {
             return response()->json(['error' => 'Registro no encontrado'], 404);
         }
+
+        $this->authorize('view', $entidad);
 
         $logEntidadIns = LogActivity::with('user')->where('record_id', $id)->where('table_name', 'entidades')->where('action', 'insert')->get();
         $logEntidadMod = LogActivity::with('user')->where('record_id', $id)->where('table_name', 'entidades')->where('action', 'update')->get();
@@ -325,68 +306,43 @@ class EntidadesController extends Controller
 
     public function modificar_entidad(Request $request)
     {
+        $entidad = Entidad::find($request->input('entidad_id'));
+        if (!$entidad) return response()->json(['error' => 'La entidad no existe.'], 404);
+
+        $this->authorize('update', $entidad);
+
         try {
-
             DB::beginTransaction();
-            // Convertir fecha_ingreso al formato MySQL (YYYY-MM-DD)
 
-            // Buscar el registro existente por ID
-            $entidad = Entidad::find($request->input('entidad_id'));
+            $pais = (int)$request->input('pais_mod', 0);
+            $provincia = (int)$request->input('provincia_mod', 0);
+            $canton = (int)$request->input('canton_mod', 0);
 
-            if (!$entidad) {
-                return response()->json(['error' => 'La entidad no existe.'], 404);
-            }
-
-            $pais = 0;
-            $provincia = 0;
-            $canton = 0;
-            if ($request->input('pais_mod')) {
-                $pais = $request->input('pais_mod');
-            }
-            if ($request->input('provincia_mod')) {
-                $provincia = $request->input('provincia_mod');
-            }
-            if ($request->input('canton_mod')) {
-                $canton = $request->input('canton_mod');
-            }
-
-            // Actualizar los campos del registro existente
             $entidad->update([
-                'ruc' => strtoupper($request->input('ruc_mod')),
-                'entidad' => strtoupper($request->input('entidad_mod')),
-                'entidad_busqueda' => strtoupper($request->input('entidad_mod')),
-                'id_tipo_entidad' => strtoupper($request->input('tipo_entidad_mod')),
-                'alcance' => strtoupper($request->input('alcance_mod')),
-                'direccion' => strtoupper($request->input('direccion_mod')),
-                'telefono' => strtoupper($request->input('telefono_mod')),
-                'representante' => strtoupper($request->input('representante_mod')),
+                'ruc'                    => strtoupper($request->input('ruc_mod')),
+                'entidad'                => strtoupper($request->input('entidad_mod')),
+                'entidad_busqueda'       => strtoupper($request->input('entidad_mod')),
+                'id_tipo_entidad'        => (int)$request->input('tipo_entidad_mod'),
+                'alcance'                => (int)$request->input('alcance_mod'),
+                'direccion'              => strtoupper($request->input('direccion_mod')),
+                'telefono'               => strtoupper($request->input('telefono_mod')),
+                'representante'          => strtoupper($request->input('representante_mod')),
                 'telefono_representante' => strtoupper($request->input('telefono_representante_mod')),
-                'id_pais' => strtoupper($pais),
-                'id_provincia' => strtoupper($provincia),
-                'id_canton' => strtoupper($canton),
-                'estado' => 1
+                'id_pais'                => $pais,
+                'id_provincia'           => $provincia,
+                'id_canton'              => $canton,
+                'estado'                 => 1,
             ]);
-
-
-            //return response()->json(['success' => 'Cámara actualizada correctamente'], 200);
-            /*return response()->json(['response' => [
-                'msg' => "Registro modificado",
-                ]
-            ], 201);*/
 
             DB::commit();
             return response()->json(['success' => 'Entidad modificada correctamente'], 200);
         } catch (\Illuminate\Database\QueryException $e) {
-
-            Log::error($e);
             DB::rollBack();
-            if ($e->getCode() == 23000) { // Código SQL para violación de restricción única
+            if ($e->getCode() == 23000) {
                 return response()->json(['error' => 'El RUC o nombre de Entidad que intenta modificar ya existe en el Sistema.'], 422);
             }
             return response()->json(['error' => 'Error al modificar la Entidad: ' . $e->getMessage()], 500);
         } catch (\Exception $e) {
-
-            Log::error($e);
             DB::rollBack();
             return response()->json(['error' => 'Error al modificar la Entidad: ' . $e->getMessage()], 500);
         }

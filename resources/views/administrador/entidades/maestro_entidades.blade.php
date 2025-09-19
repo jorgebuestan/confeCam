@@ -21,7 +21,6 @@
         }
 
         /* Contenedor de elementos seleccionados */
-        /* Contenedor de elementos seleccionados */
         .selected-items {
             margin-top: 20px;
             padding: 10px;
@@ -52,11 +51,15 @@
         .selected-items .badge .remove-item:hover {
             color: #ff0000;
         }
+
+        /* Estilo para deshabilitar botones */
+        .no-pointer {
+            pointer-events: none;
+            cursor: not-allowed;
+            background-color: #eee !important;
+        }
     </style>
 
-    {{-- <script src="https://code.jquery.com/jquery-3.6.0.min.js"></script> --}}
-    {{-- <script src="https://code.jquery.com/ui/1.12.1/jquery-ui.min.js"></script>
-    <script src="https://code.jquery.com/ui/1.12.1/i18n/datepicker-es.js"></script> --}}
 
     <div class="container">
         <div class="row">
@@ -85,9 +88,10 @@
                             <div class="col-md-6">
                                 <div class="row">
                                     <div class="col-md-12">
-                                        <button class="btn btn-primary mb-3" data-toggle="modal"
-                                            data-target="#ModalEntidad">Agregar Nuevo Registro</button>
-                                        <!-- <button id="abrirModal" class="btn btn-primary mb-3">Agregar Nuevo Registro</button> -->
+                                        @can('Obligaciones Legales - Entidades - Crear')
+                                            <button class="btn btn-primary mb-3" data-toggle="modal"
+                                                data-target="#ModalEntidad">Agregar Nuevo Registro</button>
+                                        @endcan
                                     </div>
                                 </div>
                             </div>
@@ -99,7 +103,12 @@
                                         <h2 class="card-title">Listado de Entidades creadas</h2>
                                     </header>
                                     <div class="card-body overflow-x-auto max-w-full">
-                                        <table class="table table-bordered table-striped mb-0" id="dataTable">
+                                        <table class="table table-bordered table-striped mb-0" id="dataTable"
+                                            data-url-rows="{{ route('admin.entidades.rows') }}"
+                                            data-url-detalle-base="{{ route('admin.entidades.detalle', ['id' => '__ID__']) }}"
+                                            data-url-eliminar-base="{{ route('admin.entidades.eliminar', ['id' => '__ID__']) }}"
+                                            data-url-registrar="{{ route('admin.entidades.registrar') }}"
+                                            data-url-modificar="{{ route('admin.entidades.modificar') }}">
                                             <thead>
                                                 <tr>
                                                     <th>Fecha de Ingreso</th>
@@ -116,15 +125,13 @@
                             </div>
                         </div>
                     </div>
+                </section>
             </div>
-            </section>
         </div>
     </div>
-    </div>
-    <div class="container">
-        <!-- Modal -->
 
-        <!-- Jbuestan Modales -->
+    <!-- Modal -->
+    <div class="container">
         <form enctype="multipart/form-data" class="modal fade" id="ModalEntidad" tabindex="-1"
             aria-labelledby="ModalEntidadLabel" aria-hidden="true">
             @csrf
@@ -132,9 +139,6 @@
                 <div class="modal-content">
                     <div class="modal-header">
                         <h5 class="modal-title" id="ModalEntidadLabel"><b>Agregar una nueva Entidad</b></h5>
-                        <!-- <button type="button" class="close" data-dismiss="modal" aria-label="Close">
-                                                                                                                                            <span aria-hidden="true">&times;</span>
-                                                                                                                                        </button> -->
                     </div>
                     <div class="modal-body">
                         <div class="form-group">
@@ -151,7 +155,7 @@
                                 </div>
                                 <div class="col-md-4">
                                     <input type="text" class="form-control" name="ruc" id="ruc"
-                                        placeholder="Ruc">
+                                        placeholder="Ruc" maxlength="13" pattern="\d{13}" inputmode="numeric">
                                     <div id="error-ruc" style="color: red; display: none;">El RUC debe tener 13 dígitos.
                                     </div>
                                 </div>
@@ -165,7 +169,7 @@
                                 </div>
                                 <div class="col-md-4">
                                     <select id="tipo_entidad" name="tipo_entidad" class="form-control populate">
-                                        <option value=-1>Seleccionar</option>
+                                        <option value="">Seleccionar</option>
                                         @foreach ($tipo_entidad as $id => $nombre)
                                             <option value={{ $id }}>
                                                 {{ $nombre }}
@@ -234,7 +238,7 @@
                                 </div>
                                 <div class="col-md-4">
                                     <select id="pais" name="pais" class="form-control populate">
-                                        <option value=-1>Seleccionar</option>
+                                        <option value="">Seleccionar</option>
                                         @foreach ($paises as $id => $nombre)
                                             <option value={{ $id }} {{ $id == 57 ? 'selected' : '' }}>
                                                 {{ $nombre }}
@@ -247,7 +251,7 @@
                                 </div>
                                 <div class="col-md-4">
                                     <select id="provincia" name="provincia" class="form-control populate">
-                                        <option value=-1>Seleccionar</option>
+                                        <option value="">Seleccionar</option>
                                         @foreach ($provincias as $id => $nombre)
                                             <option value={{ $id }} {{ $id == 2 ? 'selected' : '' }}>
                                                 {{ $nombre }}
@@ -265,7 +269,7 @@
                                 </div>
                                 <div class="col-md-4">
                                     <select id="canton" name="canton" class="form-control populate">
-                                        <option value=-1 selected>Seleccionar</option>
+                                        <option value="" selected>Seleccionar</option>
                                         @foreach ($cantones as $id => $nombre)
                                             <option value={{ $id }} {{ $id == 2 ? 'selected' : '' }}>
                                                 {{ $nombre }}
@@ -276,6 +280,7 @@
                                 <div class="col-md-2">
                                     &nbsp;
                                 </div>
+                                <small id="geoHelp" class="text-muted d-none"></small>
                                 <div class="col-md-4">
                                     &nbsp;
                                 </div>
@@ -287,7 +292,6 @@
                     </div>
                     <div class="modal-footer">
                         <button type="button" class="btn btn-secondary" data-dismiss="modal">Cerrar</button>&nbsp;
-                        <!-- <button type="button" class="btn btn-secondary cerrar-modal">Cerrar</button> -->
                         <button type="button" class="btn btn-primary" id="btn-register-entidad">Guardar</button>
                     </div>
                 </div>
@@ -322,7 +326,7 @@
                                 </div>
                                 <div class="col-md-4">
                                     <input type="text" class="form-control" name="ruc_mod" id="ruc_mod"
-                                        placeholder="Ruc">
+                                        placeholder="Ruc" maxlength="13" pattern="\d{13}" inputmode="numeric">
                                     <div id="error-ruc-mod" style="color: red; display: none;">El RUC debe tener 13
                                         dígitos.</div>
                                 </div>
@@ -336,7 +340,7 @@
                                 </div>
                                 <div class="col-md-4">
                                     <select id="tipo_entidad_mod" name="tipo_entidad_mod" class="form-control populate">
-                                        <option value=-1>Seleccionar</option>
+                                        <option value="">Seleccionar</option>
                                         @foreach ($tipo_entidad as $id => $nombre)
                                             <option value={{ $id }}>
                                                 {{ $nombre }}
@@ -405,7 +409,7 @@
                                 </div>
                                 <div class="col-md-4">
                                     <select id="pais_mod" name="pais_mod" class="form-control populate">
-                                        <option value=-1>Seleccionar</option>
+                                        <option value="">Seleccionar</option>
                                         @foreach ($paises as $id => $nombre)
                                             <option value={{ $id }} {{ $id == 57 ? 'selected' : '' }}>
                                                 {{ $nombre }}
@@ -418,7 +422,7 @@
                                 </div>
                                 <div class="col-md-4">
                                     <select id="provincia_mod" name="provincia_mod" class="form-control populate">
-                                        <option value=-1>Seleccionar</option>
+                                        <option value="">Seleccionar</option>
                                         @foreach ($provincias as $id => $nombre)
                                             <option value={{ $id }} {{ $id == 2 ? 'selected' : '' }}>
                                                 {{ $nombre }}
@@ -436,7 +440,7 @@
                                 </div>
                                 <div class="col-md-4">
                                     <select id="canton_mod" name="canton_mod" class="form-control populate">
-                                        <option value=-1 selected>Seleccionar</option>
+                                        <option value="" selected>Seleccionar</option>
                                         @foreach ($cantones as $id => $nombre)
                                             <option value={{ $id }} {{ $id == 2 ? 'selected' : '' }}>
                                                 {{ $nombre }}
@@ -447,6 +451,7 @@
                                 <div class="col-md-2">
                                     &nbsp;
                                 </div>
+                                <small id="geoHelp_mod" class="text-muted d-none"></small>
                                 <div class="col-md-4">
                                     &nbsp;
                                 </div>
@@ -459,7 +464,6 @@
                     <div class="modal-footer">
                         <button type="button" class="btn btn-secondary" id="btn-close"
                             data-dismiss="modal">Cerrar</button>&nbsp;
-                        <!-- <button type="button" class="btn btn-secondary" data-dismiss="modal">Cerrar</button> -->
                         <button type="button" class="btn btn-primary" id="btn-modificar-entidad">Guardar
                             Cambios</button>
                     </div>
@@ -477,48 +481,158 @@
         </div>
     </div>
 
+    <!-- jQuery (una sola vez y versión completa) -->
+    <script src="https://code.jquery.com/jquery-3.6.0.min.js"></script>
 
-
-    <script src="https://code.jquery.com/jquery-3.5.1.slim.min.js"></script>
+    <!-- Bootstrap JS -->
     <script src="https://cdn.jsdelivr.net/npm/bootstrap@4.5.3/dist/js/bootstrap.bundle.min.js"></script>
 
-    <script src="https://code.jquery.com/jquery-1.11.1.min.js"></script>
+    <!-- SweetAlert2 (está bien así) -->
     <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
+
+    <!-- Select2 -->
+    <link href="https://cdn.jsdelivr.net/npm/select2@4.0.13/dist/css/select2.min.css" rel="stylesheet" />
+    <script src="https://cdn.jsdelivr.net/npm/select2@4.0.13/dist/js/select2.min.js"></script>
 
 
     <script>
         $(document).ready(function() {
             let entidad_selected = null;
+
+            const DEFAULT_PAIS = '57';
+            const CSRF = $('meta[name="csrf-token"]').attr('content');
+
+            // Rutas desde data-atributos de la tabla
+            const $DT = $('#dataTable');
+            const URL_ROWS = $DT.data('url-rows');
+            const URL_DETALLE_BASE = $DT.data('url-detalle-base'); // .../detalle/__ID__
+            const URL_ELIMINAR_BASE = $DT.data('url-eliminar-base'); // .../eliminar/__ID__
+            const URL_REGISTRAR = $DT.data('url-registrar');
+            const URL_MODIFICAR = $DT.data('url-modificar');
+
+            // Checks de similitud (las exponemos directo con Blade)
+            const URL_CHECK = "{{ route('admin.entidades.check') }}";
+            const URL_CHECK_MOD = "{{ route('admin.entidades.check.mod') }}";
+
+            const urlWithId = (base, id) => String(base).replace('__ID__', id);
+
+            /* ========== Select2 en ambos modales ========== */
+            function initSelect2() {
+                // Crear
+                $('#tipo_entidad').select2({
+                    width: '100%',
+                    placeholder: 'Seleccionar',
+                    allowClear: true,
+                    dropdownParent: $('#ModalEntidad')
+                });
+                $('#alcance').select2({
+                    width: '100%',
+                    placeholder: 'Seleccionar',
+                    allowClear: true,
+                    dropdownParent: $('#ModalEntidad')
+                });
+                $('#pais').select2({
+                    width: '100%',
+                    placeholder: 'Seleccionar',
+                    allowClear: true,
+                    dropdownParent: $('#ModalEntidad')
+                });
+                $('#provincia').select2({
+                    width: '100%',
+                    placeholder: 'Seleccionar',
+                    allowClear: true,
+                    dropdownParent: $('#ModalEntidad')
+                });
+                $('#canton').select2({
+                    width: '100%',
+                    placeholder: 'Seleccionar',
+                    allowClear: true,
+                    dropdownParent: $('#ModalEntidad')
+                });
+
+                // Modificar
+                $('#tipo_entidad_mod').select2({
+                    width: '100%',
+                    placeholder: 'Seleccionar',
+                    allowClear: true,
+                    dropdownParent: $('#ModalModificarEntidad')
+                });
+                $('#alcance_mod').select2({
+                    width: '100%',
+                    placeholder: 'Seleccionar',
+                    allowClear: true,
+                    dropdownParent: $('#ModalModificarEntidad')
+                });
+                $('#pais_mod').select2({
+                    width: '100%',
+                    placeholder: 'Seleccionar',
+                    allowClear: true,
+                    dropdownParent: $('#ModalModificarEntidad')
+                });
+                $('#provincia_mod').select2({
+                    width: '100%',
+                    placeholder: 'Seleccionar',
+                    allowClear: true,
+                    dropdownParent: $('#ModalModificarEntidad')
+                });
+                $('#canton_mod').select2({
+                    width: '100%',
+                    placeholder: 'Seleccionar',
+                    allowClear: true,
+                    dropdownParent: $('#ModalModificarEntidad')
+                });
+            }
+            initSelect2();
+
+            /* ========== Helpers UX (activar/desactivar geográficos) ========== */
+            function disableGeoCreate(disable, msg) {
+                const $geo = $('#pais, #provincia, #canton');
+                $geo.prop('disabled', disable).toggleClass('no-pointer', disable).trigger('change.select2');
+                $('#geoHelp').toggleClass('d-none', !disable).text(disable ? (msg ||
+                    'Estos campos no aplican para alcance general.') : '');
+                if (disable) {
+                    $('#pais, #provincia, #canton').val('').trigger('change');
+                }
+            }
+
+            function disableGeoMod(disable, msg) {
+                const $geo = $('#pais_mod, #provincia_mod, #canton_mod');
+                $geo.prop('disabled', disable).toggleClass('no-pointer', disable).trigger('change.select2');
+                $('#geoHelp_mod').toggleClass('d-none', !disable).text(disable ? (msg ||
+                    'Estos campos no aplican para alcance general.') : '');
+                if (disable) {
+                    $('#pais_mod, #provincia_mod, #canton_mod').val('').trigger('change');
+                }
+            }
+
             Swal.fire({
                 title: 'Cargando',
                 text: 'Por favor espere',
                 icon: 'info',
                 allowOutsideClick: false,
-                didOpen: () => {
-                    Swal.showLoading()
-                }
+                didOpen: () => Swal.showLoading()
             });
 
-            var table = $('#dataTable').DataTable({
+            const table = $DT.DataTable({
                 destroy: true,
                 processing: true,
                 serverSide: true,
                 ajax: {
-                    url: "{{ route('admin.obtener_listado_entidades') }}",
+                    url: URL_ROWS,
                     type: "GET",
                     data: function(d) {
                         d.start = d.start || 0;
                         d.length = d.length || 10;
-                        d.id_camara = $('#camara').val(); // Enviar el valor de localidad seleccionada
+                        // No hay filtros por cámara aquí; dejamos limpio
                     },
                     error: function(error) {
                         console.error("Error al cargar los datos: ", error);
                     },
-                    complete: function(response) {
+                    complete: function() {
                         Swal.close();
                     },
                 },
-                pageLength: 10, // Establece el número de registros por página
+                pageLength: 10,
                 columns: [{
                         data: 'fecha_ingreso',
                         width: '15%'
@@ -547,285 +661,97 @@
                 order: [
                     [0, "asc"]
                 ],
-                createdRow: function(row, data, dataIndex) {
-                    var td = $(row).find(".truncate");
-                    td.attr("title", td.text());
-
-                    var td2 = $(row).find(".truncate2");
-                    td2.attr("title", td2.text());
-                }
-            });
-
-            //Manejo de Upercase 
-            $('#entidad').on('input', function() {
-                // Convierte el valor del campo a mayúsculas
-                $(this).val($(this).val().toUpperCase());
-            });
-
-            $('#direccion').on('input', function() {
-                // Convierte el valor del campo a mayúsculas
-                $(this).val($(this).val().toUpperCase());
-            });
-
-            /*$('#telefono').on('input', function() {
-                // Convierte el valor del campo a mayúsculas
-                $(this).val($(this).val().toUpperCase());
-            });*/
-
-            $('#telefono').on('input', function() {
-                let value = $(this).val();
-                // Eliminar todos los caracteres no numéricos excepto el guion
-                value = value.replace(/[^0-9]/g, '');
-                
-                // Limitar el campo a un máximo de 11 caracteres (10 dígitos + 1 guion)
-                if (value.length > 11) {
-                    value = value.slice(0, 11);
-                }
-                $(this).val(value);
-            });
-
-            $('#representante').on('input', function() {
-                // Convierte el valor del campo a mayúsculas
-                $(this).val($(this).val().toUpperCase());
-            });
-
-            /*$('#telefono_representante').on('input', function() {
-                // Convierte el valor del campo a mayúsculas
-                $(this).val($(this).val().toUpperCase());
-            });*/
-
-            $('#telefono_representante').on('input', function() {
-                let value = $(this).val();
-                // Eliminar todos los caracteres no numéricos excepto el guion
-                value = value.replace(/[^0-9]/g, '');
-                
-                // Limitar el campo a un máximo de 11 caracteres (10 dígitos + 1 guion)
-                if (value.length > 11) {
-                    value = value.slice(0, 11);
-                }
-                $(this).val(value);
-            });
-
-            $('#entidad_mod').on('input', function() {
-                // Convierte el valor del campo a mayúsculas
-                $(this).val($(this).val().toUpperCase());
-            });
-
-            $('#direccion_mod').on('input', function() {
-                // Convierte el valor del campo a mayúsculas
-                $(this).val($(this).val().toUpperCase());
-            });
-
-            /*$('#telefono_mod').on('input', function() {
-                // Convierte el valor del campo a mayúsculas
-                $(this).val($(this).val().toUpperCase());
-            });*/
-
-            $('#telefono_mod').on('input', function() {
-                let value = $(this).val();
-                // Eliminar todos los caracteres no numéricos excepto el guion
-                value = value.replace(/[^0-9]/g, '');
-                
-                // Limitar el campo a un máximo de 11 caracteres (10 dígitos + 1 guion)
-                if (value.length > 11) {
-                    value = value.slice(0, 11);
-                }
-                $(this).val(value);
-            });
-
-            $('#representante_mod').on('input', function() {
-                // Convierte el valor del campo a mayúsculas
-                $(this).val($(this).val().toUpperCase());
-            });
-
-            /*$('#telefono_representante_mod').on('input', function() {
-                // Convierte el valor del campo a mayúsculas
-                $(this).val($(this).val().toUpperCase());
-            });*/
-
-            $('#telefono_representante_mod').on('input', function() {
-                let value = $(this).val();
-                // Eliminar todos los caracteres no numéricos excepto el guion
-                value = value.replace(/[^0-9]/g, '');
-                
-                // Limitar el campo a un máximo de 11 caracteres (10 dígitos + 1 guion)
-                if (value.length > 11) {
-                    value = value.slice(0, 11);
-                }
-                $(this).val(value);
-            });
-
-
-            // Escucha el cambio en el select tipo_entidad
-            $('#alcance').change(function() {
-                // Obtén el valor seleccionado
-                const tipoEntidad = $(this).val();
-
-                // Deshabilitar o habilitar los selects según el valor
-                if (tipoEntidad === '1') { // General
-                    $('#pais, #provincia, #canton').prop('disabled', true);
-                    $('#pais').val('-1')
-                        .change(); // Llamamos a .change() para disparar eventos asociados si los hay
-                    $('#provincia').val('-1').change();
-                    $('#canton').val('-1').change();
-                } else if (tipoEntidad === '2') { // Local
-                    $('#pais, #provincia, #canton').prop('disabled', false);
-                    // Seleccionar automáticamente el valor '1' en el combo de país
-                    $('#pais').val('-1')
-                        .change(); // Llamamos a .change() para disparar eventos asociados si los hay
-                    $('#provincia').val('-1').change();
-                    $('#canton').val('-1').change();
-                } else {
-                    // Si no se selecciona una opción válida, deshabilitamos los campos por defecto
-                    $('#pais, #provincia, #canton').prop('disabled', true);
-                    $('#pais').val('-1')
-                        .change(); // Llamamos a .change() para disparar eventos asociados si los hay
-                    $('#provincia').val('-1').change();
-                    $('#canton').val('-1').change();
-                }
-            });
-
-            $('#alcance_mod').change(function() {
-                // Obtén el valor seleccionado
-                const tipoEntidad = $(this).val();
-
-                // Deshabilitar o habilitar los selects según el valor
-                if (tipoEntidad === '1') { // General
-                    $('#pais_mod, #provincia_mod, #canton_mod').prop('disabled', true);
-                    $('#pais_mod').val('-1')
-                        .change(); // Llamamos a .change() para disparar eventos asociados si los hay
-                    $('#provincia_mod').val('-1').change();
-                    $('#canton_mod').val('-1').change();
-                } else if (tipoEntidad === '2') { // Local
-                    $('#pais_mod, #provincia_mod, #canton_mod').prop('disabled', false);
-                    // Seleccionar automáticamente el valor '1' en el combo de país
-                    $('#pais_mod').val('-1')
-                        .change(); // Llamamos a .change() para disparar eventos asociados si los hay
-                    $('#provincia_mod').val('-1').change();
-                    $('#canton_mod').val('-1').change();
-                } else {
-                    // Si no se selecciona una opción válida, deshabilitamos los campos por defecto
-                    $('#pais_mod, #provincia_mod, #canton_mod').prop('disabled', true);
-                    $('#pais_mod').val('-1')
-                        .change(); // Llamamos a .change() para disparar eventos asociados si los hay
-                    $('#provincia_mod').val('-1').change();
-                    $('#canton_mod').val('-1').change();
-                }
-            });
-
-            // Inicializar los selects deshabilitados por defecto
-            $('#pais, #provincia, #canton').prop('disabled', true);
-
-            // Validar campo RUC
-            $("#ruc").on("input", function() {
-                var ruc = $(this).val();
-                if (/^\d{13}$/.test(ruc)) { // Si tiene exactamente 13 dígitos
-                    $("#error-ruc").hide(); // Ocultar error
-                } else {
-                    $("#error-ruc").show(); // Mostrar error
-                }
-            });
-
-            $("#ruc_mod").on("input", function() {
-                var ruc = $(this).val();
-                if (/^\d{13}$/.test(ruc)) { // Si tiene exactamente 13 dígitos
-                    $("#error-ruc-mod").hide(); // Ocultar error
-                } else {
-                    $("#error-ruc-mod").show(); // Mostrar error
-                }
-            });
-
-            /*$("#btn-register-entidad").click(function() { 
-
-                    if ($('#entidad').val() == "") {
-                        alert('Debe ingresar el nombre de la Entidad'); 
-                        $('#entidad').focus();
-                        return;
-                    }
-
-                    if (!/^\d{13}$/.test($('#ruc').val())) { 
-                        $("#error-ruc").show();
-                        alert('El RUC debe tener 13 dígitos'); 
-                        $('#ruc').focus();
-                        return;
-                    }
-
-                    if ($('#tipo_entidad').val() == "-1") {
-                        alert('Debe seleccionar la Clase de Entidad'); 
-                        $('#entidad').focus();
-                        return;
-                    }
-
-                    if ($('#alcance').val() == "-1") {
-                        alert('Debe seleccionar un alcance para la Entidad'); 
-                        $('#entidad').focus();
-                        return;
-                    }
-
-                    if ($('#direccion').val() == "") {
-                        alert('Debe ingresar la Dirección de la Entidad'); 
-                        $('#direccion').focus();
-                        return;
-                    }
-
-                    if ($('#telefono').val() == "") {
-                        alert('Debe ingresar el Teléfono de la Entidad'); 
-                        $('#telefono').focus();
-                        return;
-                    }
-
-                    if ($('#alcance').val() == "2") {
-
-                        if ($('#pais').val() == "-1" || $('#provincia').val() == "-1" || $('#canton').val() == "-1"){
-                            alert('Si seleccinó que alcance de la Entidad es local, debe seleccionar Pais, Provincia y Cantón');  
-                            return;
-                        } 
-                    }   
-             
-                    //alert('Fin de validaciones');return;
-
-                    var formData = new FormData(document.getElementById("ModalEntidad"));
-                    $('#carga').show();
-
-                    $.ajax({
-                        url: "{{ route('admin.registrar_entidad') }}",
-                        type: "POST",
-                        data: formData,
-                        dataType: "json",
-                        cache: false,
-                        contentType: false,
-                        processData: false
-                    }).done(function(res){
-                        $('#carga').hide(); 
-                        alert(res.success); // Mostrar el mensaje de éxito en un alert
-                        location.reload(); // Recargar la página
-                    }).fail(function(res){
-                        $('#carga').hide(); 
-
-                        if (res.status === 422) {
-                            // Mostrar mensaje de error de validación
-                            let errors = res.responseJSON;
-                            if (errors.error) {
-                                alert(errors.error);
-                            }
-                        } else {
-                            // Mostrar mensaje genérico si no se recibió un error específico
-                            alert("Ocurrió un error al registrar la cámara.");
-                        }
-
-                        console.log(res.responseText); // Muestra el error completo en la consola para depuración
+                createdRow: function(row) {
+                    $(row).find(".truncate, .truncate2").each(function() {
+                        $(this).attr("title", $(this).text());
                     });
-                });*/
-
-            $('#btn-close').on('click', function() {
-                // Aquí puedes añadir la lógica para enviar el formulario modificado
-                $('#ModalModificarEntidad').modal('hide'); // Cerrar el modal después de guardar
+                }
             });
 
-            $("#btn-register-entidad").click(function() {
+            /* ========================
+               Helpers de UI/validación
+               ======================== */
+            const toUpperLive = (sel) => $(sel).on('input', function() {
+                $(this).val($(this).val().toUpperCase());
+            });
 
-                if ($('#entidad').val() == "") {
-                    //alert('Debe ingresar el nombre de la Entidad'); ModalEntidad
+            toUpperLive('#entidad');
+            toUpperLive('#direccion');
+            toUpperLive('#representante');
+            toUpperLive('#entidad_mod');
+            toUpperLive('#direccion_mod');
+            toUpperLive('#representante_mod');
+
+            const numericPhone = (sel) => $(sel).on('input', function() {
+                let v = $(this).val().replace(/[^0-9]/g, '');
+                if (v.length > 11) v = v.slice(0, 11);
+                $(this).val(v);
+            });
+
+            numericPhone('#telefono');
+            numericPhone('#telefono_representante');
+            numericPhone('#telefono_mod');
+            numericPhone('#telefono_representante_mod');
+
+            // Alcance: habilita/inhabilita País/Provincia/Cantón
+            $('#alcance').on('change', function() {
+                const v = $(this).val(); // "", "1"(GENERAL), "2"(LOCAL)
+                if (v === '1') {
+                    disableGeoCreate(true, 'Para alcance GENERAL no se requiere País/Provincia/Cantón.');
+                } else if (v === '2') {
+                    disableGeoCreate(false, '');
+                    // país por defecto para cargar provincias
+                    $('#pais').val(DEFAULT_PAIS).trigger('change');
+                } else {
+                    disableGeoCreate(true);
+                }
+            });
+
+            $('#alcance_mod').on('change', function() {
+                const v = $(this).val();
+                if (v === '1') {
+                    disableGeoMod(true, 'Para alcance GENERAL no se requiere País/Provincia/Cantón.');
+                } else if (v === '2') {
+                    disableGeoMod(false, '');
+                    if (!$('#pais_mod').val()) {
+                        $('#pais_mod').val(DEFAULT_PAIS).trigger('change');
+                    }
+                } else {
+                    disableGeoMod(true);
+                }
+            });
+
+            // Validación simple de RUC (cliente)
+            $("#ruc").on("input", function() {
+                const ok = /^\d{13}$/.test($(this).val());
+                $("#error-ruc").toggle(!ok);
+            });
+            $("#ruc_mod").on("input", function() {
+                const ok = /^\d{13}$/.test($(this).val());
+                $("#error-ruc-mod").toggle(!ok);
+            });
+
+            /* ========================
+               Abrir modal crear
+               ======================== */
+
+            // Estado inicial al abrir "Crear"
+            $('#ModalEntidad').on('show.bs.modal', function() {
+                $('#alcance').val('').trigger('change'); // sin selección
+                disableGeoCreate(true); // bloquea País/Prov/Cantón + help
+            });
+
+            // Cerrar modal editar
+            $('#btn-close').on('click', function() {
+                $('#ModalModificarEntidad').modal('hide');
+            });
+
+            /* ========================
+               Registrar Entidad
+               ======================== */
+            $("#btn-register-entidad").click(function() {
+                // Validaciones rápidas
+                if (!$('#entidad').val()) {
                     Swal.fire({
                         target: document.getElementById('ModalEntidad'),
                         icon: 'error',
@@ -837,10 +763,8 @@
                     $('#entidad').focus();
                     return;
                 }
-
                 if (!/^\d{13}$/.test($('#ruc').val())) {
                     $("#error-ruc").show();
-                    //alert('El RUC debe tener 13 dígitos');
                     Swal.fire({
                         target: document.getElementById('ModalEntidad'),
                         icon: 'error',
@@ -852,9 +776,7 @@
                     $('#ruc').focus();
                     return;
                 }
-
-                if ($('#tipo_entidad').val() == "-1") {
-                    //alert('Debe seleccionar la Clase de Entidad');
+                if (!$('#tipo_entidad').val()) {
                     Swal.fire({
                         target: document.getElementById('ModalEntidad'),
                         icon: 'error',
@@ -863,12 +785,10 @@
                         confirmButtonText: 'Aceptar',
                         allowOutsideClick: false
                     });
-                    $('#entidad').focus();
+                    $('#tipo_entidad').focus();
                     return;
                 }
-
-                if ($('#alcance').val() == "-1") {
-                    //alert('Debe seleccionar un alcance para la Entidad');
+                if (!$('#alcance').val()) {
                     Swal.fire({
                         target: document.getElementById('ModalEntidad'),
                         icon: 'error',
@@ -877,12 +797,10 @@
                         confirmButtonText: 'Aceptar',
                         allowOutsideClick: false
                     });
-                    $('#entidad').focus();
+                    $('#alcance').focus();
                     return;
                 }
-
-                if ($('#direccion').val() == "") {
-                    //alert('Debe ingresar la Dirección de la Entidad');
+                if (!$('#direccion').val()) {
                     Swal.fire({
                         target: document.getElementById('ModalEntidad'),
                         icon: 'error',
@@ -894,9 +812,7 @@
                     $('#direccion').focus();
                     return;
                 }
-
-                if ($('#telefono').val() == "") {
-                    //alert('Debe ingresar el Teléfono de la Entidad');
+                if (!$('#telefono').val()) {
                     Swal.fire({
                         target: document.getElementById('ModalEntidad'),
                         icon: 'error',
@@ -908,17 +824,13 @@
                     $('#telefono').focus();
                     return;
                 }
-
-                if ($('#alcance').val() == "2") {
-
-                    if ($('#pais').val() == "-1" || $('#provincia').val() == "-1" || $('#canton').val() ==
-                        "-1") {
-                        //alert('Si seleccionó que alcance de la Entidad es local, debe seleccionar País, Provincia y Cantón');
+                if ($('#alcance').val() === '2') {
+                    if (!$('#pais').val() || !$('#provincia').val() || !$('#canton').val()) {
                         Swal.fire({
                             target: document.getElementById('ModalEntidad'),
                             icon: 'error',
                             title: 'Error',
-                            text: 'Si seleccionó que alcance de la Entidad es local, debe seleccionar País, Provincia y Cantón',
+                            text: 'Si seleccionó alcance LOCAL, debe seleccionar País, Provincia y Cantón',
                             confirmButtonText: 'Aceptar',
                             allowOutsideClick: false
                         });
@@ -926,49 +838,36 @@
                     }
                 }
 
-                // Verificar si hay registros similares antes de proceder
-                const entidad = $('#entidad').val();
-                const ruc = $('#ruc').val();
-
+                // Check similitud
                 $.ajax({
-                    url: "{{ route('admin.check_entidad') }}", // Ruta para verificar similitudes
+                    url: URL_CHECK,
                     type: "POST",
                     data: {
-                        entidad: entidad,
-                        ruc: ruc,
-                        _token: $('meta[name="csrf-token"]').attr('content')
+                        entidad: $('#entidad').val(),
+                        ruc: $('#ruc').val(),
+                        _token: CSRF
                     },
-                    success: async function(response) {
-                        if (response.similar.length > 0) {
-                            // Mostrar mensaje de confirmación al usuario
+                    success: async function(resp) {
+                        if (resp.similar && resp.similar.length > 0) {
                             const similarMessage =
-                                `Se encontraron registros similares:\n- ${response.similar.join('\n- ')}\n\n¿Está seguro de registrar esta entidad de todas formas?`;
-
+                                `Se encontraron registros similares:\n- ${resp.similar.join('\n- ')}\n\n¿Registrar de todas formas?`;
                             const {
-                                isConfirmed: confirmSimilar
+                                isConfirmed
                             } = await Swal.fire({
                                 target: document.getElementById('ModalEntidad'),
                                 title: 'Registros similares encontrados',
                                 text: similarMessage,
                                 icon: 'warning',
                                 showCancelButton: true,
-                                confirmButtonColor: '#3085d6',
-                                cancelButtonColor: '#d33',
                                 confirmButtonText: 'Registrar de todas formas',
                                 cancelButtonText: 'Cancelar',
                                 allowOutsideClick: false,
                             });
-
-                            if (!confirmSimilar) {
-                                return; // Detener la ejecución si el usuario cancela
-                            }
+                            if (!isConfirmed) return;
                         }
-
-                        // Si no hay similitudes o el usuario confirma, proceder con el registro
                         registrarEntidad();
                     },
                     error: function() {
-                        //alert('Error al verificar registros similares. Intente nuevamente.');
                         Swal.fire({
                             target: document.getElementById('ModalEntidad'),
                             icon: 'error',
@@ -981,225 +880,60 @@
                 });
             });
 
-            $("#btn-modificar-entidad").click(function() {
-
-                if ($('#entidad_mod').val() == "") {
-                    //alert('Debe ingresar el nombre de la Entidad');
-                    Swal.fire({
-                        target: document.getElementById('ModalModificarEntidad'),
-                        icon: 'error',
-                        title: 'Error',
-                        text: 'Debe ingresar el nombre de la Entidad',
-                        confirmButtonText: 'Aceptar',
-                        allowOutsideClick: false
-                    });
-                    $('#entidad_mod').focus();
-                    return;
-                }
-
-                if (!/^\d{13}$/.test($('#ruc_mod').val())) {
-                    $("#error-ruc-mod").show();
-                    //alert('El RUC debe tener 13 dígitos');
-                    Swal.fire({
-                        target: document.getElementById('ModalModificarEntidad'),
-                        icon: 'error',
-                        title: 'Error',
-                        text: 'El RUC debe tener 13 dígitos',
-                        confirmButtonText: 'Aceptar',
-                        allowOutsideClick: false
-                    });
-                    $('#ruc_mod').focus();
-                    return;
-                }
-
-                if ($('#tipo_entidad_mod').val() == "-1") {
-                    //alert('Debe seleccionar la Clase de Entidad');
-                    Swal.fire({
-                        target: document.getElementById('ModalModificarEntidad'),
-                        icon: 'error',
-                        title: 'Error',
-                        text: 'Debe seleccionar la Clase de Entidad',
-                        confirmButtonText: 'Aceptar',
-                        allowOutsideClick: false
-                    });
-                    $('#entidad_mod').focus();
-                    return;
-                }
-
-                if ($('#alcance_mod').val() == "-1") {
-                    //alert('Debe seleccionar un alcance para la Entidad');
-                    Swal.fire({
-                        target: document.getElementById('ModalModificarEntidad'),
-                        icon: 'error',
-                        title: 'Error',
-                        text: 'Debe seleccionar un alcance para la Entidad',
-                        confirmButtonText: 'Aceptar',
-                        allowOutsideClick: false
-                    });
-                    $('#entidad_mod').focus();
-                    return;
-                }
-
-                if ($('#direccion_mod').val() == "") {
-                    //alert('Debe ingresar la Dirección de la Entidad');
-                    Swal.fire({
-                        target: document.getElementById('ModalModificarEntidad'),
-                        icon: 'error',
-                        title: 'Error',
-                        text: 'Debe ingresar la Dirección de la Entidad',
-                        confirmButtonText: 'Aceptar',
-                        allowOutsideClick: false
-                    });
-                    $('#direccion_mod').focus();
-                    return;
-                }
-
-                if ($('#telefono_mod').val() == "") {
-                    //alert('Debe ingresar el Teléfono de la Entidad');
-                    Swal.fire({
-                        target: document.getElementById('ModalModificarEntidad'),
-                        icon: 'error',
-                        title: 'Error',
-                        text: 'Debe ingresar el Teléfono de la Entidad',
-                        confirmButtonText: 'Aceptar',
-                        allowOutsideClick: false
-                    });
-                    $('#telefono_mod').focus();
-                    return;
-                }
-
-                if ($('#alcance_mod').val() == "2") {
-
-                    if ($('#pais_mod').val() == "-1" || $('#provincia_mod').val() == "-1" || $(
-                            '#canton_mod').val() == "-1") {
-                        //alert('Si seleccionó que alcance de la Entidad es local, debe seleccionar País, Provincia y Cantón');
-                        Swal.fire({
-                            target: document.getElementById('ModalModificarEntidad'),
-                            icon: 'error',
-                            title: 'Error',
-                            text: 'Si seleccionó que alcance de la Entidad es local, debe seleccionar País, Provincia y Cantón',
-                            confirmButtonText: 'Aceptar',
-                            allowOutsideClick: false
-                        });
-                        return;
-                    }
-                }
-
-                // Verificar si hay registros similares antes de proceder
-                const entidadId = $('#entidad_id').val();
-                const entidad = $('#entidad_mod').val();
-                const ruc = $('#ruc_mod').val();
-
-                $.ajax({
-                    url: "{{ route('admin.check_entidad_modificar') }}", // Ruta para verificar similitudes
-                    type: "POST",
-                    data: {
-                        entidad: entidad,
-                        ruc: ruc,
-                        entidad_id: entidadId, // Enviar el ID actual
-                        _token: $('meta[name="csrf-token"]').attr('content')
-                    },
-                    success: async function(response) {
-                        /*if (response.similar.length > 0) {
-                            // Filtrar el propio registro en caso de estar en los resultados
-                            const registrosSimilares = response.similar.filter(sim => sim.id !== entidadId);
-
-                            if (registrosSimilares.length > 0) {
-                                const similarMessage = `Se encontraron registros similares:\n- ${registrosSimilares.map(s => s.entidad).join('\n- ')}\n\n¿Está seguro de modificar esta entidad de todas formas?`;
-
-                                if (!confirm(similarMessage)) {
-                                    return; // Detener la ejecución si el usuario cancela
-                                }
-                            }
-                        }*/
-                        if (response.similar.length > 0) {
-                            // Mostrar mensaje de confirmación al usuario
-                            const similarMessage =
-                                `Se encontraron registros similares:\n- ${response.similar.join('\n- ')}\n\n¿Está seguro de modificar esta entidad de todas formas?`;
-
-                            const {
-                                isConfirmed: confirmSimilar
-                            } = await Swal.fire({
-                                target: document.getElementById(
-                                    'ModalModificarEntidad'),
-                                title: 'Registros similares encontrados',
-                                text: similarMessage,
-                                icon: 'warning',
-                                showCancelButton: true,
-                                confirmButtonColor: '#3085d6',
-                                cancelButtonColor: '#d33',
-                                confirmButtonText: 'Modificar de todas formas',
-                                cancelButtonText: 'Cancelar',
-                                allowOutsideClick: false,
-                            });
-
-                            if (!confirmSimilar) {
-                                return; // Detener la ejecución si el usuario cancela
-                            }
-                        }
-
-                        // Proceder con la modificación
-                        modificarEntidad();
-                    },
-                    error: function() {
-                        alert('Error al verificar registros similares. Intente nuevamente.');
-                    }
-                });
-            });
-
             function registrarEntidad() {
-                var formData = new FormData(document.getElementById("ModalEntidad"));
-                //$('#carga').show();
+                const formData = new FormData(document.getElementById("ModalEntidad"));
+
                 Swal.fire({
                     target: document.getElementById('ModalEntidad'),
-                    title: 'Enviando datos para registro de Entidad',
+                    title: 'Enviando datos para registro',
                     text: 'Por favor espere',
                     icon: 'info',
                     allowOutsideClick: false,
-                    didOpen: () => {
-                        Swal.showLoading()
-                    }
+                    didOpen: () => Swal.showLoading()
                 });
 
                 $.ajax({
-                    url: "{{ route('admin.registrar_entidad') }}",
+                    url: URL_REGISTRAR,
                     type: "POST",
                     data: formData,
                     dataType: "json",
                     cache: false,
                     contentType: false,
-                    processData: false
+                    processData: false,
+                    headers: {
+                        'X-CSRF-TOKEN': CSRF
+                    }
                 }).done(function(res) {
-                    Swal.close();
-                    //alert(res.success); // Mostrar el mensaje de éxito en un alert
                     Swal.fire({
                         target: document.getElementById('ModalEntidad'),
-                        icon: 'success', // Cambiado a 'success' para mostrar un mensaje positivo
+                        icon: 'success',
                         title: 'Éxito',
-                        text: res.success,
+                        text: res.success || 'Entidad registrada correctamente',
                         confirmButtonText: 'Aceptar',
                         allowOutsideClick: false
-                    });
-                    location.reload(); // Recargar la página
-                }).fail(function(res) {
-                    //$('#carga').hide();
-                    Swal.close();
+                    }).then(() => {
+                        // Resetear el formulario
+                        $('#ModalEntidad')[0].reset();
 
-                    if (res.status === 422) {
-                        let errors = res.responseJSON;
-                        if (errors.error) {
-                            //alert(errors.error);
-                            Swal.fire({
-                                target: document.getElementById('ModalEntidad'),
-                                icon: 'error',
-                                title: 'Error',
-                                text: errors.error,
-                                confirmButtonText: 'Aceptar',
-                                allowOutsideClick: false
-                            });
-                        }
+                        $('#ModalEntidad').css('display', 'none'); // Oculta el modal
+                        $('.modal-backdrop').remove(); // Elimina el fondo negro
+                        $('body').removeClass('modal-open'); // Elimina el scroll bloqueado
+
+                        // Recargar la tabla
+                        table.ajax.reload(null, false);
+                    });
+                }).fail(function(res) {
+                    Swal.close();
+                    if (res.status === 422 && res.responseJSON?.error) {
+                        Swal.fire({
+                            target: document.getElementById('ModalEntidad'),
+                            icon: 'error',
+                            title: 'Error',
+                            text: res.responseJSON.error,
+                            confirmButtonText: 'Aceptar',
+                            allowOutsideClick: false
+                        });
                     } else {
-                        //alert("Ocurrió un error al registrar la entidad.");
                         Swal.fire({
                             target: document.getElementById('ModalEntidad'),
                             icon: 'error',
@@ -1209,66 +943,194 @@
                             allowOutsideClick: false
                         });
                     }
-
-                    console.log(res
-                        .responseText); // Muestra el error completo en la consola para depuración
+                    console.error(res.responseText);
                 });
             }
 
+            /* ========================
+               Modificar Entidad
+               ======================== */
+            $("#btn-modificar-entidad").click(function() {
+                if (!$('#entidad_mod').val()) {
+                    Swal.fire({
+                        target: '#ModalModificarEntidad',
+                        icon: 'error',
+                        title: 'Error',
+                        text: 'Debe ingresar el nombre de la Entidad',
+                        confirmButtonText: 'Aceptar',
+                        allowOutsideClick: false
+                    });
+                    $('#entidad_mod').focus();
+                    return;
+                }
+                if (!/^\d{13}$/.test($('#ruc_mod').val())) {
+                    $("#error-ruc-mod").show();
+                    Swal.fire({
+                        target: '#ModalModificarEntidad',
+                        icon: 'error',
+                        title: 'Error',
+                        text: 'El RUC debe tener 13 dígitos',
+                        confirmButtonText: 'Aceptar',
+                        allowOutsideClick: false
+                    });
+                    $('#ruc_mod').focus();
+                    return;
+                }
+                if (!$('#tipo_entidad_mod').val()) {
+                    Swal.fire({
+                        target: '#ModalModificarEntidad',
+                        icon: 'error',
+                        title: 'Error',
+                        text: 'Debe seleccionar la Clase de Entidad',
+                        confirmButtonText: 'Aceptar',
+                        allowOutsideClick: false
+                    });
+                    $('#tipo_entidad_mod').focus();
+                    return;
+                }
+                if (!$('#alcance_mod').val()) {
+                    Swal.fire({
+                        target: '#ModalModificarEntidad',
+                        icon: 'error',
+                        title: 'Error',
+                        text: 'Debe seleccionar un alcance para la Entidad',
+                        confirmButtonText: 'Aceptar',
+                        allowOutsideClick: false
+                    });
+                    $('#alcance_mod').focus();
+                    return;
+                }
+                if (!$('#direccion_mod').val()) {
+                    Swal.fire({
+                        target: '#ModalModificarEntidad',
+                        icon: 'error',
+                        title: 'Error',
+                        text: 'Debe ingresar la Dirección de la Entidad',
+                        confirmButtonText: 'Aceptar',
+                        allowOutsideClick: false
+                    });
+                    $('#direccion_mod').focus();
+                    return;
+                }
+                if (!$('#telefono_mod').val()) {
+                    Swal.fire({
+                        target: '#ModalModificarEntidad',
+                        icon: 'error',
+                        title: 'Error',
+                        text: 'Debe ingresar el Teléfono de la Entidad',
+                        confirmButtonText: 'Aceptar',
+                        allowOutsideClick: false
+                    });
+                    $('#telefono_mod').focus();
+                    return;
+                }
+                if ($('#alcance_mod').val() === '2') {
+                    if (!$('#pais_mod').val() || !$('#provincia_mod').val() || !$('#canton_mod').val()) {
+                        Swal.fire({
+                            target: '#ModalModificarEntidad',
+                            icon: 'error',
+                            title: 'Error',
+                            text: 'Si el alcance es LOCAL, seleccione País, Provincia y Cantón',
+                            confirmButtonText: 'Aceptar',
+                            allowOutsideClick: false
+                        });
+                        return;
+                    }
+                }
+
+                // Check similitud mod
+                $.ajax({
+                    url: URL_CHECK_MOD,
+                    type: "POST",
+                    data: {
+                        entidad: $('#entidad_mod').val(),
+                        ruc: $('#ruc_mod').val(),
+                        entidad_id: $('#entidad_id').val(),
+                        _token: CSRF
+                    },
+                    success: async function(resp) {
+                        if (resp.similar && resp.similar.length > 0) {
+                            const msg =
+                                `Se encontraron registros similares:\n- ${resp.similar.join('\n- ')}\n\n¿Modificar de todas formas?`;
+                            const {
+                                isConfirmed
+                            } = await Swal.fire({
+                                target: document.getElementById(
+                                    'ModalModificarEntidad'),
+                                title: 'Registros similares encontrados',
+                                text: msg,
+                                icon: 'warning',
+                                showCancelButton: true,
+                                confirmButtonText: 'Modificar de todas formas',
+                                cancelButtonText: 'Cancelar',
+                                allowOutsideClick: false,
+                            });
+                            if (!isConfirmed) return;
+                        }
+                        modificarEntidad();
+                    },
+                    error: function() {
+                        Swal.fire({
+                            target: document.getElementById('ModalModificarEntidad'),
+                            icon: 'error',
+                            title: 'Error',
+                            text: 'Error al verificar registros similares. Intente nuevamente.',
+                            confirmButtonText: 'Aceptar',
+                            allowOutsideClick: false
+                        });
+                    }
+                });
+            });
+
             function modificarEntidad() {
-                var formData = new FormData(document.getElementById("ModalModificarEntidad"));
-                //$('#carga').show();
+                const formData = new FormData(document.getElementById("ModalModificarEntidad"));
+
                 Swal.fire({
                     target: document.getElementById('ModalModificarEntidad'),
-                    title: 'Enviando datos para la moificación de la Entidad',
+                    title: 'Enviando datos para la modificación',
                     text: 'Por favor espere',
                     icon: 'info',
                     allowOutsideClick: false,
-                    didOpen: () => {
-                        Swal.showLoading()
-                    }
+                    didOpen: () => Swal.showLoading()
                 });
 
                 $.ajax({
-                    url: "{{ route('admin.modificar_entidad') }}",
+                    url: URL_MODIFICAR,
                     type: "POST",
                     data: formData,
                     dataType: "json",
                     cache: false,
                     contentType: false,
-                    processData: false
+                    processData: false,
+                    headers: {
+                        'X-CSRF-TOKEN': CSRF
+                    }
                 }).done(function(res) {
-                    Swal.close();
-                    //alert(res.success); // Mostrar el mensaje de éxito en un alert
                     Swal.fire({
                         target: document.getElementById('ModalModificarEntidad'),
-                        icon: 'success', // Cambiado a 'success' para mostrar un mensaje positivo
+                        icon: 'success',
                         title: 'Éxito',
-                        text: res.success,
+                        text: res.success || 'Entidad modificada correctamente',
                         confirmButtonText: 'Aceptar',
                         allowOutsideClick: false
+                    }).then(() => {
+                        $('#ModalModificarEntidad').modal('hide');
+                        table.ajax.reload(null, false);
                     });
-                    location.reload(); // Recargar la página
                 }).fail(function(res) {
-                    //$('#carga').hide();
-
-                    if (res.status === 422) {
-                        let errors = res.responseJSON;
-                        if (errors.error) {
-                            //alert(errors.error);
-                            Swal.fire({
-                                target: document.getElementById('ModalModificarEntidad'),
-                                icon: 'error',
-                                title: 'Error',
-                                text: errors.error,
-                                confirmButtonText: 'Aceptar',
-                                allowOutsideClick: false
-                            });
-                        }
-                    } else {
-                        //alert("Ocurrió un error al modificar la entidad.");
+                    Swal.close();
+                    if (res.status === 422 && res.responseJSON?.error) {
                         Swal.fire({
-                            target: document.getElementById('ModalEntidad'),
+                            target: document.getElementById('ModalModificarEntidad'),
+                            icon: 'error',
+                            title: 'Error',
+                            text: res.responseJSON.error,
+                            confirmButtonText: 'Aceptar',
+                            allowOutsideClick: false
+                        });
+                    } else {
+                        Swal.fire({
+                            target: document.getElementById('ModalModificarEntidad'),
                             icon: 'error',
                             title: 'Error',
                             text: 'Ocurrió un error al modificar la entidad',
@@ -1276,103 +1138,85 @@
                             allowOutsideClick: false
                         });
                     }
-
-                    console.log(res
-                        .responseText); // Muestra el error completo en la consola para depuración
+                    console.error(res.responseText);
                 });
             }
 
-            // Delegar el evento de clic al documento para asegurar que funcione con elementos dinámicos
+            /* ========================
+               Abrir modal editar (detalle)
+               ======================== */
             $(document).on('click', '.open-modal', function() {
-                console.log('Botón clicado...');
-                var button = $(this);
-                var entidadId = button.data('id');
+                const entidadId = $(this).data('id');
 
-                console.log('Cargo ID:', entidadId);
-
-                //$('#carga').show();
                 Swal.fire({
                     title: 'Cargando datos de la Entidad',
                     text: 'Por favor espere',
                     icon: 'info',
                     allowOutsideClick: false,
-                    didOpen: () => {
-                        Swal.showLoading()
-                    }
+                    didOpen: () => Swal.showLoading()
                 });
 
-
                 $.ajax({
-                    url: "{{ route('admin.detalle_entidad', ':id') }}".replace(':id', entidadId),
-                    method: 'GET',
-                    success: function(response) {
-                        entidad_selected = response;
-                        console.log('Datos recibidos:', response);
+                    url: urlWithId(URL_DETALLE_BASE, entidadId),
+                    method: 'GET'
+                }).done(function(response) {
+                    entidad_selected = response;
 
-                        var entidadId = $('#entidad_id');
-                        var Entidad = $('#entidad_mod');
-                        var Ruc = $('#ruc_mod');
-                        var TipoEntidad = $('#tipo_entidad_mod');
-                        var Alcance = $('#alcance_mod');
-                        var Direccion = $('#direccion_mod');
-                        var Telefono = $('#telefono_mod');
-                        var Representante = $('#representante_mod');
-                        var TelefonoRepresentante = $('#telefono_representante_mod');
-                        var Pais = $('#pais_mod');
-                        var Provincia = $('#provincia_mod');
-                        var Canton = $('#canton_mod');
+                    $('#entidad_id').val(response.id);
+                    $('#entidad_mod').val(response.entidad);
+                    $('#ruc_mod').val(response.ruc);
+                    $('#tipo_entidad_mod').val(String(response.id_tipo_entidad)).trigger(
+                        'change.select2');
+                    $('#alcance_mod').val(response.alcance);
+                    $('#direccion_mod').val(response.direccion);
+                    $('#telefono_mod').val(response.telefono);
+                    $('#representante_mod').val(response.representante);
+                    $('#telefono_representante_mod').val(response.telefono_representante);
 
+                    // Forzar el cambio de alcance para activar/desactivar geográficos
+                    $('#alcance_mod').trigger('change');
 
-                        entidadId.val(response.id);
-                        Entidad.val(response.entidad);
-                        Ruc.val(response.ruc);
-                        TipoEntidad.val(response.id_tipo_entidad);
-                        Alcance.val(response.alcance);
-                        Direccion.val(response.direccion);
-                        Telefono.val(response.telefono);
-                        Representante.val(response.representante);
-                        TelefonoRepresentante.val(response.telefono_representante);
-
-                        if (response.id_pais != 0) {
-                            // Asignar país y disparar cambio para cargar provincias
-                            $('#pais_mod').val(response.id_pais).trigger('change');
-
-                            // Cargar provincias y asignar provincia
-                            cargarProvincias(response.id_pais).then(() => {
-                                $('#provincia_mod').val(response.id_provincia).trigger(
-                                    'change');
-
-                                // Cargar cantones y asignar cantón
-                                cargarCantones(response.id_pais, response.id_provincia)
-                                    .then(() => {
-                                        $('#canton_mod').val(response.id_canton)
-                                            .trigger('change');
-                                    });
-                            });
-                        } else {
-                            $('#pais_mod, #provincia_mod, #canton_mod').prop('disabled', true);
-                            $('#pais_mod').val('-1')
-                                .change(); // Llamamos a .change() para disparar eventos asociados si los hay
-                            $('#provincia_mod').val('-1').change();
-                            $('#canton_mod').val('-1').change();
-                        }
-
-                        //$('#carga').hide();
-                        Swal.close();
-                        $('#ModalModificarEntidad').modal('show');
-                    },
-                    error: function(xhr, status, error) {
-                        Swal.close();
-                        console.error(xhr.responseText);
+                    if (response.id_pais && Number(response.id_pais) !== 0) {
+                        $('#pais_mod').prop('disabled', false).val(response.id_pais).trigger(
+                            'change');
+                        cargarProvincias(response.id_pais).then(() => {
+                            $('#provincia_mod').prop('disabled', false).val(response
+                                .id_provincia).trigger('change');
+                            cargarCantones(response.id_pais, response.id_provincia).then(
+                                () => {
+                                    $('#canton_mod').prop('disabled', false).val(
+                                        response.id_canton).trigger('change');
+                                });
+                        });
+                    } else {
+                        $('#pais_mod, #provincia_mod, #canton_mod').prop('disabled', true).val('')
+                            .change();
                     }
+
+                    Swal.close();
+                    $('#ModalModificarEntidad').modal('show');
+                }).fail(function(xhr) {
+                    Swal.close();
+                    console.error(xhr.responseText);
+                    Swal.fire({
+                        icon: 'error',
+                        title: 'Error',
+                        text: 'No se pudo cargar la Entidad',
+                        confirmButtonText: 'Aceptar',
+                        allowOutsideClick: false
+                    });
                 });
             });
 
+            /* ========================
+               Eliminar Entidad
+               ======================== */
             $(document).on('click', '.delete-entidad', async function() {
-                var button = $(this); 
-                var entidadId = button.data('id');
+                const entidadId = $(this).data('id');
 
-                const result = await Swal.fire({
+                const {
+                    isConfirmed
+                } = await Swal.fire({
                     title: '¿Está seguro de que desea eliminar este registro?',
                     text: "Esta acción no se puede deshacer.",
                     icon: 'warning',
@@ -1384,55 +1228,107 @@
                     allowOutsideClick: false,
                 });
 
-                if (result.isConfirmed) {
+                if (!isConfirmed) return;
+
+                Swal.fire({
+                    title: 'Eliminando',
+                    text: 'Por favor espere',
+                    icon: 'info',
+                    allowOutsideClick: false,
+                    didOpen: () => Swal.showLoading()
+                });
+
+                $.ajax({
+                    url: urlWithId(URL_ELIMINAR_BASE, entidadId),
+                    type: 'POST',
+                    data: {
+                        _token: CSRF,
+                        _method: 'DELETE'
+                    }
+                }).done(function() {
                     Swal.fire({
-                        title: 'Cargando',
-                        text: 'Por favor espere',
-                        icon: 'info',
-                        allowOutsideClick: false,
-                        didOpen: () => {
-                            Swal.showLoading()
-                        }
+                        icon: 'success',
+                        title: 'Éxito',
+                        text: 'Registro eliminado correctamente.',
+                        confirmButtonText: 'Aceptar',
+                        allowOutsideClick: false
+                    }).then(() => {
+                        table.ajax.reload(null, false);
                     });
-                    $.ajax({
-                        url: "{{ route('admin.eliminar_entidad', ':id') }}".replace(':id', entidadId),
-                        method: 'POST',
-                        data: {
-                            _token: '{{ csrf_token() }}' // Asegúrate de incluir el token CSRF
-                        },
-                        success: function(response) {
-                            Swal.close();
-                            //alert(res.success); // Mostrar el mensaje de éxito en un alert
-                            Swal.fire({
-                                icon: 'success', // Cambiado a 'success' para mostrar un mensaje positivo
-                                title: 'Éxito',
-                                text: 'Registro eliminado correctamente.',
-                                confirmButtonText: 'Aceptar',
-                                allowOutsideClick: false
-                            });
-                            location
-                                .reload(); // O cualquier otra lógica para actualizar la interfaz
-                        },
-                        error: function(xhr, status, error) {
-                            console.error(xhr.responseText);
-                            //alert('Hubo un problema al eliminar el Registro.');
-                            Swal.fire({
-                                icon: 'error',
-                                title: 'Error',
-                                text: 'Hubo un problema al eliminar el Registro.',
-                                confirmButtonText: 'Aceptar',
-                                allowOutsideClick: false
-                            });
-                        }
+                }).fail(function(xhr) {
+                    console.error(xhr.responseText);
+                    Swal.fire({
+                        icon: 'error',
+                        title: 'Error',
+                        text: 'Hubo un problema al eliminar el Registro.',
+                        confirmButtonText: 'Aceptar',
+                        allowOutsideClick: false
                     });
-                } else {
-                    // El usuario canceló la eliminación
-                    console.log('Eliminación cancelada por el usuario.');
-                }
+                });
             });
 
+            /* ========================
+               Cargas geográficas (modales)
+               ======================== */
 
-            // Función para cargar provincias
+            // Cargar provincias (crear)
+            $('#pais').on('change', function() {
+                const paisId = $(this).val();
+                if (!paisId) {
+                    $('#provincia').empty().append('<option value=""></option>').trigger('change');
+                    $('#canton').empty().append('<option value=""></option>').trigger('change');
+                    return;
+                }
+                $.ajax({
+                    url: "{{ route('funciones_generales.get_provincias') }}",
+                    method: 'GET',
+                    data: {
+                        id_pais: paisId
+                    },
+                    success: function(resp) {
+                        const $prov = $('#provincia');
+                        const $cant = $('#canton');
+                        $prov.empty().append('<option value=""></option>');
+                        $cant.empty().append('<option value=""></option>');
+                        (resp.provincias || []).forEach(p => $prov.append(
+                            `<option value="${p.id}">${p.nombre}</option>`));
+                        $prov.trigger('change');
+                    },
+                    error: function() {
+                        alert('Hubo un error al cargar las provincias.');
+                    }
+                });
+            });
+
+            // Cargar cantones (crear) con fallback a DEFAULT_PAIS
+            $('#provincia').on('change', function() {
+                let paisId = $('#pais').val() || DEFAULT_PAIS; // fallback si el país quedó vacío
+                const provinciaId = $(this).val();
+                if (!provinciaId) {
+                    $('#canton').empty().append('<option value=""></option>').trigger('change');
+                    return;
+                }
+                $.ajax({
+                    url: "{{ route('funciones_generales.get_cantones') }}",
+                    method: 'GET',
+                    data: {
+                        id_pais: paisId,
+                        id_provincia: provinciaId
+                    },
+                    success: function(resp) {
+                        const $cant = $('#canton');
+                        $cant.empty().append('<option value=""></option>');
+                        (resp.cantones || []).forEach(c => $cant.append(
+                            `<option value="${c.id}">${c.nombre}</option>`));
+                        $cant.trigger('change');
+                    },
+                    error: function() {
+                        alert('Hubo un error al cargar los cantones.');
+                    }
+                });
+            });
+
+            // Cargar provincias (modificar)
             function cargarProvincias(paisId) {
                 return $.ajax({
                     url: "{{ route('funciones_generales.get_provincias') }}",
@@ -1441,15 +1337,17 @@
                         id_pais: paisId
                     },
                     success: function(response) {
-                        let provincias = response.provincias;
-                        let $provinciaSelect = $('#provincia_mod');
-                        $provinciaSelect.empty().append('<option value=-1>Seleccionar</option>');
+                        const $prov = $('#provincia_mod');
+                        const $cant = $('#canton_mod');
+                        const $parr = $('#parroquia_mod');
 
-                        provincias.forEach(function(provincia) {
-                            $provinciaSelect.append(
-                                `<option value=${provincia.id}>${provincia.nombre}</option>`
-                            );
-                        });
+                        $prov.empty().append('<option value="">Seleccionar</option>');
+                        $cant.empty().append('<option value="">Seleccionar</option>');
+                        if ($parr.length) $parr.empty().append('<option value="">Seleccionar</option>');
+
+                        (response.provincias || []).forEach(p =>
+                            $prov.append(`<option value="${p.id}">${p.nombre}</option>`)
+                        );
                     },
                     error: function() {
                         alert('Hubo un error al cargar las provincias.');
@@ -1457,7 +1355,7 @@
                 });
             }
 
-            // Función para cargar cantones
+            // Cargar cantones (modificar) con fallback a DEFAULT_PAIS
             function cargarCantones(paisId, provinciaId) {
                 return $.ajax({
                     url: "{{ route('funciones_generales.get_cantones') }}",
@@ -1467,14 +1365,15 @@
                         id_provincia: provinciaId
                     },
                     success: function(response) {
-                        let cantones = response.cantones;
-                        let $cantonSelect = $('#canton_mod');
-                        $cantonSelect.empty().append('<option value=-1>Seleccionar</option>');
+                        const $cant = $('#canton_mod');
+                        const $parr = $('#parroquia_mod');
 
-                        cantones.forEach(function(canton) {
-                            $cantonSelect.append(
-                                `<option value=${canton.id}>${canton.nombre}</option>`);
-                        });
+                        $cant.empty().append('<option value="">Seleccionar</option>');
+                        if ($parr.length) $parr.empty().append('<option value="">Seleccionar</option>');
+
+                        (response.cantones || []).forEach(c =>
+                            $cant.append(`<option value="${c.id}">${c.nombre}</option>`)
+                        );
                     },
                     error: function() {
                         alert('Hubo un error al cargar los cantones.');
@@ -1482,7 +1381,7 @@
                 });
             }
 
-            // Función para cargar parroquias
+            // (Opcional) parroquias si las usas:
             function cargarParroquias(paisId, provinciaId, cantonId) {
                 return $.ajax({
                     url: "{{ route('funciones_generales.get_parroquias') }}",
@@ -1493,15 +1392,13 @@
                         id_canton: cantonId
                     },
                     success: function(response) {
-                        let parroquias = response.parroquias;
-                        let $parroquiaSelect = $('#parroquia_mod');
-                        $parroquiaSelect.empty().append('<option value=-1>Seleccionar</option>');
+                        const $parr = $('#parroquia_mod');
+                        if (!$parr.length) return;
 
-                        parroquias.forEach(function(parroquia) {
-                            $parroquiaSelect.append(
-                                `<option value=${parroquia.id}>${parroquia.nombre}</option>`
-                            );
-                        });
+                        $parr.empty().append('<option value="">Seleccionar</option>');
+                        (response.parroquias || []).forEach(p =>
+                            $parr.append(`<option value="${p.id}">${p.nombre}</option>`)
+                        );
                     },
                     error: function() {
                         alert('Hubo un error al cargar las parroquias.');
@@ -1509,276 +1406,16 @@
                 });
             }
 
-            $('#pais').change(function() {
-                let paisId = $(this).val();
-
-                if (paisId != -1) {
-                    $.ajax({
-                        url: "{{ route('funciones_generales.get_provincias') }}", // Ruta para obtener las provincias
-                        method: 'GET',
-                        data: {
-                            id_pais: paisId
-                        },
-                        success: function(response) {
-                            let provincias = response.provincias;
-                            let $provinciaSelect = $('#provincia');
-                            let $cantonSelect = $('#canton');
-                            let $parroquiaSelect = $('#parroquia');
-
-                            $provinciaSelect.empty(); // Limpiamos el select de provincias
-                            $provinciaSelect.append(
-                                '<option value=-1>Seleccionar</option>'
-                            ); // Opción por defecto
-
-                            $cantonSelect.empty(); // Limpiamos el select de provincias
-                            $cantonSelect.append(
-                                '<option value=-1>Seleccionar</option>'
-                            ); // Opción por defecto
-
-                            $parroquiaSelect.empty(); // Limpiamos el select de provincias
-                            $parroquiaSelect.append(
-                                '<option value=-1>Seleccionar</option>'
-                            ); // Opción por defecto
-
-                            // Agregamos las provincias al select
-                            provincias.forEach(function(provincia) {
-                                $provinciaSelect.append(
-                                    `<option value=${provincia.id}>${provincia.nombre}</option>`
-                                );
-                            });
-                        },
-                        error: function() {
-                            alert('Hubo un error al cargar las provincias.');
-                        }
-                    });
-                }
-            });
-
-            $('#provincia').change(function() {
-                let paisId = $('#pais').val(); // ID del país seleccionado
-                let provinciaId = $(this).val(); // ID de la provincia seleccionada
-
-                if (paisId != -1 && provinciaId != -1) {
-                    $.ajax({
-                        url: "{{ route('funciones_generales.get_cantones') }}", // Ruta para obtener los cantones
-                        method: 'GET',
-                        data: {
-                            id_pais: paisId, // Enviamos el ID del país
-                            id_provincia: provinciaId // Enviamos el ID de la provincia
-                        },
-                        success: function(response) {
-                            let cantones = response.cantones;
-                            let $cantonSelect = $('#canton'); // Select de cantones
-                            let $parroquiaSelect = $('#parroquia'); // Select de parroquias
-
-                            $cantonSelect.empty(); // Limpiamos el select de cantones
-                            $parroquiaSelect.empty().append(
-                                '<option value=-1>Seleccionar</option>'
-                            ); // Limpiamos parroquias
-
-                            $cantonSelect.append(
-                                '<option value=-1>Seleccionar</option>'
-                            ); // Opción por defecto
-
-                            // Agregamos los cantones al select
-                            cantones.forEach(function(canton) {
-                                $cantonSelect.append(
-                                    `<option value=${canton.id}>${canton.nombre}</option>`
-                                );
-                            });
-                        },
-                        error: function() {
-                            alert('Hubo un error al cargar los cantones.');
-                        }
-                    });
-                } else {
-                    $('#canton').empty().append(
-                        '<option value=-1>Seleccionar</option>'); // Limpiar select de cantones
-                    $('#parroquia').empty().append(
-                        '<option value=-1>Seleccionar</option>'); // Limpiar select de parroquias
-                }
-            });
-
-            $('#canton').change(function() {
-                let paisId = $('#pais').val(); // ID del país seleccionado
-                let provinciaId = $('#provincia').val(); // ID de la provincia seleccionada
-                let cantonId = $(this).val(); // ID del cantón seleccionado
-
-                if (paisId != -1 && provinciaId != -1 && cantonId != -1) {
-                    $.ajax({
-                        url: "{{ route('funciones_generales.get_parroquias') }}", // Ruta para obtener las parroquias
-                        method: 'GET',
-                        data: {
-                            id_pais: paisId, // Enviamos el ID del país
-                            id_provincia: provinciaId, // Enviamos el ID de la provincia
-                            id_canton: cantonId // Enviamos el ID del cantón
-                        },
-                        success: function(response) {
-                            let parroquias = response
-                                .parroquias; // Asegúrate de usar el nombre correcto en el JSON de respuesta
-                            let $parroquiaSelect = $('#parroquia'); // Select de parroquias
-
-                            $parroquiaSelect.empty(); // Limpiamos el select de parroquias
-                            $parroquiaSelect.append(
-                                '<option value=-1>Seleccionar</option>'
-                            ); // Opción por defecto
-
-                            // Agregamos las parroquias al select
-                            parroquias.forEach(function(parroquia) {
-                                $parroquiaSelect.append(
-                                    `<option value=${parroquia.id}>${parroquia.nombre}</option>`
-                                );
-                            });
-                        },
-                        error: function() {
-                            alert('Hubo un error al cargar las parroquias.');
-                        }
-                    });
-                } else {
-                    $('#parroquia').empty().append(
-                        '<option value=-1>Seleccionar</option>'); // Limpiar select de parroquias
-                }
-            });
-
-            $('#pais_mod').change(function() {
-                let paisId = $(this).val();
-
-                if (paisId != -1) {
-                    $.ajax({
-                        url: "{{ route('funciones_generales.get_provincias') }}", // Ruta para obtener las provincias
-                        method: 'GET',
-                        data: {
-                            id_pais: paisId
-                        },
-                        success: function(response) {
-                            let provincias = response.provincias;
-                            let $provinciaSelect = $('#provincia_mod');
-                            let $cantonSelect = $('#canton_mod');
-                            let $parroquiaSelect = $('#parroquia_mod');
-
-                            $provinciaSelect.empty(); // Limpiamos el select de provincias
-                            $provinciaSelect.append(
-                                '<option value=-1>Seleccionar</option>'
-                            ); // Opción por defecto
-
-                            $cantonSelect.empty(); // Limpiamos el select de provincias
-                            $cantonSelect.append(
-                                '<option value=-1>Seleccionar</option>'
-                            ); // Opción por defecto
-
-                            $parroquiaSelect.empty(); // Limpiamos el select de provincias
-                            $parroquiaSelect.append(
-                                '<option value=-1>Seleccionar</option>'
-                            ); // Opción por defecto
-
-                            // Agregamos las provincias al select
-                            provincias.forEach(function(provincia) {
-                                $provinciaSelect.append(
-                                    `<option value=${provincia.id}>${provincia.nombre}</option>`
-                                );
-                            });
-                        },
-                        error: function() {
-                            alert('Hubo un error al cargar las provincias.');
-                        }
-                    });
-                }
-            });
-
-            $('#provincia_mod').change(function() {
-                let paisId = $('#pais_mod').val(); // ID del país seleccionado
-                let provinciaId = $(this).val(); // ID de la provincia seleccionada
-
-                if (paisId != -1 && provinciaId != -1) {
-                    $.ajax({
-                        url: "{{ route('funciones_generales.get_cantones') }}", // Ruta para obtener los cantones
-                        method: 'GET',
-                        data: {
-                            id_pais: paisId, // Enviamos el ID del país
-                            id_provincia: provinciaId // Enviamos el ID de la provincia
-                        },
-                        success: function(response) {
-                            let cantones = response.cantones;
-                            let $cantonSelect = $('#canton_mod'); // Select de cantones
-                            let $parroquiaSelect = $('#parroquia_mod'); // Select de parroquias
-
-                            $cantonSelect.empty(); // Limpiamos el select de cantones
-                            $parroquiaSelect.empty().append(
-                                '<option value=-1>Seleccionar</option>'
-                            ); // Limpiamos parroquias
-
-                            $cantonSelect.append(
-                                '<option value=-1>Seleccionar</option>'
-                            ); // Opción por defecto
-
-                            // Agregamos los cantones al select
-                            cantones.forEach(function(canton) {
-                                $cantonSelect.append(
-                                    `<option value=${canton.id}>${canton.nombre}</option>`
-                                );
-                            });
-                        },
-                        error: function() {
-                            alert('Hubo un error al cargar los cantones.');
-                        }
-                    });
-                } else {
-                    $('#canton_mod').empty().append(
-                        '<option value=-1>Seleccionar</option>'); // Limpiar select de cantones
-                    $('#parroquia_mod').empty().append(
-                        '<option value=-1>Seleccionar</option>'); // Limpiar select de parroquias
-                }
-            });
-
-            $('#canton_mod').change(function() {
-                let paisId = $('#pais_mod').val(); // ID del país seleccionado
-                let provinciaId = $('#provincia_mod').val(); // ID de la provincia seleccionada
-                let cantonId = $(this).val(); // ID del cantón seleccionado
-
-                if (paisId != -1 && provinciaId != -1 && cantonId != -1) {
-                    $.ajax({
-                        url: "{{ route('funciones_generales.get_parroquias') }}", // Ruta para obtener las parroquias
-                        method: 'GET',
-                        data: {
-                            id_pais: paisId, // Enviamos el ID del país
-                            id_provincia: provinciaId, // Enviamos el ID de la provincia
-                            id_canton: cantonId // Enviamos el ID del cantón
-                        },
-                        success: function(response) {
-                            let parroquias = response
-                                .parroquias; // Asegúrate de usar el nombre correcto en el JSON de respuesta
-                            let $parroquiaSelect = $('#parroquia_mod'); // Select de parroquias
-
-                            $parroquiaSelect.empty(); // Limpiamos el select de parroquias
-                            $parroquiaSelect.append(
-                                '<option value=-1>Seleccionar</option>'
-                            ); // Opción por defecto
-
-                            // Agregamos las parroquias al select
-                            parroquias.forEach(function(parroquia) {
-                                $parroquiaSelect.append(
-                                    `<option value=${parroquia.id}>${parroquia.nombre}</option>`
-                                );
-                            });
-                        },
-                        error: function() {
-                            alert('Hubo un error al cargar las parroquias.');
-                        }
-                    });
-                } else {
-                    $('#parroquia_mod').empty().append(
-                        '<option value=-1>Seleccionar</option>'); // Limpiar select de parroquias
-                }
-            });
-
+            /* ========================
+               Más info (logs)
+               ======================== */
             $('#btn-more-info').on('click', function() {
-                let entidadLogInsert = entidad_selected.insert;
-                let entidadLogUpdate = entidad_selected.update;
+                const ins = entidad_selected?.insert;
+                const upd = entidad_selected?.update;
 
-                // Manejo del caso cuando entidadLogUpdate es vacío
                 let lastItem = null;
-                if (Array.isArray(entidadLogUpdate) && entidadLogUpdate.length > 0) {
-                    lastItem = entidadLogUpdate[entidadLogUpdate.length - 1];
+                if (Array.isArray(upd) && upd.length > 0) {
+                    lastItem = upd[upd.length - 1];
                 } else {
                     lastItem = {
                         created_at: 'No hay modificaciones',
@@ -1788,11 +1425,8 @@
                     };
                 }
 
-                // Función para formatear fechas
                 const formatDate = (dateString) => {
-                    if (dateString === 'No hay modificaciones') {
-                        return dateString;
-                    }
+                    if (dateString === 'No hay modificaciones') return dateString;
                     const options = {
                         year: 'numeric',
                         month: 'long',
@@ -1800,43 +1434,36 @@
                         hour: '2-digit',
                         minute: '2-digit',
                         second: '2-digit',
-                        hour12: false, // Para formato 24 horas
+                        hour12: false
                     };
                     return new Date(dateString).toLocaleDateString('es-ES', options);
                 };
 
-                // Formatear las fechas
-                const formattedCreatedAt = formatDate(entidadLogInsert.created_at);
+                const formattedCreatedAt = ins ? formatDate(ins.created_at) : 'N/A';
                 const formattedUpdatedAt = formatDate(lastItem?.created_at);
 
-                // Mostrar el modal con SweetAlert2
-                const swalInfo = Swal.fire({
+                Swal.fire({
                     target: document.getElementById('ModalModificarEntidad'),
                     title: 'Información adicional',
                     html: `
-                    <div class="container">
-                        <div class="row">
-                            <div class="col-12">
-                                <h5><strong>Creación</strong></h5>
-                                <p><strong>Usuario:</strong> ${entidadLogInsert.user.name}</p>
-                                <p><strong>Fecha de creación:</strong> ${formattedCreatedAt}</p>
-                            </div>
-                        </div>
-                        <div class="row">
-                            <div class="col-12">
-                                <h5><strong>Última modificación</strong></h5>
-                                <p><strong>Usuario:</strong> ${lastItem?.user?.name}</p>
-                                <p><strong>Fecha de modificación:</strong> ${formattedUpdatedAt}</p>
-                            </div>
-                        </div>
-                    </div>
-                    `,
+        <div class="container">
+          <div class="row"><div class="col-12">
+            <h5><strong>Creación</strong></h5>
+            <p><strong>Usuario:</strong> ${ins?.user?.name ?? 'N/A'}</p>
+            <p><strong>Fecha de creación:</strong> ${formattedCreatedAt}</p>
+          </div></div>
+          <div class="row"><div class="col-12">
+            <h5><strong>Última modificación</strong></h5>
+            <p><strong>Usuario:</strong> ${lastItem?.user?.name ?? 'N/A'}</p>
+            <p><strong>Fecha de modificación:</strong> ${formattedUpdatedAt}</p>
+          </div></div>
+        </div>
+      `,
                     showCloseButton: true,
                     showConfirmButton: true,
                     allowOutsideClick: false,
                 });
             });
-
         });
     </script>
 @endsection

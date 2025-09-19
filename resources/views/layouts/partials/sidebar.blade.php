@@ -109,7 +109,8 @@
                                 <li><a href="{{ route('admin.establecimientos_socio') }}"
                                         class="block text-gray-300 hover:text-white">Establecimientos por Socios</a></li>
                             @endcan
-                            @can('Socios-Ver-Adherentes') {{-- TODAVIA NO SE ENCUENTRA OPERATIVO--}}
+                            @can('Socios-Ver-Adherentes')
+                                {{-- TODAVIA NO SE ENCUENTRA OPERATIVO --}}
                                 <li><a href="{{ route('admin.adherentes_socio') }}"
                                         class="block text-gray-300 hover:text-white">Adherentes por Socios</a></li>
                             @endcan
@@ -127,23 +128,23 @@
                 </li>
             @endcan
 
-            @can('Obligaciones Legales - Ver Modulo')
+            @can('Obligaciones Legales - Modulo - Ver')
                 <li>
                     <details class="group">
                         <summary
                             class="flex items-center justify-between text-white hover:bg-gray-700 p-2 rounded-md cursor-pointer">
                             <span class="flex items-center gap-3">
-                                <i class="bx bxs-user-account"></i>
+                                <i class="fa fa-file-contract" style="color:aquamarine;"></i>
                                 <span>Obligaciones Legales</span>
                             </span>
                             <i class="fas fa-chevron-down group-open:rotate-180 transition-transform"></i>
                         </summary>
                         <ul class="ml-4 mt-2 space-y-2">
-                            @can('Obligaciones Legales - Ver Mantenimiento de Entidades')
-                                <li><a href="{{ route('admin.maestro_entidades') }}"
+                            @can('Obligaciones Legales - Entidades - Ver')
+                                <li><a href="{{ route('admin.entidades.index') }}"
                                         class="block text-gray-300 hover:text-white">Mantenimiento de Entidades</a></li>
                             @endcan
-                            @can('Obligaciones Legales - Ver Mantenimiento de Obligaciones')
+                            @can('Obligaciones Legales - Obligaciones - Ver')
                                 <li><a href="{{ route('admin.maestro_obligaciones') }}"
                                         class="block text-gray-300 hover:text-white">Mantenimiento de Obligaciones</a></li>
                             @endcan

@@ -79,7 +79,7 @@
                                         accept=".pdf,.jpg,.jpeg,.png,.doc,.docx,.xls,.xlsx,.zip">
                                 </div>
                             </div>
-                            
+
                             {{-- Hidden de contexto general (si los usas en otros flujos) --}}
                             <input type="hidden" id="camara_id" name="camara_id" value="">
                             <input type="hidden" id="socio_id" name="socio_id" value="">
@@ -236,7 +236,7 @@
                             const puedeSubirOReemplazar = (row.can_subir || row.can_reemplazar);
 
                             const btnSubir = puedeSubirOReemplazar ? `
-                                <button class="btn btn-info btn-subir"
+                                <button type="button" class="btn btn-info btn-subir"
                                     title="Subir/Reemplazar"
                                     data-co="${row.co_id}"
                                     data-camara="${row.id_camara || ($('#camara').val() || '')}"
@@ -248,20 +248,20 @@
                                 </button>` : '';
 
                             const btnVer = row.can_ver ? `
-                                <button class="btn btn-success btn-ver"
+                                <button type="button" class="btn btn-success btn-ver"
                                     title="Ver"
                                     data-archivo="${row.archivo_id}">
                                 Ver
                                 </button>` : `
-                            <button class="btn btn-success" title="Ver" disabled>Ver</button>`;
+                            <button type="button" class="btn btn-success" title="Ver" disabled>Ver</button>`;
 
                             const btnEliminar = row.can_eliminar ? `
-                                <button class="btn btn-danger btn-eliminar"
+                                <button type="button" class="btn btn-danger btn-eliminar"
                                     title="Eliminar"
                                     data-archivo="${row.archivo_id}">
                                 Eliminar
                                 </button>` : `
-                            <button class="btn btn-danger" title="Eliminar" disabled>Eliminar</button>`;
+                            <button type="button" class="btn btn-danger" title="Eliminar" disabled>Eliminar</button>`;
 
                             return `<div class="btn-group btn-group-sm" role="group">${btnSubir}${btnVer}${btnEliminar}</div>`;
                         }
@@ -272,8 +272,14 @@
                 ]
             });
 
+            $(document).on('click', '.btn-subir, .btn-ver, .btn-eliminar', function(e) {
+                e.preventDefault();
+            });
 
-            /* FLUJO DE SUBIDA DE ARCHIVO */
+
+            /*------------------------------------- 
+                  FLUJO DE SUBIDA DE ARCHIVO 
+            ---------------------------------------*/
 
             function resetUploaderUI() {
                 $('#archivo').val('');
@@ -354,15 +360,21 @@
                         }
                     })
                     .done(function(res) {
+                        Swal.close();
                         Swal.fire({
                             icon: 'success',
                             title: 'Éxito',
-                            text: res?.message || 'Archivo subido correctamente.'
+                            text: res?.message || 'Archivo subido correctamente.',
+                            confirmButtonText: 'Aceptar',
+                            allowOutsideClick: false,
+                            showConfirmButton: true
+                        }).then(() => {
+                            resetUploaderUI();
+                            $('#dataTable').DataTable().ajax.reload(null, false);
                         });
-                        resetUploaderUI();
-                        $('#dataTable').DataTable().ajax.reload(null, false);
                     })
                     .fail(function(xhr) {
+                        Swal.close();
                         let msg = 'Error al subir el archivo.';
                         if (xhr.status === 422 && xhr.responseJSON?.errors) {
                             msg = Object.values(xhr.responseJSON.errors).flat().join('\n');
@@ -377,6 +389,106 @@
                     });
             });
 
+            /*------------------------------------- 
+                FLUJO DE VISUALIZACIÓN DE ARCHIVO 
+            ---------------------------------------*/
+            $(document).on('click', '.btn-ver', function(e) {
+                const id = $(this).data('archivo');
+                if (!id) {
+                    return Swal.fire({
+                        icon: 'info',
+                        title: 'Sin archivo',
+                        text: 'Esta obligación aún no tiene archivo.',
+                        confirmButtonText: 'Aceptar',
+                        allowOutsideClick: false
+                    });
+                }
+
+                const base = $('#dataTable').data('url-view-base'); // ej: /.../__ID__/ver
+                const url = base.replace('__ID__', id);
+
+                // Abrir en una nueva pestaña
+                const win = window.open(url, '_blank', 'noopener');
+                // if (!win) {
+                //     // Si un bloqueador evita la nueva pestaña
+                //     window.location.href = url;
+                // }
+            });
+
+            /*------------------------------------- 
+                FLUJO DE ELIMINACIÓN DE ARCHIVO 
+            ---------------------------------------*/
+            $(document).on('click', '.btn-eliminar', function(e) {
+                const id = $(this).data('archivo');
+                if (!id) {
+                    return Swal.fire({
+                        icon: 'info',
+                        title: 'Sin archivo',
+                        text: 'No hay archivo para eliminar en esta fila.',
+                        confirmButtonText: 'Aceptar',
+                        allowOutsideClick: false
+                    });
+                }
+
+                Swal.fire({
+                    icon: 'warning',
+                    title: '¿Eliminar archivo?',
+                    text: 'Esta acción es irreversible. ¿Deseas continuar?',
+                    showCancelButton: true,
+                    confirmButtonText: 'Sí, eliminar',
+                    cancelButtonText: 'Cancelar',
+                    allowOutsideClick: false
+                }).then((res) => {
+                    if (!res.isConfirmed) return;
+
+                    const base = $('#dataTable').data('url-delete-base'); // .../__ID__
+                    const url = base.replace('__ID__', id);
+
+                    Swal.fire({
+                        title: 'Eliminando…',
+                        text: 'Por favor espera',
+                        icon: 'info',
+                        allowOutsideClick: false,
+                        didOpen: () => Swal.showLoading()
+                    });
+
+                    $.ajax({
+                            url: url,
+                            type: 'DELETE',
+                            data: {}, // por compatibilidad con Laravel
+                            headers: {
+                                'X-CSRF-TOKEN': $('meta[name="csrf-token"]').attr('content')
+                            }
+                        })
+                        .done(function(resp) {
+                            Swal.fire({
+                                icon: 'success',
+                                title: 'Eliminado',
+                                text: resp?.message ||
+                                    'Archivo eliminado correctamente.',
+                                confirmButtonText: 'Aceptar',
+                                allowOutsideClick: false
+                            }).then(() => {
+                                // Limpia el área de subida por si quedó contexto previo
+                                if (typeof resetUploaderUI === 'function')
+                                    resetUploaderUI();
+                                // Recarga la tabla conservando la página
+                                $('#dataTable').DataTable().ajax.reload(null, false);
+                            });
+                        })
+                        .fail(function(xhr) {
+                            let msg = 'No se pudo eliminar el archivo.';
+                            if (xhr.responseJSON?.message) msg = xhr.responseJSON.message;
+                            Swal.fire({
+                                icon: 'error',
+                                title: 'Error',
+                                text: msg,
+                                confirmButtonText: 'Aceptar',
+                                allowOutsideClick: false
+                            });
+                        });
+                });
+            });
 
         });
     </script>
