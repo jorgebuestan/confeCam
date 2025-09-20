@@ -80,7 +80,7 @@
                     <div class="card-body">
                         <div class="row">
                             <div class="col-md-6">
-                                <div class="row">
+                                <div class="row mb-4">
                                     <div class="col-md-12">
                                         <button class="btn btn-primary mb-3" id="btn-agregar" {{-- para controlarlo desde JS --}}
                                             data-toggle="modal" data-target="#ModalObligacion">
@@ -353,10 +353,10 @@
             initSelect2();
 
             /* ===== Reglas: Tipo de presentación según Tiempo de presentación =====
-           - v === '-1' o vacío  -> deshabilitar y limpiar tipo
-           - v === '1' (Única vez) -> deshabilitar y limpiar tipo
-           - otro valor (p.ej. periódica) -> habilitar tipo
-        */
+               - v === '-1' o vacío  -> deshabilitar y limpiar tipo
+               - v === '1' (Única vez) -> deshabilitar y limpiar tipo
+               - otro valor (p.ej. periódica) -> habilitar tipo
+            */
             function applyTipoPresentacionRules($tiempo, $tipo, $help) {
                 const v = String($tiempo.val() ?? '');
                 const mustDisable = (v === '' || v === '-1' || v === '1');
@@ -577,8 +577,12 @@
                         $('#tipo_presentacion').val('-1').trigger('change').prop('disabled', true);
                         $('#tpHelp').removeClass('d-none').text(
                             'Se habilitará cuando selecciones un tiempo de presentación.');
-                        $('#ModalObligacion').modal('hide');
+                        $('#ModalObligacion').css('display', 'none'); // Oculta el modal
+                        $('.modal-backdrop').remove(); // Elimina el fondo negro
+                        //$('body').removeClass('modal-open'); // Elimina el scroll bloqueado
                         table.ajax.reload(null, false);
+
+
                     });
                 }).fail(function(res) {
                     Swal.close();

@@ -158,9 +158,6 @@ class UsuarioController extends Controller
             'camara_id'  => $destCamaraId,
         ]);
 
-        if ($request->filled('password')) {
-            $user->password = Hash::make($request->password);
-        }
 
         $user->save();
 

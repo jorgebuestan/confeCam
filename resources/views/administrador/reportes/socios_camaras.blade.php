@@ -144,40 +144,45 @@
 
     <script>
         $(document).ready(function() {
+            const CSRF = $('meta[name="csrf-token"]').attr('content');
+            const $camara = $('#camara');
+            const $btnExcel = $('#btnExportExcel');
+            const $btnPDF = $('#btnExportPDF');
 
-            //alert($('#camara').val());
-            let establecimientos = [];
-            Swal.fire({
-                title: 'Cargando',
-                text: 'Por favor espere',
-                icon: 'info',
-                allowOutsideClick: false,
-                didOpen: () => {
-                    Swal.showLoading()
-                }
-            });
+            // Deshabilitar exportaciones hasta que haya selección
+            $btnExcel.prop('disabled', true);
+            $btnPDF.prop('disabled', true);
 
-            var table = $('#dataTable').DataTable({
+            // Helpers loader
+            const showLoading = () =>
+                Swal.fire({
+                    title: 'Cargando',
+                    text: 'Por favor espere',
+                    icon: 'info',
+                    allowOutsideClick: false,
+                    didOpen: () => Swal.showLoading(),
+                });
+            const hideLoading = () => Swal.close();
+
+            // DataTable vacío inicialmente (sin petición inicial)
+            const table = $('#dataTable').DataTable({
                 destroy: true,
                 processing: true,
                 serverSide: true,
+                deferLoading: 0, // 👈 clave: no haga la primera llamada
                 ajax: {
                     url: "{{ route('admin.obtener_listado_socios_camaras') }}",
                     type: "GET",
                     data: function(d) {
                         d.start = d.start || 0;
                         d.length = d.length || 10;
-                        d.id_camara = $('#camara').val(); // Enviar el valor de localidad seleccionada
+                        d.id_camara = $camara.val(); // se enviará sólo cuando recarguemos manualmente
                     },
                     error: function(error) {
                         console.error("Error al cargar los datos: ", error);
-                    },
-                    complete: function(response) {
-                        establecimientos = response.responseJSON.data;
-                        Swal.close();
-                    },
+                    }
                 },
-                pageLength: 10, // Establece el número de registros por página
+                pageLength: 10,
                 columns: [{
                         data: 'camara',
                         width: '20%'
@@ -202,139 +207,56 @@
                 order: [
                     [0, "asc"]
                 ],
-                createdRow: function(row, data, dataIndex) {
-                    var td = $(row).find(".truncate");
-                    td.attr("title", td.text());
-
-                    var td2 = $(row).find(".truncate2");
-                    td2.attr("title", td2.text());
+                createdRow: function(row) {
+                    $(row).find(".truncate, .truncate2").each(function() {
+                        $(this).attr("title", $(this).text());
+                    });
                 }
             });
 
-            // Escuchar el evento change del select de cámaras
-            $('#camara').change(function() {
-                var selectedEntidad = $(this).val();
+            // Mostrar/ocultar loader sólo cuando realmente pedimos datos
+            $('#dataTable')
+                .on('preXhr.dt', function() {
+                    const val = $camara.val();
+                    if (val && val !== '-1') showLoading();
+                })
+                .on('xhr.dt', hideLoading)
+                .on('error.dt', hideLoading);
 
-                if (selectedEntidad === "1") {
-                    //alert('Por favor selecciona una cámara válida.');
-                    /*Swal.fire({ 
-                        icon: 'error',
-                        title: 'Error',
-                        text: 'Por favor selecciona una cámara válida.',
-                        confirmButtonText: 'Aceptar',
-                        allowOutsideClick: false
-                    });*/
-                    Swal.fire({
-                        title: 'Cargando',
-                        text: 'Por favor espere',
-                        icon: 'info',
-                        allowOutsideClick: false,
-                        didOpen: () => {
-                            Swal.showLoading()
-                        }
-                    });
-                    table.ajax.reload();
-                } else {
-                    Swal.fire({
-                        title: 'Cargando',
-                        text: 'Por favor espere',
-                        icon: 'info',
-                        allowOutsideClick: false,
-                        didOpen: () => {
-                            Swal.showLoading()
-                        }
-                    });
-                    table.ajax.reload(); // Recargar la tabla con la cámara seleccionada
+            // Cambio de cámara => recargar o limpiar
+            $camara.on('change', function() {
+                const val = $(this).val();
+
+                if (!val || val === '-1') {
+                    // sin selección: limpiar tabla y deshabilitar export
+                    table.clear().draw();
+                    $btnExcel.prop('disabled', true);
+                    $btnPDF.prop('disabled', true);
+                    return;
                 }
+
+                // con selección: recargar y habilitar export
+                table.ajax.reload(null, true);
+                $btnExcel.prop('disabled', false);
+                $btnPDF.prop('disabled', false);
             });
 
-            // Establecer el idioma de forma global para todos los datepickers
-            $.datepicker.regional['es'] = {
-                closeText: 'Cerrar',
-                prevText: '<Ant',
-                nextText: 'Sig>',
-                currentText: 'Hoy',
-                monthNames: ['Enero', 'Febrero', 'Marzo', 'Abril', 'Mayo', 'Junio', 'Julio', 'Agosto',
-                    'Septiembre', 'Octubre', 'Noviembre', 'Diciembre'
-                ],
-                monthNamesShort: ['Ene', 'Feb', 'Mar', 'Abr', 'May', 'Jun', 'Jul', 'Ago', 'Sep', 'Oct', 'Nov',
-                    'Dic'
-                ],
-                dayNames: ['Domingo', 'Lunes', 'Martes', 'Miércoles', 'Jueves', 'Viernes', 'Sábado'],
-                dayNamesShort: ['Dom', 'Lun', 'Mar', 'Mié', 'Juv', 'Vie', 'Sáb'],
-                dayNamesMin: ['Do', 'Lu', 'Ma', 'Mi', 'Ju', 'Vi', 'Sá'],
-                weekHeader: 'Sm',
-                dateFormat: 'dd/mm/yy',
-                firstDay: 1,
-                isRTL: false,
-                showMonthAfterYear: false,
-                yearSuffix: ''
-            };
-            $.datepicker.setDefaults($.datepicker.regional['es']);
-
-            $('#fecha_presentacion').datepicker('destroy').datepicker({
-                format: 'dd/mm/yyyy', // Define el formato de fecha
-                autoclose: true, // Cierra automáticamente al seleccionar
-                todayHighlight: true, // Resalta la fecha actual
-                language: 'es' // Asegúrate de establecer el idioma correcto
-            });
-
-            $('#fecha_inicio').datepicker('destroy').datepicker({
-                format: 'dd/mm/yyyy', // Define el formato de fecha
-                autoclose: true, // Cierra automáticamente al seleccionar
-                todayHighlight: true, // Resalta la fecha actual
-                language: 'es' // Asegúrate de establecer el idioma correcto
-            });
-
-            $('#fecha_presentacion_mod').datepicker('destroy').datepicker({
-                format: 'dd/mm/yyyy', // Define el formato de fecha
-                autoclose: true, // Cierra automáticamente al seleccionar
-                todayHighlight: true, // Resalta la fecha actual
-                language: 'es' // Asegúrate de establecer el idioma correcto
-            });
-
-            $('#fecha_inicio_mod').datepicker('destroy').datepicker({
-                format: 'dd/mm/yyyy', // Define el formato de fecha
-                autoclose: true, // Cierra automáticamente al seleccionar
-                todayHighlight: true, // Resalta la fecha actual
-                language: 'es' // Asegúrate de establecer el idioma correcto
-            });
-
-
-            $('#fecha_afiliacion').datepicker('destroy').datepicker({
-                format: 'dd/mm/yyyy', // Define el formato de fecha
-                autoclose: true, // Cierra automáticamente al seleccionar
-                todayHighlight: true, // Resalta la fecha actual
-                language: 'es' // Asegúrate de establecer el idioma correcto
-            });
-
-            $('#fecha_afiliacion_mod').datepicker('destroy').datepicker({
-                format: 'dd/mm/yyyy', // Define el formato de fecha
-                autoclose: true, // Cierra automáticamente al seleccionar
-                todayHighlight: true, // Resalta la fecha actual
-                language: 'es' // Asegúrate de establecer el idioma correcto
-            });
-
-            $('#btnExportExcel').on('click', function() {
-                var camara = $('#camara').val();
-
-                var url = "{{ route('admin.exportar_excel_socios_por_camara') }}" +
-                    "?camara=" + encodeURIComponent(camara);
-
+            // Exportaciones (sólo si hay selección válida)
+            $btnExcel.on('click', function() {
+                const camara = $camara.val() || '-1';
+                if (camara === '-1') return;
+                const url = "{{ route('admin.exportar_excel_socios_por_camara') }}" + "?camara=" +
+                    encodeURIComponent(camara);
                 window.location.href = url;
             });
 
-            $('#btnExportPDF').on('click', function() {
-                var camara = $('#camara').val(); // Obtener el valor del filtro
-
-                // Construir la URL con el parámetro
-                var url = "{{ route('admin.exportar_pdf_socios_por_camara') }}" +
-                    "?camara=" + encodeURIComponent(camara);
-
-                // Redireccionar a la URL
+            $btnPDF.on('click', function() {
+                const camara = $camara.val() || '-1';
+                if (camara === '-1') return;
+                const url = "{{ route('admin.exportar_pdf_socios_por_camara') }}" + "?camara=" +
+                    encodeURIComponent(camara);
                 window.location.href = url;
             });
-
         });
     </script>
 @endsection

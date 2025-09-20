@@ -26,6 +26,7 @@ class AuthServiceProvider extends ServiceProvider
         \App\Models\ArchivoObligacionSocio::class => \App\Policies\ArchivoObligacionSocioPolicy::class,
         \App\Models\Entidad::class => \App\Policies\EntidadPolicy::class,
         \App\Models\Obligacion::class => \App\Policies\ObligacionPolicy::class,
+        \App\Models\ReporteSociosCamara::class => \App\Policies\ReporteSociosCamaraPolicy::class,
     ];
 
     /**
@@ -33,6 +34,6 @@ class AuthServiceProvider extends ServiceProvider
      */
     public function boot(): void
     {
-        //
+        $this->registerPolicies();
     }
 }

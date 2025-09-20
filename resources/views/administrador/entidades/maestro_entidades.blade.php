@@ -917,7 +917,7 @@
 
                         $('#ModalEntidad').css('display', 'none'); // Oculta el modal
                         $('.modal-backdrop').remove(); // Elimina el fondo negro
-                        $('body').removeClass('modal-open'); // Elimina el scroll bloqueado
+                        //$('body').removeClass('modal-open'); // Elimina el scroll bloqueado
 
                         // Recargar la tabla
                         table.ajax.reload(null, false);

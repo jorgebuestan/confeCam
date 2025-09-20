@@ -25,10 +25,6 @@
                         </small>
                     </div>
                     <div class="form-group">
-                        <label for="editPassword">Contraseña (opcional)</label>
-                        <input type="password" class="form-control" id="editPassword" name="password">
-                    </div>
-                    <div class="form-group">
                         <label for="editRole">Rol</label>
                         <select id="editRole" class="form-control" name="rol" required>
                             @foreach ($roles as $nombreRol)

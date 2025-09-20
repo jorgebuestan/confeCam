@@ -81,7 +81,7 @@
                         <h2 class="card-title">Gestión de Obligaciones por Entidad</h2>
                     </header>
                     <div class="card-body">
-                        <div class="row">
+                        <div class="row mb-3">
                             <div class="col-md-6">
                                 <div class="row">
                                     <div class="col-md-12">
@@ -97,8 +97,10 @@
                             <div class="col-md-6">
                                 <div class="row">
                                     <div class="col-md-12">
-                                        <button id="abrirModal" class="btn btn-primary mb-3">Agregar Nueva
-                                            Obligación</button>
+                                        @can('Obligaciones Legales - Obligaciones por Entidad - Crear')
+                                            <button id="abrirModal" class="btn btn-primary mb-3">Agregar Nueva
+                                                Obligación</button>
+                                        @endcan
                                     </div>
                                 </div>
                             </div>
@@ -125,11 +127,12 @@
                             </div>
                         </div>
                     </div>
+                </section>
             </div>
-            </section>
+
         </div>
     </div>
-    </div>
+
     <!-- Jbuestan Modales -->
     <form enctype="multipart/form-data" class="modal fade" id="ModalObligacion" tabindex="-1"
         aria-labelledby="ModalObligacionLabel" aria-hidden="true">
@@ -295,7 +298,7 @@
                         d.start = d.start || 0;
                         d.length = d.length || 10;
                         d.id_entidad = $('#entidad').val(); // Enviar el valor de localidad seleccionada
-                        d.modulo  = 1;
+                        d.modulo = 1;
                     },
                     error: function(error) {
                         console.error("Error al cargar los datos: ", error);
@@ -463,18 +466,16 @@
                             let td2 = $(row).find(".truncate2");
                             td2.attr("title", td2.text());
                         },
-                        columnDefs: [
-                            {
-                                targets: 3,
-                                orderable: true,
-                                render: function(data, type, row) {
-                                    if (type == 'display') {
-                                        return data; 
-                                    }
-                                    return row.selected ? 1 : 0;
+                        columnDefs: [{
+                            targets: 3,
+                            orderable: true,
+                            render: function(data, type, row) {
+                                if (type == 'display') {
+                                    return data;
                                 }
+                                return row.selected ? 1 : 0;
                             }
-                        ]
+                        }]
                     });
 
                     $('#ModalObligacion').modal('show');
@@ -486,61 +487,7 @@
                 $('#ModalObligacion').modal('hide'); // Cerrar el modal
             });
 
-            /* $('.cerrar-modal-mod').click(function() {
-                $('#ModalModificarObligacion').modal('hide'); // Cerrar el modal
-            }); */
 
-            /* // Establecer el idioma de forma global para todos los datepickers
-            $.datepicker.regional['es'] = {
-                closeText: 'Cerrar',
-                prevText: '<Ant',
-                nextText: 'Sig>',
-                currentText: 'Hoy',
-                monthNames: ['Enero', 'Febrero', 'Marzo', 'Abril', 'Mayo', 'Junio', 'Julio', 'Agosto',
-                    'Septiembre', 'Octubre', 'Noviembre', 'Diciembre'
-                ],
-                monthNamesShort: ['Ene', 'Feb', 'Mar', 'Abr', 'May', 'Jun', 'Jul', 'Ago', 'Sep', 'Oct', 'Nov',
-                    'Dic'
-                ],
-                dayNames: ['Domingo', 'Lunes', 'Martes', 'Miércoles', 'Jueves', 'Viernes', 'Sábado'],
-                dayNamesShort: ['Dom', 'Lun', 'Mar', 'Mié', 'Juv', 'Vie', 'Sáb'],
-                dayNamesMin: ['Do', 'Lu', 'Ma', 'Mi', 'Ju', 'Vi', 'Sá'],
-                weekHeader: 'Sm',
-                dateFormat: 'dd/mm/yy',
-                firstDay: 1,
-                isRTL: false,
-                showMonthAfterYear: false,
-                yearSuffix: ''
-            };
-            $.datepicker.setDefaults($.datepicker.regional['es']); */
-
-            /* $('#fecha_presentacion').datepicker('destroy').datepicker({
-                format: 'dd/mm/yyyy', // Define el formato de fecha
-                autoclose: true, // Cierra automáticamente al seleccionar
-                todayHighlight: true, // Resalta la fecha actual
-                language: 'es' // Asegúrate de establecer el idioma correcto
-            });
-
-            $('#fecha_inicio').datepicker('destroy').datepicker({
-                format: 'dd/mm/yyyy', // Define el formato de fecha
-                autoclose: true, // Cierra automáticamente al seleccionar
-                todayHighlight: true, // Resalta la fecha actual
-                language: 'es' // Asegúrate de establecer el idioma correcto
-            });
-
-            $('#fecha_presentacion_mod').datepicker('destroy').datepicker({
-                format: 'dd/mm/yyyy', // Define el formato de fecha
-                autoclose: true, // Cierra automáticamente al seleccionar
-                todayHighlight: true, // Resalta la fecha actual
-                language: 'es' // Asegúrate de establecer el idioma correcto
-            });
-
-            $('#fecha_inicio_mod').datepicker('destroy').datepicker({
-                format: 'dd/mm/yyyy', // Define el formato de fecha
-                autoclose: true, // Cierra automáticamente al seleccionar
-                todayHighlight: true, // Resalta la fecha actual
-                language: 'es' // Asegúrate de establecer el idioma correcto
-            }); */
             $(document).on('click', '.seleccionar-obligacion', function() {
                 let button = $(this);
                 let obligacionId = button.data('id');
@@ -588,7 +535,8 @@
                             },
                         }).done(function(res) {
                             Swal.fire({
-                                target: document.getElementById('ModalObligacion'),
+                                target: document.getElementById(
+                                    'ModalObligacion'),
                                 icon: 'success',
                                 title: 'Éxito',
                                 text: res.success,
@@ -606,7 +554,8 @@
                                 let errors = res.responseJSON;
                                 if (errors.error) {
                                     Swal.fire({
-                                        target: document.getElementById('ModalObligacion'),
+                                        target: document.getElementById(
+                                            'ModalObligacion'),
                                         icon: 'error',
                                         title: 'Error',
                                         text: errors.error,
@@ -616,7 +565,8 @@
                                 }
                             } else {
                                 Swal.fire({
-                                    target: document.getElementById('ModalObligacion'),
+                                    target: document.getElementById(
+                                        'ModalObligacion'),
                                     icon: 'error',
                                     title: 'Error',
                                     text: 'Ocurrió un error al registrar la Obligación.',
@@ -669,79 +619,11 @@
                         confirmButtonText: 'Aceptar',
                         allowOutsideClick: false
                     });
-                    /* if (obligaciones.length === obligacionesSeleccionadas.length) {
-                        $('#ModalObligacion').modal('hide');
-                    } */
                     return false;
                 }
                 return true;
             }
 
-            // Delegar el evento de clic al documento para asegurar que funcione con elementos dinámicos
-            /* $(document).on('click', '.open-modal', function() {
-                console.log('Botón clicado...');
-                let button = $(this);
-                let obligacionId = button.data('id');
-
-                console.log('Cargo ID:', obligacionId);
-                Swal.fire({
-                    title: 'Cargando datos de la Obligación',
-                    text: 'Por favor espere',
-                    icon: 'info',
-                    allowOutsideClick: false,
-                    showConfirmButton: false,
-                    didOpen: () => {
-                        Swal.showLoading()
-                    }
-                });
-                $.ajax({
-                    url: '/administrador/entidad_obligacion/detalle/' + obligacionId,
-                    method: 'GET',
-                    success: function(response) {
-                        entidad_obligacion_selected = response;
-
-                        let obligacionId = $('#obligacion_id_mod');
-                        let entidadId = $('#entidad_id_mod');
-                        let entidadobligacionId = $('#entidad_obligacion_id_mod');
-                        let Obligacion = $('#obligacion_mod');
-                        let tiempoPresentacion = $('#tiempo_presentacion_mod');
-                        let fechaPresentacion = $('#fecha_presentacion_mod');
-                        let tipoPresentacion = $('#tipo_presentacion_mod');
-                        let fechaInicio = $('#fecha_inicio_mod');
-
-
-                        entidadobligacionId.val(response.id);
-                        Obligacion.val(response.obligacion.obligacion);
-                        tiempoPresentacion.val(response.obligacion.id_tiempo_presentacion);
-                        fechaPresentacion.val(response.fecha_presentacion);
-                        tipoPresentacion.val(response.obligacion.id_tipo_presentacion);
-                        fechaInicio.val(response.fecha_inicio);
-
-                        // Deshabilitar o habilitar los selects según el valor
-                        //alert(response.id_tiempo_presentacion);
-                        if (response.obligacion.id_tiempo_presentacion === 1) { // General
-
-                            $('#fecha_presentacion_mod').prop('disabled', false);
-                            $('#fecha_inicio_mod').prop('disabled', true);
-                            tipoPresentacion.val(-1);
-
-                        } else if (response.obligacion.id_tiempo_presentacion === 2) { // Local
-
-                            $('#fecha_presentacion_mod').prop('disabled', true);
-                            $('#fecha_inicio_mod').prop('disabled', false);
-
-                        }
-
-                        //$('#carga').hide();
-                        Swal.close();
-                        $('#ModalModificarObligacion').modal('show');
-                    },
-                    error: function(xhr, status, error) {
-                        Swal.close();
-                        console.error(xhr.responseText);
-                    }
-                });
-            }); */
 
             $(document).on('click', '.delete-obligacion', async function() {
                 let button = $(this);
@@ -770,7 +652,8 @@
                         }
                     });
                     $.ajax({
-                        url: "{{ route('admin.eliminar_entidad_obligacion', ':id') }}".replace(':id', obligacionId),
+                        url: "{{ route('admin.eliminar_entidad_obligacion', ':id') }}".replace(
+                            ':id', obligacionId),
                         method: 'POST',
                         data: {
                             _token: '{{ csrf_token() }}' // Asegúrate de incluir el token CSRF
@@ -814,39 +697,6 @@
 
             $("#modificarObligacion").click(async function() {
 
-                /* if ($('#tiempo_presentacion_mod').val() == "1") {
-
-                    if ($('#fecha_presentacion_mod').val() == "") {
-                        //alert('Debe seleccionar la Clase de Entidad');
-                        await Swal.fire({
-                            target: document.getElementById('ModalModificarObligacion'),
-                            icon: 'error',
-                            title: 'Error',
-                            text: 'Debe ingresar la Fecha de Presetnación',
-                            confirmButtonText: 'Aceptar',
-                            allowOutsideClick: false
-                        });
-                        $('#fecha_presentacion_mod').focus();
-                        return;
-                    }
-                } */
-
-                /* if ($('#tiempo_presentacion_mod').val() == "2") {
-
-                    if ($('#fecha_inicio_mod').val() == "") {
-                        //alert('Debe seleccionar la Clase de Entidad');
-                        await Swal.fire({
-                            target: document.getElementById('ModalModificarObligacion'),
-                            icon: 'error',
-                            title: 'Error',
-                            text: 'Debe ingresar la Fecha de Inicio',
-                            confirmButtonText: 'Aceptar',
-                            allowOutsideClick: false
-                        });
-                        $('#fecha_inicio_mod').focus();
-                        return;
-                    }
-                } */
 
                 Swal.fire({
                     target: document.getElementById('ModalModificarObligacion'),

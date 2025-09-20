@@ -8,122 +8,198 @@ use Illuminate\Http\Request;
 use App\Models\Camara;
 use App\Models\Socio;
 use App\Models\CamaraSocio;
+use App\Models\ReporteSociosCamara;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Auth;
 use Maatwebsite\Excel\Facades\Excel;
-use Maatwebsite\Excel\Concerns\FromCollection;
-use Maatwebsite\Excel\Concerns\WithHeadings;
-use Maatwebsite\Excel\Concerns\WithColumnWidths;
-use Maatwebsite\Excel\Concerns\ShouldAutoSize;
 
 use App\Exports\SociosCamara;
 use Barryvdh\DomPDF\Facade\Pdf as PDF; // Asegúrate de usar Laravel-DomPDF
 
 class ReportesController extends Controller
 {
-    //
+
+    /**
+     * Vista principal del reporte.
+     */
     public function reporte_socios_camara()
-    {       
+    {
+        $this->authorize('view', ReporteSociosCamara::class);
+
         /** @var \App\Models\User $user */
         $user = Auth::user();
-        $isAdmin = $user->can('Reportes - Ver Socios por Camara');
-        $camarasSelect = [];
-        if ($isAdmin) {
-            $camarasSelect = Camara::pluck('razon_social', 'id');
+
+        // Permite ver todas las cámaras si es superadmin (si tu app tiene hasRole)
+        // o si tiene el permiso "ver todas las camaras".
+        $canVerTodas = false;
+
+        if (method_exists($user, 'hasRole') && $user->hasRole('Superadministrador')) {
+            $canVerTodas = true;
+        }
+        // Ajusta el nombre exacto del permiso a como lo tienes definido en tu sistema:
+        $canVerTodas = $canVerTodas || $user->can('Camaras - Ver todas');
+
+        // Cámaras disponibles según permisos
+        if ($canVerTodas) {
+            $camarasSelect = Camara::orderBy('razon_social', 'asc')->pluck('razon_social', 'id');
         } else {
-            $camarasSelect = Camara::where('ruc', $user->username)->pluck('razon_social', 'id');
-            if (!$camarasSelect || $camarasSelect->isEmpty()) {
+            // Si no ve todas: solo la cámara ligada a su usuario
+            $camarasSelect = Camara::where('id', $user->camara_id)
+                ->orderBy('id', 'asc')
+                ->pluck('razon_social', 'id');
+
+            if ($camarasSelect->isEmpty()) {
                 return redirect()->route('dashboard')->with('error', 'No tiene permisos para acceder a esta sección');
             }
         }
-        $camaras = Camara::pluck('razon_social', 'id');   
 
-        return view('administrador.reportes.socios_camaras', compact('camaras', 'camarasSelect', 'camaras', 'isAdmin') );
+        // Para combos secundarios si los usas aparte
+        $camaras = $camarasSelect;
+
+        // Booleans para habilitar botones en Blade
+        $canExportExcel = $user->can('exportExcel', ReporteSociosCamara::class);
+        $canExportPdf   = $user->can('exportPdf', ReporteSociosCamara::class);
+
+        return view(
+            'administrador.reportes.socios_camaras',
+            compact('camaras', 'camarasSelect', 'canVerTodas', 'canExportExcel', 'canExportPdf')
+        );
     }
-    
+
+    /**
+     * Datatable server-side.
+     */
     public function obtener_listado_socios_camaras(Request $request)
     {
+        $this->authorize('view', ReporteSociosCamara::class);
+
+        /** @var \App\Models\User $user */
+        $user = Auth::user();
+
+        $canVerTodas = false;
+        if (method_exists($user, 'hasRole') && $user->hasRole('Superadministrador')) {
+            $canVerTodas = true;
+        }
+        $canVerTodas = $canVerTodas || $user->can('Camaras - Ver todas');
+
+        // Determinar cámaras permitidas
+        $allowedCamaraIds = [];
+        if ($canVerTodas) {
+            $allowedCamaraIds = Camara::pluck('id')->all();
+        } else {
+            $allowedCamaraIds = Camara::where('id', $user->camara_id)->pluck('id')->all();
+            if (empty($allowedCamaraIds)) {
+                // sin cámaras permitidas => dataset vacío
+                return response()->json([
+                    "draw" => intval($request->input('draw')),
+                    "recordsTotal" => 0,
+                    "recordsFiltered" => 0,
+                    "data" => []
+                ]);
+            }
+        }
+
         $columns = [
-            0 => 'camaras_socios.id',
+            0 => 'camaras.razon_social',
             1 => 'camaras_socios.fecha_afiliacion',
             2 => 'socios.identificacion',
             3 => 'socios.razon_social',
-            4 => 'camaras.razon_social'
+            4 => 'tipo_personeria.descripcion',
         ];
 
-        $query = DB::table('socios')
+        // Base query (sin búsqueda)
+        $base = DB::table('socios')
             ->join('camaras_socios', 'camaras_socios.id_socio', '=', 'socios.id')
             ->join('camaras', 'camaras.id', '=', 'camaras_socios.id_camara')
             ->join('tipo_personeria', 'tipo_personeria.id', '=', 'socios.id_tipo_personeria')
-            ->select(
-                'camaras_socios.id',
-                'camaras.razon_social as camara',
-                DB::raw("DATE_FORMAT(camaras_socios.fecha_afiliacion, '%d/%m/%Y') as fecha_afiliacion"),
-                'socios.identificacion',
-                'socios.razon_social as socio',
-                'tipo_personeria.descripcion as tipo_personeria'
-            )
-            ->where('camaras_socios.estado', 1);
+            ->where('camaras_socios.estado', 1)
+            ->whereIn('camaras_socios.id_camara', $allowedCamaraIds);
 
-        // Búsqueda
+        // Filtro por cámara seleccionada (si llega)
+        if ($request->filled('id_camara') && $request->input('id_camara') != -1) {
+            $base->where('camaras_socios.id_camara', $request->input('id_camara'));
+        }
+
+        // Total sin búsqueda (pero respetando permisos/filtros de cámara)
+        $recordsTotal = (clone $base)->count();
+
+        // Búsqueda global
         if ($search = $request->input('search.value')) {
-            $query->where(function ($query) use ($search) {
-                $query->where('socios.razon_social', 'LIKE', "%{$search}%")
-                    ->orWhere('socios.identificacion', 'LIKE', "%{$search}%");
+            $base->where(function ($q) use ($search) {
+                $q->where('socios.razon_social', 'LIKE', "%{$search}%")
+                    ->orWhere('socios.identificacion', 'LIKE', "%{$search}%")
+                    ->orWhere('camaras.razon_social', 'LIKE', "%{$search}%");
             });
         }
 
-        // **Filtrar por id_camara si está presente en el request**
-        $idEntidad = $request->input('id_camara');
-        if ($idEntidad) {
-            $query->where('camaras_socios.id_camara', $idEntidad);
-        }
-
-        $totalFiltered = $query->count();
+        // Total con búsqueda aplicada
+        $recordsFiltered = (clone $base)->count();
 
         // Orden
-        $orderColumnIndex = $request->input('order.0.column', 0); // Por defecto, columna 0
-        $orderDir = $request->input('order.0.dir', 'asc'); // Por defecto, orden ascendente
+        $orderColumnIndex = (int) $request->input('order.0.column', 0);
+        $orderDir = $request->input('order.0.dir', 'asc');
+        $orderCol = $columns[$orderColumnIndex] ?? 'camaras.razon_social';
 
-        if (isset($columns[$orderColumnIndex])) {
-            $orderColumn = $columns[$orderColumnIndex];
-            $query->orderBy($orderColumn, $orderDir);
-        }
+        $base->select(
+            'camaras.razon_social as camara',
+            DB::raw("DATE_FORMAT(camaras_socios.fecha_afiliacion, '%d/%m/%Y') as fecha_afiliacion"),
+            'socios.identificacion',
+            'socios.razon_social as socio',
+            'tipo_personeria.descripcion as tipo_personeria'
+        )
+            ->orderBy($orderCol, $orderDir);
 
         // Paginación
-        $start = $request->input('start') ?? 0;
-        $length = $request->input('length') ?? 10;
-        $query->skip($start)->take($length);
+        $start  = (int) ($request->input('start') ?? 0);
+        $length = (int) ($request->input('length') ?? 10);
 
-        $socios = $query->get();
+        $rows = $base->skip($start)->take($length)->get();
 
-        $data = $socios->map(function ($socio) {
-            $boton = "";
-
+        $data = $rows->map(function ($r) {
             return [
-                'camara' => $socio->camara,
-                'fecha_afiliacion' => $socio->fecha_afiliacion,
-                'identificacion' => $socio->identificacion,
-                'socio' => $socio->socio,
-                'tipo_personeria' => $socio->tipo_personeria
+                'camara'          => $r->camara,
+                'fecha_afiliacion' => $r->fecha_afiliacion,
+                'identificacion'  => $r->identificacion,
+                'socio'           => $r->socio,
+                'tipo_personeria' => $r->tipo_personeria,
             ];
         });
 
-        $json_data = [
+        return response()->json([
             "draw" => intval($request->input('draw')),
-            "recordsTotal" => DB::table('obligaciones')->where('obligaciones.estado', 1)->count(),
-            "recordsFiltered" => $totalFiltered,
+            "recordsTotal" => $recordsTotal,
+            "recordsFiltered" => $recordsFiltered,
             "data" => $data
-        ];
-
-        return response()->json($json_data);
+        ]);
     }
 
+    /**
+     * Exportar Excel.
+     */
     public function exportar_excel_socios_por_camara(Request $request)
     {
+        $this->authorize('exportExcel', ReporteSociosCamara::class);
+
+        /** @var \App\Models\User $user */
+        $user = Auth::user();
+
+        $canVerTodas = false;
+        if (method_exists($user, 'hasRole') && $user->hasRole('Superadministrador')) {
+            $canVerTodas = true;
+        }
+        $canVerTodas = $canVerTodas || $user->can('Camaras - Ver todas');
+
+        $allowedCamaraIds = $canVerTodas
+            ? Camara::pluck('id')->all()
+            : Camara::where('id', $user->camara_id)->pluck('id')->all();
+
         $camara = $request->input('camara');
 
-        // Consulta con filtros
+        // Si el usuario no puede ver todas, validar que la cámara solicitada esté en su set
+        if (!$canVerTodas && $camara && $camara != -1 && !in_array((int)$camara, $allowedCamaraIds, true)) {
+            abort(403);
+        }
+
         $query = DB::table('socios')
             ->join('camaras_socios', 'camaras_socios.id_socio', '=', 'socios.id')
             ->join('camaras', 'camaras.id', '=', 'camaras_socios.id_camara')
@@ -135,26 +211,45 @@ class ReportesController extends Controller
                 'socios.identificacion',
                 'tipo_personeria.descripcion as tipo_personeria'
             )
-            ->where('camaras.estado', 1);
+            ->where('camaras.estado', 1)
+            ->whereIn('camaras.id', $allowedCamaraIds);
 
-
-        // Aplicar filtros
-        if ($camara != -1) {
+        if ($camara && $camara != -1) {
             $query->where('camaras.id', $camara);
         }
 
-        $datos1 = $query->get();
+        $datos = $query->get();
 
-        // Exportar a Excel
-        return Excel::download(new SociosCamara($datos1), 'socios_por_camara.xlsx');
+        // Asegúrate que la export (SociosCamara) recibe una colección
+        return Excel::download(new \App\Exports\SociosCamara($datos), 'socios_por_camara.xlsx');
     }
 
+    /**
+     * Exportar PDF.
+     */
     public function exportar_pdf_socios_por_camara(Request $request)
     {
-        // Obtener parámetro 'camara' del request
+        $this->authorize('exportPdf', ReporteSociosCamara::class);
+
+        /** @var \App\Models\User $user */
+        $user = Auth::user();
+
+        $canVerTodas = false;
+        if (method_exists($user, 'hasRole') && $user->hasRole('Superadministrador')) {
+            $canVerTodas = true;
+        }
+        $canVerTodas = $canVerTodas || $user->can('Camaras - Ver todas');
+
+        $allowedCamaraIds = $canVerTodas
+            ? Camara::pluck('id')->all()
+            : Camara::where('id', $user->camara_id)->pluck('id')->all();
+
         $camara = $request->query('camara');
 
-        // Consulta con filtros
+        if (!$canVerTodas && $camara && $camara != -1 && !in_array((int)$camara, $allowedCamaraIds, true)) {
+            abort(403);
+        }
+
         $query = DB::table('socios')
             ->join('camaras_socios', 'camaras_socios.id_socio', '=', 'socios.id')
             ->join('camaras', 'camaras.id', '=', 'camaras_socios.id_camara')
@@ -166,28 +261,27 @@ class ReportesController extends Controller
                 'socios.identificacion',
                 'tipo_personeria.descripcion as tipo_personeria'
             )
-            ->where('camaras.estado', 1);
+            ->where('camaras.estado', 1)
+            ->whereIn('camaras.id', $allowedCamaraIds);
 
-        // Aplicar filtros
         if ($camara && $camara != -1) {
             $query->where('camaras.id', $camara);
         }
 
         $socios = $query->get();
 
-        // Verificar si se ha seleccionado una cámara
+        // Cámara seleccionada (para el encabezado del PDF)
         if ($camara && $camara != -1) {
-            // Si existe la cámara, obtener la cámara seleccionada
-            $camaraSelected = Camara::where('id', $camara)->first();
+            $camaraSelected = Camara::find($camara);
         } else {
-            // Si no hay cámara seleccionada o si es -1, asignar "Todas"
             $camaraSelected = (object) ['razon_social' => 'Todas'];
         }
 
+        $pdf = PDF::loadView('pdf.socios_por_camara', [
+            'socios' => $socios,
+            'camara' => $camaraSelected
+        ]);
 
-        // Generar PDF usando una vista Blade con los datos filtrados socios
-        $pdf = PDF::loadView('pdf.socios_por_camara', ['socios' => $socios, 'camara' => $camaraSelected]);
-        // Descargar el PDF
         return $pdf->download('socios_por_camara.pdf');
     }
 }

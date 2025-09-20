@@ -14,6 +14,7 @@ use App\Models\TipoPresentacion;
 use App\Models\Obligacion;
 use App\Models\LogActivity;
 use Illuminate\Support\Facades\Validator;
+use Illuminate\Support\Facades\Auth;
 
 class ObligacionesEntidadController extends Controller
 {
@@ -26,6 +27,7 @@ class ObligacionesEntidadController extends Controller
 
         return view('administrador.entidades.entidades_obligaciones', compact('entidades', 'tiempo_presentacion', 'tipo_presentacion'));
     }
+
 
     public function obtener_listado_obligaciones_por_entidad(Request $request)
     {
@@ -49,7 +51,7 @@ class ObligacionesEntidadController extends Controller
             )
             ->where('entidades_obligaciones.estado', 1);
 
-        // **Filtrar por id_camara si está presente en el request**
+        // Filtro por entidad
         if ($idEntidad = $request->input('id_entidad')) {
             $query->where('entidades_obligaciones.id_entidad', $idEntidad);
         } else {
@@ -58,8 +60,8 @@ class ObligacionesEntidadController extends Controller
 
         // Búsqueda
         if ($search = $request->input('search.value')) {
-            $query->where(function ($query) use ($search) {
-                $query->where('obligaciones.obligacion', 'LIKE', "%{$search}%")
+            $query->where(function ($q) use ($search) {
+                $q->where('obligaciones.obligacion', 'LIKE', "%{$search}%")
                     ->orWhere('tiempo_presentacion.descripcion', 'LIKE', "%{$search}%")
                     ->orWhere('tipo_presentacion.descripcion', 'LIKE', "%{$search}%");
             });
@@ -68,9 +70,8 @@ class ObligacionesEntidadController extends Controller
         $totalFiltered = $query->count();
 
         // Orden
-        $orderColumnIndex = $request->input('order.0.column', 0); // Por defecto, columna 0
-        $orderDir = $request->input('order.0.dir', 'asc'); // Por defecto, orden ascendente
-
+        $orderColumnIndex = $request->input('order.0.column', 0);
+        $orderDir = $request->input('order.0.dir', 'asc');
         if (isset($columns[$orderColumnIndex])) {
             $query->orderBy($columns[$orderColumnIndex], $orderDir);
         } else {
@@ -84,22 +85,28 @@ class ObligacionesEntidadController extends Controller
 
         $obligaciones = $query->get();
 
-        // Obtener el valor del módulo del request
-        $modulo = $request->input('modulo', 1); // Por defecto, módulo 1
+        // Parámetros auxiliares
+        /** @var \App\Models\User|\Spatie\Permission\Traits\HasRoles $u */
+        $u = Auth::user();
+        $modulo = (int) $request->input('modulo', 1); // 1 = con botón eliminar; 2 = seleccionar
+        $puedeEliminar = $u->can('Obligaciones Legales - Obligaciones por Entidad - Eliminar');
 
-        //$data = $obligaciones->map(function ($obligacion) {
-        $data = $obligaciones->map(function ($obligacion) use ($modulo) {
-
+        $data = $obligaciones->map(function ($obligacion) use ($modulo, $puedeEliminar) {
             $btn = '';
 
-            // Botón dependiendo del valor de módulo
-            if ($modulo == 1) {
-                $btn = '<div class="flex items-center justify-center w-full">
+            if ($modulo === 1) {
+                // Renderizar botón Eliminar solo si tiene permiso
+                if ($puedeEliminar) {
+                    $btn = '<div class="flex items-center justify-center w-full">
                             <button class="btn btn-outline-danger btn-sm rounded-pill mb-3 delete-obligacion" title="Eliminar" data-id="' . $obligacion->register . '">
-                                &nbsp;<i class="fa-solid fa-trash"></i>&nbsp;
+                                &nbsp;<i class="fa fa-trash"></i>&nbsp;
                             </button>
                         </div>';
-            } elseif ($modulo == 2) {
+                } else {
+                    // sin permiso => no mostramos botón (o podrías poner un texto gris si prefieres)
+                    $btn = '';
+                }
+            } elseif ($modulo === 2) {
                 $btn = '<button type="button" class="btn btn-primary mb-3 seleccionar-obligacion" data-id="' . $obligacion->id . '">Seleccionar</button>';
             }
 
@@ -122,6 +129,7 @@ class ObligacionesEntidadController extends Controller
         return response()->json($json_data);
     }
 
+
     public function detalle_obligacion($id)
     {
         $row = DB::table('obligaciones')->where('id', $id)->first();
@@ -140,9 +148,6 @@ class ObligacionesEntidadController extends Controller
             'fecha_inicio'           => null,
         ]);
     }
-
-
-
 
 
 

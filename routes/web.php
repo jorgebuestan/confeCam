@@ -562,6 +562,40 @@ Route::middleware(['auth', SetCurrentCamaraContext::class])->group(function () {
 
 
 
+
+    /*---------------------------------------------------------
+                   
+                    MODULO OBLIGACIONES LEGALES
+                SUBMODULO OBLIGACIONES POR ENTIDAD
+    ----------------------------------------------------------*/    
+
+    //Manejo de Obligaciones por Entidad
+    Route::get('/administrador/entidades_obligaciones', [ObligacionesEntidadController::class, 'entidades_obligaciones'])->name('admin.entidades_obligaciones');
+    Route::get('/administrador/obtener_listado_obligaciones_por_entidad', [ObligacionesEntidadController::class, 'obtener_listado_obligaciones_por_entidad'])->name('admin.obtener_listado_obligaciones_por_entidad');
+    Route::post('/administrador/registrar_obligacion_entidad', [ObligacionesEntidadController::class, 'registrar_obligacion_entidad'])->name('admin.registrar_obligacion_entidad');
+    Route::post('/administrador/entidades_obligaciones/eliminar/{id}', [ObligacionesEntidadController::class, 'eliminar_entidad_obligacion'])->name('admin.eliminar_entidad_obligacion');
+    Route::get('/administrador/entidad_obligacion/detalle/{id}', [ObligacionesEntidadController::class, 'detalle_entidad_obligacion'])->name('admin.detalle_entidad_obligacion');
+    Route::post('/administrador/entidad_obligacion/modificar_entidad_obligacion', [ObligacionesEntidadController::class, 'modificar_entidad_obligacion'])->name('admin.modificar_entidad_obligacion');
+
+
+
+    /*---------------------------------------------------------
+                   
+                       MODULO REPORTES
+
+    ----------------------------------------------------------*/
+
+    //Reportes
+        Route::get('/administrador/reportes/reporte_socios_camara', [ReportesController::class, 'reporte_socios_camara'])->name('admin.reporte_socios_camara');
+        Route::get('/administrador/obtener_listado_socios_camaras', [ReportesController::class, 'obtener_listado_socios_camaras'])->name('admin.obtener_listado_socios_camaras');
+        Route::get('/administrador/reportes/exportar_excel_socios_por_camara', [ReportesController::class, 'exportar_excel_socios_por_camara'])->name('admin.exportar_excel_socios_por_camara');
+        Route::get('/administrador/reportes/exportar_pdf_socios_por_camara', [ReportesController::class, 'exportar_pdf_socios_por_camara'])->name('admin.exportar_pdf_socios_por_camara');
+
+
+
+
+
+
     //Maestro de Obligaciones de Socios
     Route::get('/administrador/obligaciones_socio', [SocioObligacionController::class, 'obligaciones_socio'])->name('admin.obligaciones_socio');
     Route::get('/administrador/obligaciones_socio/index', [SocioObligacionController::class, 'index'])->name('admin.obtener_listado_obligaciones_socio');
@@ -591,65 +625,13 @@ Route::middleware(['auth', SetCurrentCamaraContext::class])->group(function () {
 
 
 
-
-
-
-
-
-
-
-
-
-
-
     Route::post('/administrador/check-obligacion', [ObligacionesController::class, 'checkObligacion'])->name('admin.check_obligacion');
-
-
-
     Route::post('/administrador/check-entidad', [EntidadesController::class, 'checkEntidad'])->name('admin.check_entidad');
     Route::post('/administrador/check-entidad-modificar', [EntidadesController::class, 'checkEntidadMod'])->name('admin.check_entidad_modificar');
 
 
 
 
-
-
-
-
-
-
-
-
-
-    //Manejo de Obligaciones por Entidad
-    // Route::get('/administrador/entidades_obligaciones', [ObligacionesEntidadController::class, 'entidades_obligaciones'])->name('admin.entidades_obligaciones');
-    // Route::get('/administrador/obtener_listado_obligaciones_por_entidad', [ObligacionesEntidadController::class, 'obtener_listado_obligaciones_por_entidad'])->name('admin.obtener_listado_obligaciones_por_entidad');
-    // Route::post('/administrador/registrar_obligacion_entidad', [ObligacionesEntidadController::class, 'registrar_obligacion_entidad'])->name('admin.registrar_obligacion_entidad');
-    // Route::post('/administrador/entidades_obligaciones/eliminar/{id}', [ObligacionesEntidadController::class, 'eliminar_entidad_obligacion'])->name('admin.eliminar_entidad_obligacion');
-    // Route::get('/administrador/entidad_obligacion/detalle/{id}', [ObligacionesEntidadController::class, 'detalle_entidad_obligacion'])->name('admin.detalle_entidad_obligacion');
-    // Route::post('/administrador/entidad_obligacion/modificar_entidad_obligacion', [ObligacionesEntidadController::class, 'modificar_entidad_obligacion'])->name('admin.modificar_entidad_obligacion');
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-    //Reportes
-    Route::middleware(['auth', 'can:Reportes - Ver Socios por Camara'])->group(function () {
-        Route::get('/administrador/reportes/reporte_socios_camara', [ReportesController::class, 'reporte_socios_camara'])->name('admin.reporte_socios_camara');
-        Route::get('/administrador/obtener_listado_socios_camaras', [ReportesController::class, 'obtener_listado_socios_camaras'])->name('admin.obtener_listado_socios_camaras');
-        Route::get('/administrador/reportes/exportar_excel_socios_por_camara', [ReportesController::class, 'exportar_excel_socios_por_camara'])->name('admin.exportar_excel_socios_por_camara');
-        Route::get('/administrador/reportes/exportar_pdf_socios_por_camara', [ReportesController::class, 'exportar_pdf_socios_por_camara'])->name('admin.exportar_pdf_socios_por_camara');
-    });
 });
 
 require __DIR__ . '/auth.php';

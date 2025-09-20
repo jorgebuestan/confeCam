@@ -23,7 +23,7 @@
                         <summary
                             class="flex items-center justify-between text-white hover:bg-gray-700 p-2 rounded-md cursor-pointer">
                             <span class="flex items-center gap-3">
-                                <i class="fas fa-users-cog"></i>
+                                <i class="fas fa-users-cog" style="color:darkkhaki;"></i>
                                 <span>Administrar Usuarios</span>
                             </span>
                             <i class="fas fa-chevron-down group-open:rotate-180 transition-transform"></i>
@@ -148,7 +148,7 @@
                                 <li><a href="{{ route('admin.maestro_obligaciones') }}"
                                         class="block text-gray-300 hover:text-white">Mantenimiento de Obligaciones</a></li>
                             @endcan
-                            @can('Obligaciones Legales - Ver Obligaciones por Entidad')
+                            @can('Obligaciones Legales - Obligaciones por Entidad - Ver')
                                 <li><a href="{{ route('admin.entidades_obligaciones') }}"
                                         class="block text-gray-300 hover:text-white">Obligaciones por Entidad</a></li>
                             @endcan
@@ -157,19 +157,19 @@
                 </li>
             @endcan
 
-            @can('Reportes - Ver Modulo')
+            @can('Reportes - Modulo - Ver')
                 <li>
                     <details class="group">
                         <summary
                             class="flex items-center justify-between text-white hover:bg-gray-700 p-2 rounded-md cursor-pointer">
                             <span class="flex items-center gap-3">
-                                <i class="bx bxs-report"></i>
+                                <i class="fa fa-folder" style="color:bisque;"></i>
                                 <span>Reportes</span>
                             </span>
                             <i class="fas fa-chevron-down group-open:rotate-180 transition-transform"></i>
                         </summary>
                         <ul class="ml-4 mt-2 space-y-2">
-                            @can('Reportes - Ver Socios por Camara')
+                            @can('Reportes - Socios por Camara - Ver')
                                 <li><a href="{{ route('admin.reporte_socios_camara') }}"
                                         class="block text-gray-300 hover:text-white">Reportes de Socios por Cámara</a></li>
                             @endcan
