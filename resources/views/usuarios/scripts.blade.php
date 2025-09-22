@@ -184,10 +184,23 @@
         }, 300); // Espera a que se oculte el modal (si hay alguno)
     });
 
+    // Inicializar DataTable
     $(document).ready(function() {
         $('#usuarios-table').DataTable({
             language: {
-                url: '//cdn.datatables.net/plug-ins/1.13.6/i18n/es-ES.json'
+                lengthMenu: 'Mostrar _MENU_ registros',
+                zeroRecords: 'No se encontraron resultados',
+                info: 'Mostrando _START_ a _END_ de _TOTAL_ registros',
+                infoEmpty: 'Mostrando 0 a 0 de 0 registros',
+                infoFiltered: '(filtrado de _MAX_ registros)',
+                search: 'Buscar:',
+                paginate: {
+                    first: 'Primero',
+                    last: 'Último',
+                    next: 'Siguiente',
+                    previous: 'Anterior'
+                },
+                processing: 'Procesando...'
             },
             pageLength: 10,
             lengthMenu: [5, 10, 25, 50],
@@ -242,5 +255,28 @@
         const ok = /^\d{10}$/.test(this.value);
         $('#editUsernameError').toggleClass('d-none', ok);
         this.classList.toggle('is-invalid', !ok && this.value.length > 0);
+    });
+
+    // Lógica para hacer que el campo Cámara sea obligatorio o no según el rol
+    // Solo si el usuario actual es Superadmin y el rol es Consultor, no es obligatorio
+    document.addEventListener('DOMContentLoaded', function() {
+        const isSuper = {!! $isSuper ? 'true' : 'false' !!};
+        const $role = document.getElementById('createRole');
+        const $camara = document.getElementById('createCamara');
+
+        function toggleCamaraRequired() {
+            const rol = ($role.value || '').toLowerCase();
+            const relax = isSuper && rol === 'consultor'; // único caso en el que NO es obligatoria
+            if ($camara) {
+                $camara.required = !relax;
+            }
+            console.log(
+                `[createUser] toggleCamaraRequired: rol='${rol}' relax=${relax} required=${$camara?.required}`
+                );
+        }
+
+        // Al cargar y cada vez que cambia el rol
+        toggleCamaraRequired();
+        $role.addEventListener('change', toggleCamaraRequired);
     });
 </script>

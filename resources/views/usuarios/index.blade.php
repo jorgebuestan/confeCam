@@ -3,6 +3,11 @@
 @section('pagename', 'Administrar Usuarios')
 
 @section('content')
+@push('styles')
+<style>
+  .swal2-container { z-index: 20000 !important; } /* por encima del modal de Bootstrap */
+</style>
+@endpush
     <div class="container">
         <h1 class="mb-3">Usuarios del Sistema</h1>
 
@@ -29,7 +34,7 @@
             @else
                 {{-- Si no puede ver todas, mostramos la cámara fija (opcional) --}}
                 @if (isset($camara))
-                    <span class="badge bg-info">Cámara: {{ $camara->razon_social ?? 'N/D' }}</span>
+                    <span class="badge bg-info fs-6 px-3 py-2 rounded-pill">Cámara: {{ $camara->razon_social ?? 'N/D' }}</span>
                 @endif
             @endif
 
@@ -111,3 +116,5 @@
 @push('scripts')
     @include('usuarios.scripts')
 @endpush
+
+

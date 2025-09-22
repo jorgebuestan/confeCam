@@ -2,131 +2,169 @@
 
 namespace App\Http\Requests;
 
+use App\Models\User;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
 use Spatie\Permission\Models\Role;
 use Spatie\Permission\PermissionRegistrar;
-use App\Models\User;
 
 class UserUpdateRequest extends FormRequest
 {
     public function authorize(): bool
     {
-        // Autoriza por PERMISO. La Policy en el controlador validará pertenencia/cámara.
+        // Si ya usas ->authorize('update', $user) en el controlador, puedes simplificar:
+        // return true;
         return $this->user()?->can('Administrar Usuarios - Usuarios - Editar') ?? false;
+    }
+
+    /**
+     * Normaliza antes de validar:
+     * - camara_id "-1" o "" => null
+     * - _target_id con el usuario a editar (soporta {user}, {id}, {usuario})
+     */
+    protected function prepareForValidation(): void
+    {
+        $camara = $this->input('camara_id');
+
+        $target = $this->route('user')
+            ?? ($this->route('id') ? User::find($this->route('id')) : null)
+            ?? ($this->route('usuario') ? User::find($this->route('usuario')) : null);
+
+        $this->merge([
+            'camara_id'  => ($camara === '' || $camara === '-1') ? null : $camara,
+            '_target_id' => $target?->id,
+        ]);
     }
 
     public function rules(): array
     {
-        // $this->route('user') puede ser ID o un modelo por route model binding
-        $routeUser = $this->route('user');
-        $userId    = is_object($routeUser) ? (int) $routeUser->id : (int) $routeUser;
+        $actor    = $this->user();
+        $isSuper  = $actor->hasRole('Superadministrador');
+        $targetId = (int) ($this->_target_id ?? 0);
+        $target   = $targetId ? User::find($targetId) : null;
 
-        $isSuper = $this->user()->hasRole('Superadministrador');
+        // Rol final a usar para las reglas (si no envían "rol", usamos el actual del target)
+        $incomingRole = $this->input('rol');
+        $currentRole  = $target?->getRoleNames()->first();
+        $roleToUse    = $incomingRole ?: $currentRole;
 
-        $rules = [
+        $isConsultor  = ($roleToUse === 'Consultor');
+
+        return [
             'name'     => ['required', 'string', 'max:255'],
-            'email'    => ['required', 'email', 'max:255', Rule::unique('users', 'email')->ignore($userId)],
-            'username' => ['required', 'string', 'regex:/^\d{10}$/', Rule::unique('users', 'username')->ignore($userId)],
+            'email'    => [
+                'required',
+                'email',
+                'max:255',
+                Rule::unique('users', 'email')->ignore($targetId),
+            ],
+            'username' => [
+                'required',
+                'regex:/^\d{10}$/',
+                Rule::unique('users', 'username')->ignore($targetId),
+            ],
+
+            // En update la contraseña es opcional
             'password' => ['nullable', 'string', 'min:6', 'confirmed'],
 
-            // cambio de rol es opcional en update
+            // El rol puede ser opcional si no cambia
             'rol'      => ['nullable', 'string', Rule::exists('roles', 'name')],
+
+            // Cámara:
+            // - Superadmin + Consultor => nullable
+            // - Superadmin + otro rol  => nullable (no required aquí; validamos ausencia real en after())
+            // - No-super               => prohibido (se mantiene la del usuario editado)
+            'camara_id' => $isSuper
+                ? ['nullable', 'integer', 'exists:camaras,id']
+                : ['prohibited'],
         ];
-
-        if ($isSuper) {
-            // Solo superadmin puede mover de cámara
-            $rules['camara_id'] = ['required', 'integer', 'exists:camaras,id'];
-        } else {
-            $rules['camara_id'] = ['prohibited'];
-        }
-
-        return $rules;
     }
 
     public function messages(): array
     {
         return [
-            'username.regex'         => 'El usuario debe ser su número de cédula (10 dígitos).',
-            'email.unique'           => 'Este correo ya está registrado.',
-            'username.unique'        => 'Esta cédula ya está registrada como usuario.',
-            'camara_id.required'     => 'Debe seleccionar la cámara.',
-            'camara_id.exists'       => 'La cámara seleccionada no existe.',
-            'camara_id.prohibited'   => 'No puede cambiar la cámara en esta operación.',
-            'rol.exists'             => 'El rol seleccionado no existe.',
+            'email.unique'         => 'Este correo ya está registrado.',
+            'username.regex'       => 'El usuario debe ser su número de cédula (10 dígitos).',
+            'username.unique'      => 'Esta cédula ya está registrada como usuario.',
+            'username.required'    => 'La cédula es obligatoria.',
+            'camara_id.required'   => 'Debe seleccionar la cámara.',
+            'camara_id.prohibited' => 'No puede elegir una cámara; se asignará automáticamente.',
+            'rol.exists'           => 'El rol seleccionado no existe.',
         ];
     }
 
     public function withValidator($validator)
     {
         $validator->after(function ($v) {
-            $actor = $this->user();
-            $routeUser = $this->route('user');
-            /** @var \App\Models\User $target */
-            $target = is_object($routeUser) ? $routeUser : User::find($routeUser);
-
-            if (!$target) {
+            $targetId = (int) ($this->_target_id ?? 0);
+            if (!$targetId) {
                 $v->errors()->add('user', 'Usuario a editar no existe.');
                 return;
             }
 
-            // Si no viene "rol", no hay nada que validar de escalamiento/jerarquía
-            if (!$this->filled('rol')) {
-                return;
-            }
+            $actor   = $this->user();
+            $isSuper = $actor->hasRole('Superadministrador');
+            $target  = User::find($targetId);
 
-            $newRole = Role::where('name', $this->rol)->first();
-            if (!$newRole) {
-                return; // ya lo controló la regla exists
-            }
+            // Rol final efectivo
+            $roleToUse = $this->input('rol') ?: $target?->getRoleNames()->first();
 
-            // ❗Evita escalamiento: solo Superadmin puede asignar rol Superadministrador
-            if (!$actor->hasRole('Superadministrador') && $this->rol === 'Superadministrador') {
-                $v->errors()->add('rol', 'No puede asignar el rol Superadministrador.');
-                return;
-            }
+            if ($roleToUse) {
+                $targetRole = Role::where('name', $roleToUse)->first();
+                if ($targetRole) {
+                    // Anti-escalamiento
+                    if (!$isSuper && $roleToUse === 'Superadministrador') {
+                        $v->errors()->add('rol', 'No puede asignar el rol Superadministrador.');
+                        return;
+                    }
 
-            // Jerarquía: no puedes asignar un rol de igual/mayor autoridad que tu mínimo nivel
-            if (!$actor->hasRole('Superadministrador')) {
-                $actorMinLevel = $this->actorMinLevel($actor);
-                if (!is_null($newRole->level) && $newRole->level <= $actorMinLevel) {
-                    $v->errors()->add('rol', 'No puede asignar roles de igual o mayor jerarquía que la suya.');
-                    return;
+                    // Jerarquía por niveles (si usas campo 'level' en roles)
+                    if (!$isSuper) {
+                        $actorMinLevel = $this->actorMinLevel($actor);
+                        if ((int) ($targetRole->level ?? 100) <= $actorMinLevel) {
+                            $v->errors()->add('rol', 'No puede asignar roles de igual o mayor jerarquía que la suya.');
+                            return;
+                        }
+                    }
                 }
             }
 
-            // Cámara destino para validar regla de Operador:
-            // - Si super cambia de cámara en el mismo update, úsala;
-            // - Si no, la cámara actual del usuario editado
-            $destCamaraId = $actor->hasRole('Superadministrador')
-                ? (int) ($this->input('camara_id') ?? $target->camara_id)
+            // Cámara efectiva para validaciones que la requieren
+            $destCamId = $isSuper
+                ? ($this->filled('camara_id') ? (int) $this->camara_id : (int) ($target->camara_id ?? 0))
                 : (int) ($target->camara_id ?? 0);
 
-            // Regla: debe existir un Administrador en la cámara al convertir a Operador
-            if ($this->rol === 'Operador') {
-                app(PermissionRegistrar::class)->setPermissionsTeamId($destCamaraId);
+            // Si el rol final NO es Consultor, debemos garantizar que haya una cámara efectiva
+            if ($roleToUse !== 'Consultor' && !$destCamId) {
+                $v->errors()->add('camara_id', 'Debe seleccionar la cámara.');
+                return;
+            }
+
+            // Regla: para rol "Operador" debe existir al menos un Administrador en esa cámara
+            if ($roleToUse === 'Operador') {
+                $pr   = app(PermissionRegistrar::class);
+                $prev = $pr->getPermissionsTeamId();
+
+                $pr->setPermissionsTeamId($destCamId);
 
                 $existeAdmin = User::role('Administrador')
-                    ->where('camara_id', $destCamaraId)
+                    ->where('camara_id', $destCamId)
                     ->exists();
 
+                // restaurar team
+                $pr->setPermissionsTeamId($prev);
+
                 if (!$existeAdmin) {
-                    $v->errors()->add('rol', 'Primero debe existir un Administrador para esta cámara antes de asignar Operadores.');
+                    $v->errors()->add('rol', 'Primero debe existir un Administrador para esta cámara antes de crear Operadores.');
                 }
             }
         });
     }
 
-    /**
-     * Devuelve el nivel más alto (menor número) entre los roles del actor.
-     * Si no encuentra niveles, retorna 100 (bajo privilegio).
-     */
     protected function actorMinLevel(User $actor): int
     {
         $names = $actor->getRoleNames()->toArray();
-        if (empty($names)) {
-            return 100;
-        }
+        if (empty($names)) return 100;
         $min = Role::whereIn('name', $names)->min('level');
         return is_null($min) ? 100 : (int) $min;
     }

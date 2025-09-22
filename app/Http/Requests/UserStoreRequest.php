@@ -12,7 +12,6 @@ class UserStoreRequest extends FormRequest
 {
     public function authorize(): bool
     {
-        // Mejor por PERMISO (según tu seeder): "Administrar Usuarios - Usuarios - Crear"
         // Superadmin ya lo tiene todo, así que también pasará por aquí.
         return $this->user()?->can('Administrar Usuarios - Usuarios - Crear') ?? false;
     }

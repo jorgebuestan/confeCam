@@ -24,8 +24,13 @@
             id="user-dropdown">
             <div class="px-4 py-3 flex flex-col gap-2">
                 <span class="block text-xs text-gray-900">{{ Auth::user()->name }}</span>
-                <small>team:
-                    {{ app(\Spatie\Permission\PermissionRegistrar::class)->getPermissionsTeamId() ?? 'null' }}</small>
+                @php
+                    $teamId = app(\Spatie\Permission\PermissionRegistrar::class)->getPermissionsTeamId();
+                    $camaraLabel = is_null($teamId)
+                        ? 'Todas las cámaras'
+                        : optional(\App\Models\Camara::find($teamId))->razon_social;
+                @endphp
+                <small>cámara: {{ $camaraLabel ?? '—' }}</small>
 
                 @php
                     use Spatie\Permission\PermissionRegistrar;

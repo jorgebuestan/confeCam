@@ -8,7 +8,7 @@ use Spatie\Permission\Models\Role;
 use Spatie\Permission\PermissionRegistrar;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
-use App\Http\Requests\UserStoreRequest;
+use App\Http\Requests\UserStoreRequest2;
 use App\Http\Requests\UserUpdateRequest;
 use App\Models\Camara;
 
@@ -81,11 +81,12 @@ class UsuarioController extends Controller
             'camara'            => $camara,
             'canSeeAll'         => $canSeeAll,
             'selectedCamaraId'  => $selectedCamaraId,
+            'isSuper'           => $isSuper,
         ]);
     }
 
 
-    public function store(UserStoreRequest $request)
+    /*public function store(UserStoreRequest $request)
     {
         // Policy (UserPolicy@create)
         $this->authorize('create', User::class);
@@ -138,9 +139,83 @@ class UsuarioController extends Controller
                 'error'   => config('app.debug') ? $e->getMessage() : null,
             ], 500);
         }
+    }*/
+
+    public function store(UserStoreRequest2 $request)
+    {
+        // Policy (UserPolicy@create)
+        $this->authorize('create', User::class);
+
+        $actor     = $request->user();
+        $isSuper   = $actor->hasRole('Superadministrador');
+        $rol       = (string) $request->input('rol', '');
+        $isConsultor = strcasecmp($rol, 'Consultor') === 0;
+
+        // Cámara de destino:
+        // - Superadmin: puede elegirla desde el formulario
+        // - No superadmin: la suya propia
+        $rawCamaraId = $isSuper ? $request->input('camara_id') : $actor->camara_id;
+
+        // Si NO es superadmin, debe tener cámara sí o sí
+        if (!$isSuper && empty($rawCamaraId)) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Su usuario no tiene cámara asignada; no puede crear usuarios.'
+            ], 403);
+        }
+
+        // Si ES superadmin y NO es “Consultor”, la cámara es obligatoria
+        if ($isSuper && !$isConsultor && empty($rawCamaraId)) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Debe seleccionar una cámara para este rol.'
+            ], 422);
+        }
+
+        // Caso relajado: Superadmin + Consultor + sin cámara => camara_id = null (team global)
+        $destCamaraId = ($isSuper && $isConsultor && empty($rawCamaraId))
+            ? null
+            : (int) $rawCamaraId;
+
+        try {
+            $user = DB::transaction(function () use ($request, $destCamaraId, $rol) {
+                $user = User::create([
+                    'name'      => $request->name,
+                    'email'     => $request->email,
+                    'username'  => $request->username,   // cédula (validada en FormRequest)
+                    'estado'    => 1,
+                    'password'  => Hash::make($request->password),
+                    'camara_id' => $destCamaraId,        // puede ser null en el caso relajado
+                ]);
+
+                // Asignar rol en el "team" correcto (Spatie Teams)
+                $pr   = app(PermissionRegistrar::class);
+                $prev = $pr->getPermissionsTeamId();
+                $pr->setPermissionsTeamId($destCamaraId); // null => team global
+                $user->syncRoles([$rol]);
+                $pr->setPermissionsTeamId($prev);
+
+                return $user;
+            });
+
+            return response()->json([
+                'success'   => true,
+                'message'   => 'Usuario creado correctamente.',
+                'id'        => $user->id,
+                'camara_id' => $user->camara_id,  // null en el caso relajado
+                'rol'       => $rol,
+            ]);
+        } catch (\Throwable $e) {
+            report($e);
+            return response()->json([
+                'success' => false,
+                'message' => 'Error al crear el usuario.',
+                'error'   => config('app.debug') ? $e->getMessage() : null,
+            ], 500);
+        }
     }
 
-    public function update(UserUpdateRequest $request, User $user)
+    /*public function update(UserUpdateRequest $request, User $user)
     {
         // Policy (UserPolicy@update) — valida permiso + pertenencia a la misma cámara
         $this->authorize('update', $user);
@@ -163,6 +238,61 @@ class UsuarioController extends Controller
 
         if ($request->filled('rol')) {
             app(PermissionRegistrar::class)->setPermissionsTeamId($destCamaraId);
+            $user->syncRoles([$request->rol]);
+        }
+
+        return response()->json(['ok' => true]);
+    }*/
+
+    public function update(UserUpdateRequest $request, User $user)
+    {
+        // Policy (UserPolicy@update)
+        $this->authorize('update', $user);
+
+        $actor   = $request->user();
+        $isSuper = $actor->hasRole('Superadministrador');
+
+        // Rol actual del usuario (en su team actual) para decidir si se requiere cámara
+        $pr   = app(PermissionRegistrar::class);
+        $prev = $pr->getPermissionsTeamId();
+        $pr->setPermissionsTeamId($user->camara_id);
+        $currentRole = $user->getRoleNames()->first();
+        $pr->setPermissionsTeamId($prev);
+
+        // Rol final (si no envían "rol", usamos el actual)
+        $finalRole = $request->filled('rol') ? $request->rol : ($currentRole ?? null);
+
+        // Resolver camara_id destino según reglas
+        if ($isSuper) {
+            if ($request->filled('camara_id') && $request->camara_id !== '-1') {
+                // Superadmin envió cámara válida
+                $destCamaraId = (int) $request->camara_id;
+            } else {
+                // No envió (o '-1'): si el rol final es CONSULTOR => null; si no, conserva la actual
+                $destCamaraId = ($finalRole === 'Consultor') ? null : $user->camara_id;
+            }
+        } else {
+            // No-superadmin no puede cambiar de cámara
+            $destCamaraId = $user->camara_id;
+        }
+
+        $user->fill([
+            'name'      => $request->name,
+            'email'     => $request->email,
+            'username'  => $request->username, // cédula
+            'camara_id' => $destCamaraId,      // puede ser null si Consultor
+        ]);
+
+        // Si permites cambio de clave en update (opcional)
+        if ($request->filled('password')) {
+            $user->password = Hash::make($request->password);
+        }
+
+        $user->save();
+
+        // Reasignar rol solo si lo enviaron
+        if ($request->filled('rol')) {
+            app(PermissionRegistrar::class)->setPermissionsTeamId($destCamaraId); // null si consultor sin cámara
             $user->syncRoles([$request->rol]);
         }
 

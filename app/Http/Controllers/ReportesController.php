@@ -37,7 +37,7 @@ class ReportesController extends Controller
             $canVerTodas = true;
         }
         // Ajusta el nombre exacto del permiso a como lo tienes definido en tu sistema:
-        $canVerTodas = $canVerTodas || $user->can('Camaras - Ver todas');
+        $canVerTodas = $canVerTodas || $user->can('Camaras - Modulo - Ver Todas');
 
         // Cámaras disponibles según permisos
         if ($canVerTodas) {
@@ -80,7 +80,7 @@ class ReportesController extends Controller
         if (method_exists($user, 'hasRole') && $user->hasRole('Superadministrador')) {
             $canVerTodas = true;
         }
-        $canVerTodas = $canVerTodas || $user->can('Camaras - Ver todas');
+        $canVerTodas = $canVerTodas || $user->can('Camaras - Modulo - Ver Todas');
 
         // Determinar cámaras permitidas
         $allowedCamaraIds = [];
@@ -187,7 +187,7 @@ class ReportesController extends Controller
         if (method_exists($user, 'hasRole') && $user->hasRole('Superadministrador')) {
             $canVerTodas = true;
         }
-        $canVerTodas = $canVerTodas || $user->can('Camaras - Ver todas');
+        $canVerTodas = $canVerTodas || $user->can('Camaras - Modulo - Ver Todas');
 
         $allowedCamaraIds = $canVerTodas
             ? Camara::pluck('id')->all()
@@ -238,7 +238,7 @@ class ReportesController extends Controller
         if (method_exists($user, 'hasRole') && $user->hasRole('Superadministrador')) {
             $canVerTodas = true;
         }
-        $canVerTodas = $canVerTodas || $user->can('Camaras - Ver todas');
+        $canVerTodas = $canVerTodas || $user->can('Camaras - Modulo - Ver Todas');
 
         $allowedCamaraIds = $canVerTodas
             ? Camara::pluck('id')->all()

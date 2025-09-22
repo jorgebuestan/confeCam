@@ -101,8 +101,8 @@ Route::middleware(['auth', SetCurrentCamaraContext::class])->group(function () {
         ->name('usuarios.store');
 
     // Actualizar usuario
-    Route::put('/usuarios/{id}', [UsuarioController::class, 'update'])
-        ->name('usuarios.update');
+    Route::put('/usuarios/{user}', [UsuarioController::class, 'update'])
+    ->name('usuarios.update');
 
     // Eliminar usuario
     Route::delete('/usuarios/{id}', [UsuarioController::class, 'destroy'])
