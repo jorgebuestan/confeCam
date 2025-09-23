@@ -6,7 +6,7 @@
         -------------------------------------------------------*/
 
         $(function() {
-            // ====== Rutas (ajusta si cambian tus names/paths) ======
+            // ====== Rutas ======
             const ROUTES = {
                 store: "{{ route('roles.store') }}",
                 update: (id) => "{{ url('roles') }}/" + id,

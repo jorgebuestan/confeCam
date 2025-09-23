@@ -45,14 +45,56 @@
         });
     });
 
-    // CARGAR DATOS EN MODAL DE EDICIÓN
     $('#editModal').on('show.bs.modal', function(event) {
         const button = $(event.relatedTarget);
-        $(this).find('#editUserId').val(button.data('id'));
-        $(this).find('#editName').val(button.data('name'));
-        $(this).find('#editEmail').val(button.data('email'));
-        $(this).find('#editUsername').val(button.data('username'));
-        $(this).find('#editRole').val(button.data('role'));
+        const modal = $(this);
+
+        const userId = button.data('id');
+        const userName = button.data('name');
+        const userEmail = button.data('email');
+        const userUsername = button.data('username');
+        const userRole = button.data('role');
+        const isSelf = button.data('is-self') === 1 || button.data('is-self') === '1';
+
+        modal.find('#editUserId').val(userId);
+        modal.find('#editName').val(userName);
+        modal.find('#editEmail').val(userEmail);
+        modal.find('#editUsername').val(userUsername);
+
+        const roleSelect = modal.find('#editRole');
+        const hiddenRoleInput = modal.find('#editHiddenRole');
+
+        // Limpiar select antes de rellenar
+        roleSelect.empty();
+
+        if (isSelf) {
+            // Si se edita a sí mismo, solo mostrar su rol y desactivar el select
+            roleSelect.append(new Option(userRole, userRole, true, true));
+            roleSelect.prop('disabled', true);
+
+            // Asegurar que el valor se envíe
+            if (hiddenRoleInput.length === 0) {
+                modal.find('form').append(
+                    `<input type="hidden" id="editHiddenRole" name="rol" value="${userRole}">`);
+            } else {
+                hiddenRoleInput.val(userRole);
+            }
+        } else {
+            // Si se edita a otro usuario, cargar todos los roles disponibles
+            const availableRoles = window.availableRoles || [];
+
+            availableRoles.forEach(role => {
+                const isSelected = (role === userRole);
+                roleSelect.append(new Option(role, role, isSelected, isSelected));
+            });
+
+            roleSelect.prop('disabled', false);
+
+            // Eliminar campo oculto si existe
+            if (hiddenRoleInput.length > 0) {
+                hiddenRoleInput.remove();
+            }
+        }
     });
 
     // EDITAR USUARIO
@@ -186,7 +228,14 @@
 
     // Inicializar DataTable
     $(document).ready(function() {
-        $('#usuarios-table').DataTable({
+        const $sel = $('#camara_id');
+        const params = new URLSearchParams(location.search);
+        const camParam = params.get('camara_id'); // puede ser null
+        // Vacía al inicio si existe selector y NO hay camara elegida o es -1
+        const startEmpty = $sel.length && (camParam === null || camParam === '' || camParam === '-1');
+        console.log('[usuarios] startEmpty=', startEmpty, ' camara_id=', camParam);
+
+        const dt = $('#usuarios-table').DataTable({
             language: {
                 lengthMenu: 'Mostrar _MENU_ registros',
                 zeroRecords: 'No se encontraron resultados',
@@ -212,9 +261,21 @@
                 orderable: false,
                 targets: -1
             }],
-            stateSave: true, // ← recuerda estado
-            stateDuration: 60 * 60 // ← (segundos) 1 hora; ajusta si quieres
+            // Si hay selector con placeholder, NO se guarda estado (evita que se “reclonen” filas previas)
+            stateSave: !startEmpty,
+            stateDuration: 60 * 60
         });
+
+        // Si el selector está en “Seleccione…”, mostramos la tabla VACÍA
+        if (startEmpty) {
+            dt.clear().draw();
+            $('#usuarios-table tbody').html(
+                '<tr><td colspan="99" class="text-center text-muted">Seleccione una cámara para cargar usuarios</td></tr>'
+            );
+        }
+
+        // Si más adelante cambias a carga por AJAX, aquí recargarías:
+        // $sel.on('change', () => dt.ajax.reload());
     });
 
 
@@ -272,7 +333,7 @@
             }
             console.log(
                 `[createUser] toggleCamaraRequired: rol='${rol}' relax=${relax} required=${$camara?.required}`
-                );
+            );
         }
 
         // Al cargar y cada vez que cambia el rol

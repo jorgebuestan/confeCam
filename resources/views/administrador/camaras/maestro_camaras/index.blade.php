@@ -30,8 +30,6 @@
 @push('scripts')
     @include('administrador.camaras.maestro_camaras.scripts.utils')
     @include('administrador.camaras.maestro_camaras.scripts')
-    @include('administrador.camaras.maestro_camaras.scripts.validaciones')
-    @include('administrador.camaras.maestro_camaras.scripts.registro_validaciones')
     @include('administrador.camaras.maestro_camaras.scripts.registro_submit')
     @include('administrador.camaras.maestro_camaras.scripts.ajax_camara')
 @endpush

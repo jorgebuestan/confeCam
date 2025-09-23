@@ -46,7 +46,7 @@
                         $teamId = $u->hasRole('Superadministrador') ? null : $u->camara_id;
                         $pr->setPermissionsTeamId($teamId);
 
-                        // ⚠️ muy importante: limpiar la relación roles para que se recargue en este team
+                        // Limpiar la relación roles para que se recargue en este team
                         $u->unsetRelation('roles');
 
                         $txt = $u->getRoleNames()->first() ?: 'Usuario';

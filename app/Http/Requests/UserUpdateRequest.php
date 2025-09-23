@@ -43,9 +43,23 @@ class UserUpdateRequest extends FormRequest
         $targetId = (int) ($this->_target_id ?? 0);
         $target   = $targetId ? User::find($targetId) : null;
 
-        // Rol final a usar para las reglas (si no envían "rol", usamos el actual del target)
+        // 🔧 Obtener rol actual respetando el team del usuario (y con fallback global)
+        $pr   = app(\Spatie\Permission\PermissionRegistrar::class);
+        $prev = $pr->getPermissionsTeamId();
+
+        $currentRole = null;
+        if ($target) {
+            $pr->setPermissionsTeamId($target->camara_id);
+            $currentRole = $target->getRoleNames()->first();
+            if (!$currentRole) {
+                // fallback por si su rol es global
+                $pr->setPermissionsTeamId(null);
+                $currentRole = $target->getRoleNames()->first();
+            }
+            $pr->setPermissionsTeamId($prev);
+        }
+
         $incomingRole = $this->input('rol');
-        $currentRole  = $target?->getRoleNames()->first();
         $roleToUse    = $incomingRole ?: $currentRole;
 
         $isConsultor  = ($roleToUse === 'Consultor');
@@ -106,8 +120,25 @@ class UserUpdateRequest extends FormRequest
             $isSuper = $actor->hasRole('Superadministrador');
             $target  = User::find($targetId);
 
-            // Rol final efectivo
-            $roleToUse = $this->input('rol') ?: $target?->getRoleNames()->first();
+            // Rol final efectivo "team-aware" (si no viene en el request)
+            $roleToUse = $this->input('rol');
+            if (!$roleToUse && $target) {
+                $pr   = app(\Spatie\Permission\PermissionRegistrar::class);
+                $prev = $pr->getPermissionsTeamId();
+
+                // 1) probar con el team = camara del usuario objetivo
+                $pr->setPermissionsTeamId($target->camara_id);
+                $roleToUse = $target->getRoleNames()->first();
+
+                // 2) fallback global por si su rol es global
+                if (!$roleToUse) {
+                    $pr->setPermissionsTeamId(null);
+                    $roleToUse = $target->getRoleNames()->first();
+                }
+
+                // restaurar team original
+                $pr->setPermissionsTeamId($prev);
+            }
 
             if ($roleToUse) {
                 $targetRole = Role::where('name', $roleToUse)->first();
@@ -118,11 +149,11 @@ class UserUpdateRequest extends FormRequest
                         return;
                     }
 
-                    // Jerarquía por niveles (si usas campo 'level' en roles)
+                    // Jerarquía por niveles
                     if (!$isSuper) {
                         $actorMinLevel = $this->actorMinLevel($actor);
-                        if ((int) ($targetRole->level ?? 100) <= $actorMinLevel) {
-                            $v->errors()->add('rol', 'No puede asignar roles de igual o mayor jerarquía que la suya.');
+                        if ((int) ($targetRole->level ?? 100) < $actorMinLevel) {
+                            $v->errors()->add('rol', 'No puede asignar roles de mayor jerarquía que la suya.');
                             return;
                         }
                     }
@@ -134,15 +165,15 @@ class UserUpdateRequest extends FormRequest
                 ? ($this->filled('camara_id') ? (int) $this->camara_id : (int) ($target->camara_id ?? 0))
                 : (int) ($target->camara_id ?? 0);
 
-            // Si el rol final NO es Consultor, debemos garantizar que haya una cámara efectiva
+            // Si el rol final NO es Consultor, debe existir cámara
             if ($roleToUse !== 'Consultor' && !$destCamId) {
                 $v->errors()->add('camara_id', 'Debe seleccionar la cámara.');
                 return;
             }
 
-            // Regla: para rol "Operador" debe existir al menos un Administrador en esa cámara
+            // Regla: si será "Operador", debe existir al menos un Administrador en esa cámara
             if ($roleToUse === 'Operador') {
-                $pr   = app(PermissionRegistrar::class);
+                $pr   = app(\Spatie\Permission\PermissionRegistrar::class);
                 $prev = $pr->getPermissionsTeamId();
 
                 $pr->setPermissionsTeamId($destCamId);
@@ -160,6 +191,7 @@ class UserUpdateRequest extends FormRequest
             }
         });
     }
+
 
     protected function actorMinLevel(User $actor): int
     {

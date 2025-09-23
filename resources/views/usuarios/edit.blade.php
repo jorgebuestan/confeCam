@@ -26,11 +26,7 @@
                     </div>
                     <div class="form-group">
                         <label for="editRole">Rol</label>
-                        <select id="editRole" class="form-control" name="rol" required>
-                            @foreach ($roles as $nombreRol)
-                                <option value="{{ $nombreRol }}">{{ $nombreRol }}</option>
-                            @endforeach
-                        </select>
+                        <select id="editRole" class="form-control" name="rol" required></select>
                     </div>
                 </div>
                 <div class="modal-footer">

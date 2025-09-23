@@ -3,11 +3,15 @@
 @section('pagename', 'Administrar Usuarios')
 
 @section('content')
-@push('styles')
-<style>
-  .swal2-container { z-index: 20000 !important; } /* por encima del modal de Bootstrap */
-</style>
-@endpush
+    @push('styles')
+        <style>
+            .swal2-container {
+                z-index: 20000 !important;
+            }
+
+            /* por encima del modal de Bootstrap */
+        </style>
+    @endpush
     <div class="container">
         <h1 class="mb-3">Usuarios del Sistema</h1>
 
@@ -18,25 +22,31 @@
                     <div>
                         <label for="camara_id" class="form-label mb-0">Cámara</label>
                         <select id="camara_id" name="camara_id" class="form-select" onchange="this.form.submit()"
-                            style="min-width: 260px;">
-                            <option value="0" @selected((int) ($selectedCamaraId ?? 0) === 0)>Todas</option>
+                            style="min-width:260px;">
+                            {{-- Placeholder (sin selección) --}}
+                            <option value="-1" {{ request('camara_id', '-1') == '-1' ? 'selected' : '' }} disabled>
+                                Seleccione una cámara
+                            </option>
+
+                            <option value="0" {{ request('camara_id') === '0' ? 'selected' : '' }}>Todas</option>
+
                             @foreach ($camaras as $c)
-                                <option value="{{ $c->id }}" @selected((int) ($selectedCamaraId ?? 0) === (int) $c->id)>
+                                <option value="{{ $c->id }}"
+                                    {{ request('camara_id') == (string) $c->id ? 'selected' : '' }}>
                                     {{ $c->razon_social }}
                                 </option>
                             @endforeach
                         </select>
                     </div>
-                    <noscript>
-                        <button class="btn btn-primary">Aplicar</button>
-                    </noscript>
+                    <noscript><button class="btn btn-primary">Aplicar</button></noscript>
                 </form>
             @else
-                {{-- Si no puede ver todas, mostramos la cámara fija (opcional) --}}
                 @if (isset($camara))
-                    <span class="badge bg-info fs-6 px-3 py-2 rounded-pill">Cámara: {{ $camara->razon_social ?? 'N/D' }}</span>
+                    <span class="badge bg-info fs-6 px-3 py-2 rounded-pill">Cámara:
+                        {{ $camara->razon_social ?? 'N/D' }}</span>
                 @endif
             @endif
+            {{-- Botón Crear (si tiene permiso) --}}
 
             @can('Administrar Usuarios - Usuarios - Crear')
                 <button class="btn btn-primary" id="btn-create-user" data-bs-toggle="modal" data-bs-target="#createModal">
@@ -85,7 +95,8 @@
                                         data-bs-target="#editModal" data-id="{{ $usuario->id }}"
                                         data-name="{{ $usuario->name }}" data-email="{{ $usuario->email }}"
                                         data-username="{{ $usuario->username }}"
-                                        data-role="{{ $usuario->display_roles->first() ?? '' }}">
+                                        data-role="{{ $usuario->display_roles->first() ?? '' }}"
+                                        data-is-self="{{ auth()->id() === $usuario->id ? '1' : '0' }}">
                                         <i class="fas fa-edit"></i>
                                     </button>
                                 @endcan
@@ -115,6 +126,7 @@
 
 @push('scripts')
     @include('usuarios.scripts')
+    <script>
+        window.availableRoles = @json($roles);
+    </script>
 @endpush
-
-

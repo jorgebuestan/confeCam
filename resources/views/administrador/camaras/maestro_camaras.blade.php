@@ -126,16 +126,12 @@
                                     <div class="col-md-12">
                                         <button class="btn btn-primary mb-3" data-toggle="modal"
                                             data-target="#ModalCamara">Agregar Nuevo Registro</button>
-                                        <!--<span class="badge bg-success text-light">ACTIVO</span>
-                                                                                                            <span class="badge bg-danger text-light">INACTIVO</span>-->
                                     </div>
                                 </div>
                             </div>
                             <div class="col-md-2">
                                 <div class="row">
                                     <div class="col-md-12">
-                                        <!-- <button class="btn btn-primary mb-3" data-toggle="modal" data-target="#ModalEstablecimiento">Agregar Nuevo Registro</button> -->
-                                        <!-- <button id="abrirModal" class="btn btn-primary mb-3">Agregar Nuevo Socio</button>-->
                                     </div>
                                 </div>
                             </div>

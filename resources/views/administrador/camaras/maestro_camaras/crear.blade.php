@@ -323,10 +323,10 @@
                                         <div id="archivos_create" class="tab-pane">
                                             <div class="row my-3">
                                                 <div class="col-md-12 mb-1">
-                                                    <h2 class="card-title mb-0">Obligaciones Legales</h2>
+                                                    <h2 class="card-title mb-0">Documentos de la Cámara</h2>
                                                     <small class="text-info d-block">
                                                         <i class="fas fa-info-circle"></i>
-                                                        Marca las obligaciones aplicables y adjunta el documento si lo
+                                                        Marca las opciones aplicables y adjunta el documento si lo
                                                         tienes.
                                                     </small>
                                                 </div>
@@ -392,7 +392,6 @@
                                             <input type="hidden" id="obligaciones_seleccionadas_create"
                                                 name="obligaciones_seleccionadas_create">
                                         </div>
-
 
                                     </div>
                                 </div>
