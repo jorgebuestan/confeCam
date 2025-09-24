@@ -27,6 +27,7 @@ class AuthServiceProvider extends ServiceProvider
         \App\Models\Entidad::class => \App\Policies\EntidadPolicy::class,
         \App\Models\Obligacion::class => \App\Policies\ObligacionPolicy::class,
         \App\Models\ReporteSociosCamara::class => \App\Policies\ReporteSociosCamaraPolicy::class,
+        \Spatie\Permission\Models\Role::class => \App\Policies\RolePolicy::class,
     ];
 
     /**

@@ -33,34 +33,33 @@ class CamaraController extends Controller
     public function maestro_camaras(Request $request)
     {
         // Seguridad (Policy)
-        $this->authorize('viewAny', \App\Models\Camara::class);
+        $this->authorize('viewAny', Camara::class);
 
         $user      = $request->user();
         $isSuper   = $user->hasRole('Superadministrador');
         $canSeeAll = $isSuper || $user->can('Camaras - Modulo - Ver Todas');
 
         // Catálogos
-        $regimen   = \App\Models\TipoRegimen::pluck('nombre', 'id');
-        $paises    = \App\Models\Pais::orderBy('nombre', 'asc')->pluck('nombre', 'id');
-        $provincias = \App\Models\Provincia::where('id_pais', 57)->orderBy('nombre', 'asc')->pluck('nombre', 'id');
-        $cantones  = \App\Models\Canton::where('id_pais', 57)->where('id_provincia', 2)->orderBy('nombre', 'asc')->pluck('nombre', 'id');
-        $parroquias = \App\Models\Parroquia::where('id_pais', 57)->where('id_provincia', 2)->where('id_canton', 2)->orderBy('nombre', 'asc')->pluck('nombre', 'id');
+        $regimen   = TipoRegimen::pluck('nombre', 'id');
+        $paises    = Pais::orderBy('nombre', 'asc')->pluck('nombre', 'id');
+        $provincias = Provincia::where('id_pais', 57)->orderBy('nombre', 'asc')->pluck('nombre', 'id');
+        $cantones  = Canton::where('id_pais', 57)->where('id_provincia', 2)->orderBy('nombre', 'asc')->pluck('nombre', 'id');
+        $parroquias = Parroquia::where('id_pais', 57)->where('id_provincia', 2)->where('id_canton', 2)->orderBy('nombre', 'asc')->pluck('nombre', 'id');
 
-        if ($provinciaDefault = \App\Models\Provincia::find(1)) {
+        if ($provinciaDefault = Provincia::find(1)) {
             $provincias->put($provinciaDefault->id, $provinciaDefault->nombre);
         }
-        if ($cantonDefault = \App\Models\Canton::find(1)) {
+        if ($cantonDefault = Canton::find(1)) {
             $cantones->put($cantonDefault->id, $cantonDefault->nombre);
         }
-        // ⚠️ aquí corregimos el typo:
-        if ($parroquiaDefault = \App\Models\Parroquia::find(1)) {
+        if ($parroquiaDefault = Parroquia::find(1)) {
             $parroquias->put($parroquiaDefault->id, $parroquiaDefault->nombre);
         }
 
-        $actividadesEconomicas = \App\Models\ActividadEconomica::pluck('descripcion', 'id');
+        $actividadesEconomicas = ActividadEconomica::pluck('descripcion', 'id');
 
         // Para el modal de creación
-        $tiposDocumento = \App\Models\TipoDocumento::orderBy('descripcion')->get(['id', 'descripcion']);
+        $tiposDocumento = TipoDocumento::orderBy('descripcion')->get(['id', 'descripcion']);
 
         // Selector de cámara (solo si puede ver todas)
         $camarasSelect = $canSeeAll
@@ -90,7 +89,7 @@ class CamaraController extends Controller
         $user      = $request->user();
 
         // Seguridad base (Policy equivalente a "ver módulo")
-        $this->authorize('viewAny', \App\Models\Camara::class);
+        $this->authorize('viewAny', Camara::class);
 
         // Flags de permisos
         $canVer       = $user->can('Camaras - Mantenimientos - Ver');
@@ -142,15 +141,17 @@ class CamaraController extends Controller
         // Filtros adicionales (estado + search)
         $query = (clone $base);
 
-        // Estado (mantengo tu lógica)
-        if ($idEstado = $request->input('estado')) {
-            if ($idEstado == 1) {
+        // Logica para el filtro de Estado
+        switch ($request->input('estado')) {
+            case 'all01':
                 $query->whereIn('camaras.estado_confecam', [0, 1]);
-            } elseif ($idEstado == 2) {
+                break;
+            case 'only1':
                 $query->where('camaras.estado_confecam', 1);
-            } elseif ($idEstado == 3) {
+                break;
+            case 'only0':
                 $query->where('camaras.estado_confecam', 0);
-            }
+                break;
         }
 
         // Búsqueda
@@ -186,8 +187,8 @@ class CamaraController extends Controller
             $representante_legal = trim(($camara->nombres_representante_legal ?? '') . ' ' . ($camara->apellidos_representante_legal ?? ''));
 
             $estadoBadge = ((int)$camara->estado_confecam === 1)
-                ? '<span class="badge bg-success text-light">ACTIVO</span>'
-                : '<span class="badge bg-danger text-light">INACTIVO</span>';
+                ? '<span class="badge bg-success">ACTIVO</span>'
+                : '<span class="badge bg-danger">INACTIVO</span>';
 
             $btns = '<div class="d-flex justify-content-center align-items-center gap-2">';
 
@@ -298,18 +299,18 @@ class CamaraController extends Controller
 
             // Crear Cámara
             $camara = Camara::create([
-                'logo'                         => $rutaLogo,
-                'fecha_ingreso'                => $fechaIngreso,
-                'ruc'                          => strtoupper($request->input('ruc')),
-                'razon_social'                 => strtoupper($request->input('razon_social')),
-                'cedula_representante_legal'   => strtoupper($request->input('cedula_representante_legal')),
-                'nombres_representante_legal'  => strtoupper($request->input('nombres_representante_legal')),
+                'logo'                          => $rutaLogo,
+                'fecha_ingreso'                 => $fechaIngreso,
+                'ruc'                           => strtoupper($request->input('ruc')),
+                'razon_social'                  => strtoupper($request->input('razon_social')),
+                'cedula_representante_legal'    => strtoupper($request->input('cedula_representante_legal')),
+                'nombres_representante_legal'   => strtoupper($request->input('nombres_representante_legal')),
                 'apellidos_representante_legal' => strtoupper($request->input('apellidos_representante_legal')),
-                'telefono_representante_legal' => strtoupper($request->input('telefono_representante_legal')),
-                'correo_representante_legal'   => strtolower($request->input('correo_representante_legal')),
-                'cargo_representante_legal'    => strtoupper($request->input('cargo_representante_legal')),
+                'telefono_representante_legal'  => strtoupper($request->input('telefono_representante_legal')),
+                'correo_representante_legal'    => strtolower($request->input('correo_representante_legal')),
+                'cargo_representante_legal'     => strtoupper($request->input('cargo_representante_legal')),
                 'direccion_representante_legal' => strtoupper($request->input('direccion_representante_legal')),
-                'estado'                       => 2, // conservé tu valor
+                'estado'                        => 1,
             ]);
 
             // Dato tributario
@@ -793,33 +794,47 @@ class CamaraController extends Controller
                 'fecha_desafiliacion' => ['required', 'date_format:d/m/Y'],
             ])->validate();
 
-            $camara = Camara::find($data['camara_id']);
-            $this->authorize('affiliate', $camara); // Policy: Superadmin o permiso + misma cámara
+            $camara = Camara::findOrFail($data['camara_id']);
+            $this->authorize('affiliate', $camara);
 
-            if ((int)$camara->estado_confecam === 0) {
-                return response()->json(['message' => 'La cámara ya está desafiliada.'], 422);
+            if ((int) $camara->estado_confecam === 0) {
+                return response()->json([
+                    'success' => false,
+                    'message' => 'La cámara ya está desafiliada.'
+                ], 409);
             }
 
-            DB::transaction(function () use ($camara, $data) {
-                $fecha = \Carbon\Carbon::createFromFormat('d/m/Y', $data['fecha_desafiliacion'])->format('Y-m-d');
+            $fecha = \Carbon\Carbon::createFromFormat('d/m/Y', $data['fecha_desafiliacion'])->format('Y-m-d');
 
-                $camara->update([
+            $affected = DB::table('camaras')
+                ->where('id', $camara->id)
+                ->update([
                     'estado_confecam'      => 0,
                     'fecha_desafiliacion'  => $fecha,
                     'motivo_desafiliacion' => $data['motivo'],
+                    'updated_at'           => now(),
                 ]);
-            });
 
-            return response()->json(['message' => 'Cámara desafiliada correctamente'], 200);
+            if ($affected < 1) {
+                return response()->json([
+                    'success' => false,
+                    'message' => 'No se pudo desafiliar (0 filas afectadas).'
+                ], 409);
+            }
+
+            return response()->json([
+                'success' => true,
+                'message' => 'Cámara desafiliada correctamente.'
+            ], 200);
         } catch (\Throwable $e) {
             Log::error($e);
             return response()->json([
-                'error'   => $e->getMessage(),
+                'success' => false,
                 'message' => 'Error al desafiliar la Cámara',
+                'error'   => app()->isLocal() ? $e->getMessage() : null,
             ], 500);
         }
     }
-
 
     public function reafiliar_camara(Request $request)
     {
@@ -828,27 +843,42 @@ class CamaraController extends Controller
                 'camara_id' => ['required', 'integer', 'exists:camaras,id'],
             ])->validate();
 
-            $camara = Camara::find($data['camara_id']);
-            $this->authorize('affiliate', $camara); // Policy: Superadmin o permiso + misma cámara
+            $camara = Camara::findOrFail($data['camara_id']);
+            $this->authorize('affiliate', $camara);
 
-            if ((int)$camara->estado_confecam === 1) {
-                return response()->json(['message' => 'La cámara ya está afiliada.'], 422);
+            if ((int) $camara->estado_confecam === 1) {
+                return response()->json([
+                    'success' => false,
+                    'message' => 'La cámara ya está afiliada.'
+                ], 409);
             }
 
-            DB::transaction(function () use ($camara) {
-                $camara->update([
+            $affected = DB::table('camaras')
+                ->where('id', $camara->id)
+                ->update([
                     'estado_confecam'      => 1,
                     'fecha_desafiliacion'  => null,
                     'motivo_desafiliacion' => null,
+                    'updated_at'           => now(),
                 ]);
-            });
 
-            return response()->json(['message' => 'Cámara reafiliada correctamente a ConfeCam'], 200);
+            if ($affected < 1) {
+                return response()->json([
+                    'success' => false,
+                    'message' => 'No se pudo reafiliar (0 filas afectadas).'
+                ], 409);
+            }
+
+            return response()->json([
+                'success' => true,
+                'message' => 'Cámara reafiliada correctamente a ConfeCam.'
+            ], 200);
         } catch (\Throwable $e) {
             Log::error($e);
             return response()->json([
-                'error'   => $e->getMessage(),
+                'success' => false,
                 'message' => 'Error al reafiliar la Cámara',
+                'error'   => app()->isLocal() ? $e->getMessage() : null,
             ], 500);
         }
     }

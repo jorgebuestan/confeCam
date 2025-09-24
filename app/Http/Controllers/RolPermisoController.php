@@ -149,6 +149,10 @@ class RolPermisoController extends Controller
             abort_unless($request->user()->can('Administrar Usuarios - Roles y Permisos - Asignar Permisos'), 403);
         }
 
+        // Trae el rol primero para poder autorizar sobre la instancia
+        $role = Role::findOrFail($id);
+        $this->authorize('update', $role);
+
         $request->validate([
             'name'          => ['required', 'string', 'max:150', "unique:roles,name,{$id}"],
             'permissions'   => ['nullable', 'array'],
@@ -156,8 +160,7 @@ class RolPermisoController extends Controller
         ]);
 
         try {
-            DB::transaction(function () use ($request, $id) {
-                $role = Role::findOrFail($id);
+            DB::transaction(function () use ($request, $role) {
 
                 // Blindajes con el rol Superadministrador
                 $isSuperRole = strcasecmp($role->name, 'Superadministrador') === 0;
@@ -201,9 +204,11 @@ class RolPermisoController extends Controller
         // Autorización
         abort_unless(request()->user()->can('Administrar Usuarios - Roles y Permisos - Eliminar'), 403);
 
+        $role = Role::findOrFail($id);
+        $this->authorize('delete', $role);
+
         try {
-            DB::transaction(function () use ($id) {
-                $role = Role::findOrFail($id);
+            DB::transaction(function () use ($role) {
 
                 // No permitir eliminar Superadministrador
                 if (strcasecmp($role->name, 'Superadministrador') === 0) {

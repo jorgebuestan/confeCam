@@ -342,8 +342,8 @@
 
                                             <div class="row mb-2 mt-1">
                                                 <div class="col-md-12 gap-1">
-                                                    <select name="actividad_economica_mod[]" id="actividad_economica_mod"
-                                                        multiple data-plugin-selectTwo>
+                                                    <select name="actividad_economica_mod[]"
+                                                        id="actividad_economica_mod" multiple data-plugin-selectTwo>
                                                         @foreach ($actividadesEconomicas as $id => $descripcion)
                                                             <option value="{{ $id }}">{{ $descripcion }}
                                                             </option>
@@ -365,85 +365,6 @@
                                                 </div>
                                             </div>
                                         </div>
-                                        {{--<div id="archivos" class="tab-pane">
-                                            <div class="row">
-                                                <div class="col-lg-12">
-                                                    <div class="row">
-                                                        <div class="col-md-6">
-                                                            <div class="row">
-                                                                <div class="col-md-3">
-                                                                    <b>Escrituras</b>
-                                                                </div>
-                                                                <div class="col-md-9">
-                                                                    <div id="escritura-container">
-                                                                        <!-- Aquí se insertarán los documentos dinámicamente -->
-                                                                    </div>
-                                                                </div>
-                                                            </div>
-                                                        </div>
-                                                        <div class="col-md-6">
-                                                            <div class="row">
-                                                                <div class="col-md-3">
-                                                                    <b>Estatutos</b>
-                                                                </div>
-                                                                <div class="col-md-9">
-                                                                    <div id="estatuto-container">
-                                                                        <!-- Aquí se insertarán los documentos dinámicamente -->
-                                                                    </div>
-                                                                </div>
-                                                            </div>
-                                                        </div>
-                                                    </div>
-                                                    <div class="row">
-                                                        <div class="col-md-6">
-                                                            <div class="row">
-                                                                <div class="col-md-3">
-                                                                    <b>Nombramiento</b>
-                                                                </div>
-                                                                <div class="col-md-9">
-                                                                    <div id="nombramiento-container">
-                                                                        <!-- Aquí se insertarán los documentos dinámicamente -->
-                                                                    </div>
-                                                                </div>
-                                                            </div>
-                                                        </div>
-                                                        <div class="col-md-6">
-                                                            <div class="row">
-                                                                <div class="col-md-3">
-                                                                    <b>RUC</b>
-                                                                </div>
-                                                                <div class="col-md-9">
-                                                                    <div id="ruc-container">
-                                                                        <!-- Aquí se insertarán los documentos dinámicamente -->
-                                                                    </div>
-                                                                </div>
-                                                            </div>
-                                                        </div>
-                                                    </div>
-                                                    <div class="row">
-                                                        <div class="col-md-6">
-                                                            <div class="row">
-                                                                <div class="col-md-3">
-                                                                    <b>Varios</b>
-                                                                </div>
-                                                                <div class="col-md-9">
-                                                                    <div id="varios-container">
-                                                                        <!-- Aquí se insertarán los documentos dinámicamente -->
-                                                                    </div>
-                                                                </div>
-                                                            </div>
-                                                        </div>
-                                                        <div class="col-md-6">
-                                                            <div class="row">
-                                                                <div class="col-md-12">
-                                                                    &nbsp;
-                                                                </div>
-                                                            </div>
-                                                        </div>
-                                                    </div>
-                                                </div>
-                                            </div>
-                                        </div>--}}
                                     </div>
                                 </div>
                             </div>
