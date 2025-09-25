@@ -576,28 +576,64 @@ class EstablecimientoController extends Controller
         }
     }
 
+    //Esta version elimina definitivamente el registro
+    // public function eliminar_establecimiento(int $id) 
+    // {
+    //     $establecimiento = Establecimiento::findOrFail($id);
+
+    //     // 🔒 Policy: solo puede eliminar quien esté autorizado
+    //     $this->authorize('delete', $establecimiento);
+
+    //     try {
+    //         DB::transaction(function () use ($establecimiento) {
+    //             // Si necesitas borrar dependencias, hazlo aquí antes del delete.
+    //             $establecimiento->delete();
+    //         });
+
+    //         return response()->json([
+    //             'success' => true,
+    //             'message' => 'Registro eliminado correctamente.'
+    //         ]);
+    //     } catch (\Throwable $e) {
+    //         report($e);
+    //         return response()->json([
+    //             'success' => false,
+    //             'message' => 'No se pudo eliminar el establecimiento.'
+    //         ], 500);
+    //     }
+    // }
+
     public function eliminar_establecimiento(int $id)
     {
         $establecimiento = Establecimiento::findOrFail($id);
 
-        // 🔒 Policy: solo puede eliminar quien esté autorizado
+        // Policy: autorización para “eliminar”
         $this->authorize('delete', $establecimiento);
+
+        // Si ya está “eliminado” evita trabajo innecesario
+        if ((int) $establecimiento->estado === 0) {
+            return response()->json([
+                'success' => true,
+                'message' => 'El establecimiento ya se encontraba eliminado.',
+            ]);
+        }
 
         try {
             DB::transaction(function () use ($establecimiento) {
-                // Si necesitas borrar dependencias, hazlo aquí antes del delete.
-                $establecimiento->delete();
+                $establecimiento->update([
+                    'estado' => 0, // ← soft delete por estado
+                ]);
             });
 
             return response()->json([
                 'success' => true,
-                'message' => 'Registro eliminado correctamente.'
+                'message' => 'Establecimiento eliminado correctamente.',
             ]);
         } catch (\Throwable $e) {
             report($e);
             return response()->json([
                 'success' => false,
-                'message' => 'No se pudo eliminar el establecimiento.'
+                'message' => 'No se pudo eliminar el establecimiento.',
             ], 500);
         }
     }

@@ -380,3 +380,12 @@
         </div>
     </form>
 </div>
+
+@push('styles')
+    <style>
+        #abiertos-count,
+        #cerrados-count {
+            margin-left: .25rem;
+        }
+    </style>
+@endpush

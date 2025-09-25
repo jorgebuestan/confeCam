@@ -65,6 +65,10 @@
                         .contribuyente_especial);
                     $('#pais_mod').val(response.dato_tributario.id_pais).trigger('change');
 
+                    // Establecimientos
+                    $('#abiertos-count').text(response.establecimientos?.abiertos ?? 0);
+                    $('#cerrados-count').text(response.establecimientos?.cerrados ?? 0);
+
                     // Establecer fechas
                     $('#fecha_registro_mod').datepicker('setDate', convertirAFecha(response
                         .dato_tributario.fecha_registro_sri));
@@ -789,7 +793,7 @@
         });
 
 
-      
+
 
         /**********************************************************************************
          *                                                                                 *

@@ -93,11 +93,6 @@
         }
     </style>
 
-    {{-- <script src="https://code.jquery.com/jquery-3.6.0.min.js"></script> --}}
-    {{-- <script src="https://code.jquery.com/ui/1.12.1/jquery-ui.min.js"></script>
-    <script src="https://code.jquery.com/ui/1.12.1/i18n/datepicker-es.js"></script> --}}
-
-
     <div class="container">
         <div class="row">
             <div class="col-lg-11 text-end">
@@ -121,20 +116,18 @@
                         <h2 class="card-title">Gestión de Obligaciones por Cámara</h2>
                     </header>
                     <div class="card-body">
-                        <div class="row">
+                        <div class="row mb-4">
                             <div class="col-md-6">
                                 <div class="row">
                                     <div class="col-md-12">
-                                        <button id="abrirModal" class="btn btn-primary mb-3">Agregar Nuevo Registro</button>
+                                        <button id="abrirModal" class="btn btn-primary">Agregar Nuevo Registro</button>
                                     </div>
                                 </div>
                             </div>
                             <div class="col-md-6">
                                 <div class="row">
-                                    <div class="col-md-12">
-                                        <select id="camara" name="camara" data-plugin-selectTwo
-                                            class="form-control populate"
-                                            data-plugin-options='{"placeholder": "Seleccionar Cámara", "allowClear": true}'>
+                                    <div class="col-md-12" id="selector-select2">
+                                        <select id="camara" name="camara" class="form-control populate">
                                             <option value=""></option>
                                             @foreach ($camarasSelect as $id => $descripcion)
                                                 <option value="{{ $id }}">{{ $descripcion }}</option>
@@ -330,16 +323,33 @@
             </div>
         </div>
     </form>
-    <script src="https://code.jquery.com/jquery-3.5.1.slim.min.js"></script>
+
+    <!-- jQuery (una sola vez y versión completa) -->
+    <script src="https://code.jquery.com/jquery-3.6.0.min.js"></script>
+
+    <!-- Bootstrap JS -->
     <script src="https://cdn.jsdelivr.net/npm/bootstrap@4.5.3/dist/js/bootstrap.bundle.min.js"></script>
-    <script src="https://code.jquery.com/jquery-1.11.1.min.js"></script>
+
+    <!-- SweetAlert2 (está bien así) -->
     <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
+
+    <!-- Select2 -->
+    <link href="https://cdn.jsdelivr.net/npm/select2@4.0.13/dist/css/select2.min.css" rel="stylesheet" />
+    <script src="https://cdn.jsdelivr.net/npm/select2@4.0.13/dist/js/select2.min.js"></script>
+
 
     <script>
         $(document).ready(function() {
             /** 
              * Default values and States
              */
+
+            // $('#camara').select2({
+            //     width: '100%',
+            //     placeholder: 'Seleccionar',
+            //     allowClear: true,
+            //     dropdownParent: $('#selector-select2')
+            // });
 
             // Establecer el idioma de forma global para todos los datepickers
             $.datepicker.regional['es'] = {

@@ -6,9 +6,12 @@ use App\Traits\LogsActivity;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 
+use Illuminate\Database\Eloquent\Builder;
+
 class Adherente extends Model
 {
     use HasFactory, LogsActivity;
+
     protected $table = 'adherentes';
     protected $fillable = [
         'foto',
@@ -33,28 +36,40 @@ class Adherente extends Model
         'estado'
     ];
 
+    // Relaciones (FK en esta tabla -> belongsTo)
     public function tipo_identificacion()
     {
-        return $this->hasOne(TipoIdentificacion::class, 'id', 'id_tipo_identificacion');
+        return $this->belongsTo(TipoIdentificacion::class, 'id_tipo_identificacion');
     }
 
     public function pais()
     {
-        return $this->hasOne(Pais::class, 'id', 'id_pais');
+        return $this->belongsTo(Pais::class, 'id_pais');
     }
 
     public function provincia()
     {
-        return $this->hasOne(Provincia::class, 'id', 'id_provincia');
+        return $this->belongsTo(Provincia::class, 'id_provincia');
     }
 
     public function canton()
     {
-        return $this->hasOne(Canton::class, 'id', 'id_canton');
+        return $this->belongsTo(Canton::class, 'id_canton');
     }
 
     public function parroquia()
     {
-        return $this->hasOne(Parroquia::class, 'id', 'id_parroquia');
+        return $this->belongsTo(Parroquia::class, 'id_parroquia');
+    }
+
+    // Scopes convenientes
+    public function scopeVisibles(Builder $q): Builder
+    {
+        return $q->whereIn('estado', [1, 2]);
+    } // 1=Afiliado/Activo, 2=Visible
+
+    public function scopeActivos(Builder $q): Builder
+    {
+        return $q->where('estado', 1);
     }
 }

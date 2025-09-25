@@ -102,7 +102,7 @@ Route::middleware(['auth', SetCurrentCamaraContext::class])->group(function () {
 
     // Actualizar usuario
     Route::put('/usuarios/{user}', [UsuarioController::class, 'update'])
-    ->name('usuarios.update');
+        ->name('usuarios.update');
 
     // Eliminar usuario
     Route::delete('/usuarios/{id}', [UsuarioController::class, 'destroy'])
@@ -275,7 +275,8 @@ Route::middleware(['auth', SetCurrentCamaraContext::class])->group(function () {
 
 
     /*----------------------------------------------------
-              MODULO SOCIOS - SUBMODULO MANTENIMIENTO
+                      MODULO SOCIOS 
+                - SUBMODULO MANTENIMIENTO
        ----------------------------------------------------*/
 
     //Maestro de Socios
@@ -289,7 +290,8 @@ Route::middleware(['auth', SetCurrentCamaraContext::class])->group(function () {
 
 
     /*----------------------------------------------------
-              MODULO SOCIOS - MANEJO DE DOCUMENTOS POR SOCIO
+                        MODULO SOCIOS 
+               - MANEJO DE DOCUMENTOS POR SOCIO
        ----------------------------------------------------*/
 
     //Para manejo de Documentos por Socio
@@ -306,7 +308,8 @@ Route::middleware(['auth', SetCurrentCamaraContext::class])->group(function () {
 
 
     /*----------------------------------------------------
-             MODULO SOCIOS - SUBMODULO SOLICITUDES
+                      MODULO SOCIOS  
+                 - SUBMODULO SOLICITUDES
        ----------------------------------------------------*/
 
     // Vista principal (Blade)
@@ -345,7 +348,8 @@ Route::middleware(['auth', SetCurrentCamaraContext::class])->group(function () {
         ->name('admin.solicitudes_socio.update'); // guardar cambios
 
     /*----------------------------------------------------
-             MODULO SOCIOS - SUBMODULO SOLICITUDES
+                        MODULO SOCIOS 
+                  - SUBMODULO SOLICITUDES
              Manejo de Archivos de solicitudes 
               (listar / subir / eliminar)
     ------------------------------------------------------*/
@@ -373,7 +377,8 @@ Route::middleware(['auth', SetCurrentCamaraContext::class])->group(function () {
 
     /*---------------------------------------------------------
 
-            MODULO SOCIOS - SUBMODULO ESTABLECIMIENTOS DE SOCIOS
+                           MODULO SOCIOS 
+                 - SUBMODULO ESTABLECIMIENTOS DE SOCIOS
             
         ----------------------------------------------------------*/
 
@@ -381,12 +386,11 @@ Route::middleware(['auth', SetCurrentCamaraContext::class])->group(function () {
     Route::get('/administrador/establecimientos_socio', [EstablecimientoSocioController::class, 'establecimientos_socio'])->name('admin.establecimientos_socio');
     Route::get('/administrador/obtener_listado_establecimientos_socio', [EstablecimientoSocioController::class, 'obtener_listado_establecimientos_socio'])->name('admin.obtener_listado_establecimientos_socio');
     Route::post('/administrador/registrar_establecimiento_socio', [EstablecimientoSocioController::class, 'registrar_establecimiento_socio'])->name('admin.registrar_establecimiento_socio');
-    //Route::post('/administrador/establecimiento_socio/eliminar/{id}', [EstablecimientoSocioController::class, 'eliminar_establecimiento_socio'])->name('admin.eliminar_establecimiento_socio');;
     Route::get('/administrador/establecimiento_socio/detalle/{id}', [EstablecimientoSocioController::class, 'detalle_establecimiento_socio'])->name('admin.detalle_establecimiento_socio');
     Route::post('/administrador/establecimiento/modificar_establecimiento_socio', [EstablecimientoSocioController::class, 'modificar_establecimiento_socio'])->name('admin.modificar_establecimiento_socio');
 
 
-    // DELETE real (soft delete lógico estado=0)
+    // DELETE (soft delete lógico estado=0)
     Route::delete(
         '/administrador/establecimiento_socio/eliminar/{id}',
         [EstablecimientoSocioController::class, 'eliminar_establecimiento_socio']
@@ -404,10 +408,62 @@ Route::middleware(['auth', SetCurrentCamaraContext::class])->group(function () {
 
     /*---------------------------------------------------------
 
-            MODULO SOCIOS - SUBMODULO OBLIGACIONES DE SOCIOS
+                          MODULO SOCIOS 
+                 - SUBMODULO ADHERENTES DE SOCIOS
             
     ----------------------------------------------------------*/
 
+    //Maestro de Adherentes de Socios
+    // Route::get('/administrador/adherentes_socio', [AdherenteController::class, 'adherentes_socio'])->name('admin.adherentes_socio');
+    // Route::get('/administrador/adherentes_socio/index', [AdherenteController::class, 'index'])->name('admin.obtener_listado_adherentes_socio');
+    // Route::post('/administrador/adherente_socio/registrar_adherente_socio', [AdherenteController::class, 'store'])->name('admin.registrar_adherente_socio');
+    // Route::post('/administrador/adherente_socio/modificar', [AdherenteController::class, 'update'])->name('admin.modificar_adherente_socio');
+    // Route::post('/administrador/adherente_socio/reafiliar_adherente', [AdherenteController::class, 'reafiliarAdherente'])->name('admin.reafiliar_adherente_socio');
+    // Route::post('/administrador/adherente_socio/eliminar/{id}', [AdherenteController::class, 'eliminarAdherente'])->name('admin.eliminar_adherente_socio');
+
+
+    // Vista principal
+    Route::get('/administrador/adherentes_socio', [AdherenteController::class, 'adherentes_socio'])
+        ->name('admin.adherentes_socio');
+
+    // DataTable
+    Route::get('/administrador/adherentes_socio/index', [AdherenteController::class, 'index'])
+        ->name('admin.obtener_listado_adherentes_socio');
+
+    // Crear
+    Route::post('/administrador/adherente_socio', [AdherenteController::class, 'store'])
+        ->name('admin.registrar_adherente_socio');
+
+    // Editar
+    Route::put('/administrador/adherente_socio/{id}', [AdherenteController::class, 'update'])
+        ->name('admin.modificar_adherente_socio');
+
+    // Reafiliar (edición de estado/historial)
+    Route::post('/administrador/adherente_socio/reafiliar', [AdherenteController::class, 'reafiliarAdherente'])
+        ->name('admin.reafiliar_adherente_socio');
+
+    // Eliminar (SOFT)
+    Route::delete('/administrador/adherente_socio/{id}', [AdherenteController::class, 'eliminarAdherente'])
+        ->name('admin.eliminar_adherente_socio');
+
+    // ==== Opciones para selects dependientes ====
+    // Cámaras visibles para el usuario (con “Todas” si corresponde)
+    Route::get('/administrador/options/camaras', [CamaraController::class, 'options'])
+        ->name('admin.options.camaras');
+
+    // Socios por cámara (personería 2/3, estado 1/2, vínculo activo a la cámara)
+    // Si ya tienes admin.options.socios, reutiliza ese endpoint.
+    Route::get('/administrador/options/socios', [SocioController::class, 'optionsPorCamara'])
+        ->name('admin.options.socios');
+
+
+
+    /*---------------------------------------------------------
+
+                          MODULO SOCIOS 
+               - SUBMODULO OBLIGACIONES DE SOCIOS
+            
+    ----------------------------------------------------------*/
 
     //Obligaciones por Establecimientos de Socios
     Route::get('/administrador/camara/obligaciones_establecimientos_socio', [EstablecimientoSocioObligacionController::class, 'obligaciones_establecimientos_socio'])->name('admin.obligaciones_establecimientos_socio');
@@ -567,7 +623,7 @@ Route::middleware(['auth', SetCurrentCamaraContext::class])->group(function () {
                    
                     MODULO OBLIGACIONES LEGALES
                 SUBMODULO OBLIGACIONES POR ENTIDAD
-    ----------------------------------------------------------*/    
+    ----------------------------------------------------------*/
 
     //Manejo de Obligaciones por Entidad
     Route::get('/administrador/entidades_obligaciones', [ObligacionesEntidadController::class, 'entidades_obligaciones'])->name('admin.entidades_obligaciones');
@@ -586,10 +642,10 @@ Route::middleware(['auth', SetCurrentCamaraContext::class])->group(function () {
     ----------------------------------------------------------*/
 
     //Reportes
-        Route::get('/administrador/reportes/reporte_socios_camara', [ReportesController::class, 'reporte_socios_camara'])->name('admin.reporte_socios_camara');
-        Route::get('/administrador/obtener_listado_socios_camaras', [ReportesController::class, 'obtener_listado_socios_camaras'])->name('admin.obtener_listado_socios_camaras');
-        Route::get('/administrador/reportes/exportar_excel_socios_por_camara', [ReportesController::class, 'exportar_excel_socios_por_camara'])->name('admin.exportar_excel_socios_por_camara');
-        Route::get('/administrador/reportes/exportar_pdf_socios_por_camara', [ReportesController::class, 'exportar_pdf_socios_por_camara'])->name('admin.exportar_pdf_socios_por_camara');
+    Route::get('/administrador/reportes/reporte_socios_camara', [ReportesController::class, 'reporte_socios_camara'])->name('admin.reporte_socios_camara');
+    Route::get('/administrador/obtener_listado_socios_camaras', [ReportesController::class, 'obtener_listado_socios_camaras'])->name('admin.obtener_listado_socios_camaras');
+    Route::get('/administrador/reportes/exportar_excel_socios_por_camara', [ReportesController::class, 'exportar_excel_socios_por_camara'])->name('admin.exportar_excel_socios_por_camara');
+    Route::get('/administrador/reportes/exportar_pdf_socios_por_camara', [ReportesController::class, 'exportar_pdf_socios_por_camara'])->name('admin.exportar_pdf_socios_por_camara');
 
 
 
@@ -609,16 +665,6 @@ Route::middleware(['auth', SetCurrentCamaraContext::class])->group(function () {
 
 
 
-    //Maestro de Adherentes de Socios
-    Route::get('/administrador/adherentes_socio', [AdherenteController::class, 'adherentes_socio'])->name('admin.adherentes_socio');
-    Route::get('/administrador/adherentes_socio/index', [AdherenteController::class, 'index'])->name('admin.obtener_listado_adherentes_socio');
-    Route::post('/administrador/adherente_socio/registrar_adherente_socio', [AdherenteController::class, 'store'])->name('admin.registrar_adherente_socio');
-    Route::post('/administrador/adherente_socio/modificar', [AdherenteController::class, 'update'])->name('admin.modificar_adherente_socio');
-    Route::post('/administrador/adherente_socio/reafiliar_adherente', [AdherenteController::class, 'reafiliarAdherente'])->name('admin.reafiliar_adherente_socio');
-    Route::post('/administrador/adherente_socio/eliminar/{id}', [AdherenteController::class, 'eliminarAdherente'])->name('admin.eliminar_adherente_socio');
-
-
-
 
 
 
@@ -628,10 +674,6 @@ Route::middleware(['auth', SetCurrentCamaraContext::class])->group(function () {
     Route::post('/administrador/check-obligacion', [ObligacionesController::class, 'checkObligacion'])->name('admin.check_obligacion');
     Route::post('/administrador/check-entidad', [EntidadesController::class, 'checkEntidad'])->name('admin.check_entidad');
     Route::post('/administrador/check-entidad-modificar', [EntidadesController::class, 'checkEntidadMod'])->name('admin.check_entidad_modificar');
-
-
-
-
 });
 
 require __DIR__ . '/auth.php';

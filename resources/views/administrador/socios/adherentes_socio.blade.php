@@ -93,10 +93,6 @@
         }
     </style>
 
-    {{-- <script src="https://code.jquery.com/jquery-3.6.0.min.js"></script> --}}
-    {{-- <script src="https://code.jquery.com/ui/1.12.1/jquery-ui.min.js"></script>
-    <script src="https://code.jquery.com/ui/1.12.1/i18n/datepicker-es.js"></script> --}}
-
 
     <div class="container">
         <div class="row">
@@ -125,23 +121,33 @@
                             <div class="col-md-6">
                                 <div class="row">
                                     <div class="col-md-12">
-                                        <button id="abrirModal" class="btn btn-primary mb-3">Agregar Nuevo Registro</button>
+                                        @can('Socios - Adherentes - Crear')
+                                            <button id="abrirModal" class="btn btn-primary mb-3">Agregar Nuevo Registro</button>
+                                        @endcan
                                     </div>
                                 </div>
                             </div>
+
                             <div class="col-md-6">
-                                <div class="row">
-                                    <div class="col-md-12">
-                                        <select id="socio" name="socio" data-plugin-selectTwo class="form-control populate">
-                                            <option value=-1>Seleccionar</option>
-                                            @foreach ($sociosSelect as $id => $razon_social)
-                                                <option value={{ $id }}>{{ $razon_social }}</option>
-                                            @endforeach
+                                <div class="row g-2">
+                                    <div class="col-md-6">
+                                        <label for="camara_id" class="form-label">Cámara</label>
+                                        {{-- Se llena por AJAX según permisos (todas o solo la del usuario) --}}
+                                        <select id="camara_id" name="camara_id" class="form-control populate">
+                                            <option value="">Cargando...</option>
+                                        </select>
+                                    </div>
+                                    <div class="col-md-6">
+                                        <label for="socio" class="form-label">Socio</label>
+                                        {{-- Dependiente de camara_id. Se llena por AJAX --}}
+                                        <select id="socio" name="socio" class="form-control populate">
+                                            <option value="">— Seleccione —</option>
                                         </select>
                                     </div>
                                 </div>
                             </div>
                         </div>
+
                         <div class="row">
                             <div class="col-md-12 text-end">
                                 <label class="inline-flex items-center justify-center cursor-pointer">
@@ -176,11 +182,11 @@
                             </section>
                         </div>
                     </div>
+                </section>
             </div>
         </div>
-        </section>
     </div>
-    </div>
+
     <!-- Modal -->
     <form enctype="multipart/form-data" class="modal fade" id="ModalAdherente" tabindex="-1"
         aria-labelledby="ModalAdherenteLabel" aria-hidden="true">
@@ -207,15 +213,17 @@
                             </div>
                         </div>
                         <div class="row mb-2">
-                            <div class="col-md-6">  
+                            <div class="col-md-6">
                                 <div id="image-container">
-                                    <a id="image-link" href="#" data-lightbox="example" target="_blank" style="display: none;">
-                                        <img id="image-preview" src="#" alt="Imagen reducida" style="max-width: 200px; height: auto; display: none;">
+                                    <a id="image-link" href="#" data-lightbox="example" target="_blank"
+                                        style="display: none;">
+                                        <img id="image-preview" src="#" alt="Imagen reducida"
+                                            style="max-width: 200px; height: auto; display: none;">
                                     </a>
                                 </div>
                             </div>
                             <div class="col-md-6">
-                                    &nbsp;
+                                &nbsp;
                             </div>
                         </div>
                         <div class="row mb-2">
@@ -239,7 +247,8 @@
                                 <label>
                                     Tipo de Identificacion
                                 </label>
-                                <select id="tipo_identificacion" name="tipo_identificacion" class="form-control populate">
+                                <select id="tipo_identificacion" name="tipo_identificacion"
+                                    class="form-control populate">
                                     <option value=-1>Seleccionar</option>
                                     @foreach ($tipos_identificacion as $id => $descripcion)
                                         <option value={{ $id }}>{{ $descripcion }}
@@ -387,17 +396,86 @@
         </div>
     </form>
 
-    <script src="https://code.jquery.com/jquery-3.5.1.slim.min.js"></script>
+    <!-- jQuery (una sola vez y versión completa) -->
+    <script src="https://code.jquery.com/jquery-3.6.0.min.js"></script>
+
+    <!-- Bootstrap JS -->
     <script src="https://cdn.jsdelivr.net/npm/bootstrap@4.5.3/dist/js/bootstrap.bundle.min.js"></script>
-    <script src="https://code.jquery.com/jquery-1.11.1.min.js"></script>
+
+    <!-- SweetAlert2 (está bien así) -->
     <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
+
+    <!-- Select2 -->
+    <link href="https://cdn.jsdelivr.net/npm/select2@4.0.13/dist/css/select2.min.css" rel="stylesheet" />
+    <script src="https://cdn.jsdelivr.net/npm/select2@4.0.13/dist/js/select2.min.js"></script>
 
     <script>
         $(document).ready(function() {
-            /** 
-             * Default values and States
-             */
-            // Establecer el idioma de forma global para todos los datepickers
+            const URL_CAMARAS = "{{ route('admin.options.camaras') }}";
+            const URL_SOCIOS = "{{ route('admin.options.socios') }}";
+
+            // Helpers
+            function opt(text, val) {
+                return new Option(text, val, false, false);
+            }
+
+            // Select2
+            $('#camara_id, #socio').select2({
+                width: '100%',
+                placeholder: 'Seleccionar',
+                allowClear: true,
+            });
+
+            // Cargar cámaras según permisos (Superadmin/VerTodas => todas; Otros => solo su cámara)
+            function loadCamaras() {
+                $('#camara_id').empty().append(opt('Cargando...', ''));
+                return $.get(URL_CAMARAS)
+                    .done(function(items) {
+                        $('#camara_id').empty();
+                        if (!items || !items.length) {
+                            $('#camara_id').append(opt('— Sin cámaras disponibles —', ''));
+                            return;
+                        }
+                        items.forEach(function(it) {
+                            $('#camara_id').append(opt(it.text, it.id));
+                        });
+                        const firstVal = $('#camara_id option:first').val();
+                        $('#camara_id').val(firstVal); // 👈 ya NO dispares change aquí
+                    })
+                    .fail(function() {
+                        $('#camara_id').empty().append(opt('— Error cargando cámaras —', ''));
+                    });
+            }
+
+            // Cargar socios dependientes de la cámara
+            function loadSocios(camaraId) {
+                $('#socio').empty().append(opt('Seleccionar', -1));
+                return $.get(URL_SOCIOS, {
+                        camara_id: camaraId || ''
+                    })
+                    .done(function(items) {
+                        items.forEach(function(it) {
+                            $('#socio').append(opt(it.text, it.id));
+                        });
+                    })
+                    .fail(function() {
+                        $('#socio').empty().append(opt('— Error cargando socios —', -1));
+                    });
+            }
+
+            // Eventos de los selects
+            $('#camara_id').on('change', function() {
+                const camaraId = $(this).val();
+                loadSocios(camaraId).then(() => {
+                    $('#socio').val(-1).trigger('change'); // obligar a elegir socio
+                });
+            });
+
+            $('#socio').on('change', function() {
+                table.ajax.reload(); // (table se declara más abajo; jQuery permite resolver la referencia)
+            });
+
+
             $.datepicker.regional['es'] = {
                 closeText: 'Cerrar',
                 prevText: '<Ant',
@@ -446,6 +524,7 @@
                     Swal.showLoading()
                 }
             });
+
             var table = $('#dataTable').DataTable({
                 destroy: true,
                 processing: false,
@@ -456,7 +535,15 @@
                     data: function(d) {
                         d.start = d.start || 0;
                         d.length = d.length || 10;
-                        d.id_socio = $('#socio').val();
+
+                        // ✅ No enviar id_socio cuando es -1
+                        const socioVal = $('#socio').val();
+                        if (socioVal && socioVal !== '-1') {
+                            d.id_socio = socioVal;
+                        } else {
+                            delete d.id_socio;
+                        }
+
                         d.with_adherente = 1;
                         d.with_socio = 1;
                         d.estado = 1;
@@ -471,19 +558,14 @@
                             allowOutsideClick: false,
                             confirmButtonText: 'Aceptar',
                             text: error.responseJSON?.error || "Error al cargar los datos.",
-                        }).then((result) => {
-                            if (result.isConfirmed) {
-                                console.error("Error al cargar los datos: ", error);
-                            }
-                        });
-                        return;
+                        }).then(() => console.error("Error al cargar los datos: ", error));
                     },
                     complete: function(response) {
-                        socioAdherentes = response.responseJSON.data;
+                        socioAdherentes = response.responseJSON?.data || [];
                         loadingSwal.close();
                     },
                 },
-                pageLength: 10, // Establece el número de registros por página
+                pageLength: 10,
                 columns: [{
                         data: 'identificacion',
                         title: 'Identificación',
@@ -513,42 +595,26 @@
                 order: [
                     [0, "asc"]
                 ],
-                createdRow: function(row, data, dataIndex) {
-                    let td = $(row).find(".truncate");
-                    td.attr("title", td.text());
-
-                    let td2 = $(row).find(".truncate2");
-                    td2.attr("title", td2.text());
-                }
-            });
-
-            /**
-             * Event Listeners
-             */
-            // Escuchar el evento change del select de socios
-            $('#socio').change(function() {
-                let selectedSocio = $(this).val();
-                if (selectedSocio == -1) {
-                    Swal.fire({
-                        icon: 'error',
-                        title: 'Error',
-                        showConfirmButton: true,
-                        allowOutsideClick: false,
-                        confirmButtonText: 'Aceptar',
-                        text: 'Por favor selecciona un socio válido.',
-                    }).then((result) => {
-                        if (result.isConfirmed) {
-                            console.error("Por favor selecciona un socio válido.");
-                            limpiarFormulario();
-                            table.ajax.reload();
-                            socioSelected = selectedSocio
-                        }
+                createdRow: function(row) {
+                    $(row).find(".truncate").each(function() {
+                        $(this).attr("title", $(this).text());
                     });
-                    return;
+                    $(row).find(".truncate2").each(function() {
+                        $(this).attr("title", $(this).text());
+                    });
                 }
-                socioSelected = selectedSocio;
-                table.ajax.reload(); // Recargar la tabla con el socio seleccionado
             });
+
+            // 2) Carga inicial de combos (DESPUÉS de crear la tabla)
+            loadCamaras()
+                .then(function() {
+                    const camaraId = $('#camara_id').val();
+                    return loadSocios(camaraId);
+                })
+                .then(function() {
+                    // Deja el socio en "Seleccionar" y dispara el primer reload ya con table listo
+                    $('#socio').val(-1).trigger('change');
+                });
 
             // Escuchar el evento de change del checkbox para mostrar los no afiliados
             $('#mostrar_no_afiliados').change(function() {
@@ -941,42 +1007,65 @@
                 return new Date(parseInt(mdy[2], 10), parseInt(mdy[1], 10) - 1, parseInt(mdy[0],
                     10));
             }
+
             $(document).on('click', '.reafiliar-socio-adherente', function() {
                 let button = $(this);
                 let id = button.data('id');
-                let data = socioAdherentes.find(adherente => adherente.id == id);
+                let data = socioAdherentes.find(ad => ad.id == id);
                 let socio_anterior = data.socio_anterior;
                 let fecha_ingreso = parseDate(data.fecha_ingreso);
-                let fecha_desafiliacion = socio_anterior.historial.fecha_desafiliacion;
+
+                // Tomamos la cámara actual del selector (si existe) y los socios del #socio
+                const camaraActual = $('#camara_id').val();
+
                 Swal.fire({
                     title: "Reafiliación de Adherente",
                     icon: 'warning',
                     html: `
-                        <label for="socio_afiliacion">Socio</label>
-                        <select id="socio_afiliacion" name="socio_afiliacion" class="form-control">
-                            <option value=-1>Seleccionar</option>
-                            @foreach ($sociosSelect as $id => $razon_social)
-                                <option value={{ $id }}>{{ $razon_social }}</option>
-                            @endforeach
-                        </select>
-                        <label for="motivo_reafiliacion">Motivo</label>
-                        <textarea class="form-control" id="motivo_reafiliacion" name="motivo_reafiliacion" rows="3" required style="text-transform: uppercase;"></textarea>
-                        <label for="fecha_reafiliacion">Fecha de Reafiliación</label>
-                        <input type="text" data-plugin-datepicker class="form-control" name="fecha_reafiliacion" id="fecha_reafiliacion" placeholder="Fecha de Afiliación" required />
-                    `,
+                             <label for="socio_afiliacion">Socio</label>
+                             <select id="socio_afiliacion" name="socio_afiliacion" class="form-control">
+                                 <option value="-1">Seleccionar</option>
+                             </select>
+                             <label for="motivo_reafiliacion">Motivo</label>
+                             <textarea class="form-control" id="motivo_reafiliacion" name="motivo_reafiliacion" rows="3" required style="text-transform: uppercase;"></textarea>
+                             <label for="fecha_reafiliacion">Fecha de Reafiliación</label>
+                             <input type="text" data-plugin-datepicker class="form-control" name="fecha_reafiliacion" id="fecha_reafiliacion" placeholder="Fecha de Afiliación" required />
+                           `,
                     focusConfirm: false,
                     showCancelButton: true,
                     confirmButtonText: 'Sí',
                     cancelButtonText: 'No',
                     didOpen: () => {
-                        $('#socio_afiliacion').val(socio_anterior.id_socio ?? -1);
+                        // Datepicker
                         $('#fecha_reafiliacion').datepicker('destroy').datepicker({
                             format: 'dd/mm/yyyy',
                             autoclose: true,
                             todayHighlight: true,
                             language: 'es',
-                            minDate: new Date(fecha_desafiliacion),
+                            minDate: new Date(socio_anterior.historial
+                                ?.fecha_desafiliacion || fecha_ingreso),
                         });
+
+                        // Llenar #socio_afiliacion con los mismos socios del selector principal
+                        // (opción A: copiar del #socio)
+                        $('#socio option').each(function() {
+                            const val = $(this).val();
+                            const txt = $(this).text();
+                            if (val && val != -1) $('#socio_afiliacion').append(
+                                new Option(txt, val));
+                        });
+
+                        // Si prefieres forzar recarga por cámara (opción B):
+                        /*
+                        $.get("{{ route('admin.options.socios') }}", { camara_id: camaraActual || '' })
+                          .done(function(items){
+                            items.forEach(it => $('#socio_afiliacion').append(new Option(it.text, it.id)));
+                            $('#socio_afiliacion').val(socio_anterior.id_socio ?? -1);
+                          });
+                        */
+
+                        // Default seleccionado
+                        $('#socio_afiliacion').val(socio_anterior.id_socio ?? -1);
                     },
                     preConfirm: () => {
                         const socio_afiliacion = Swal.getPopup().querySelector(
@@ -992,8 +1081,9 @@
                             Swal.showValidationMessage(
                                 'La fecha de reafiliación no puede ser menor o igual a la fecha de ingreso.'
                             );
-                        } else if (parseDate(fecha_reafiliacion) < new Date(
-                                fecha_desafiliacion)) {
+                        } else if (socio_anterior.historial?.fecha_desafiliacion && (parseDate(
+                                fecha_reafiliacion) < new Date(socio_anterior.historial
+                                .fecha_desafiliacion))) {
                             Swal.showValidationMessage(
                                 'La fecha de reafiliación no puede ser menor a la fecha de desafiliación anterior.'
                             );
@@ -1022,54 +1112,46 @@
                                 fecha_reafiliacion,
                             },
                             headers: {
-                                'X-CSRF-TOKEN': $('meta[name="csrf-token"]').attr(
-                                    'content')
+                                'X-CSRF-TOKEN': $('meta[name="csrf-token"]').attr('content')
                             },
                         }).done(function(response) {
                             Swal.fire({
-                                icon: 'success',
-                                title: 'Éxito',
-                                text: 'Adherente reafiliado correctamente al socio ' +
-                                    response.socio,
-                                showConfirmButton: true,
-                                allowOutsideClick: false,
-                                confirmButtonText: 'Aceptar',
-                            }).then((result) => {
-                                if (result.isConfirmed) {
-                                    table.ajax.reload(null, false);
-                                }
-                            });
+                                    icon: 'success',
+                                    title: 'Éxito',
+                                    text: 'Adherente reafiliado correctamente al socio ' +
+                                        response.socio,
+                                    showConfirmButton: true
+                                })
+                                .then(() => table.ajax.reload(null, false));
                         }).fail(function(error) {
                             Swal.fire({
                                 icon: 'error',
                                 title: 'Error',
-                                showConfirmButton: true,
-                                allowOutsideClick: false,
-                                confirmButtonText: 'Aceptar',
                                 text: error.responseJSON?.message ||
-                                    "Error al reafiliar al adherente.",
+                                    "Error al reafiliar al adherente."
                             });
-                            console.error("Error al reafiliar al adherente: ",
-                                error);
+                            console.error("Error al reafiliar al adherente:", error);
                         });
                     }
                 });
             });
 
+
             $(document).on('click', '.delete-socio-adherente', function() {
                 let button = $(this);
-                let id = button.data('id');
-                let data = socioAdherentes.find(adherente => adherente.id == id);
+                let id = button.data('id'); // id = id_socio_adherente (OK)
+                let data = socioAdherentes.find(ad => ad.id == id);
                 let fecha_ingreso = parseDate(data.adherente.fecha_ingreso);
+
                 Swal.fire({
                     title: "Desafiliación de Adherente",
                     icon: 'warning',
                     html: `
-                        <label for="motivo">Motivo de desafiliación</label>
-                        <textarea class="form-control" id="motivo" name="motivo" rows="3" required style="text-transform: uppercase;"></textarea>
-                        <label for="fecha_desafiliacion">Fecha de desafiliación</label>
-                        <input type="text" data-plugin-datepicker class="form-control" name="fecha_desafiliacion" id="fecha_desafiliacion" placeholder="Fecha de Desafiliación" required />
-                    `,
+                                <label for="motivo">Motivo de desafiliación</label>
+                                <textarea class="form-control" id="motivo" name="motivo" rows="3" required style="text-transform: uppercase;"></textarea>
+                                <label for="fecha_desafiliacion">Fecha de desafiliación</label>
+                                <input type="text" data-plugin-datepicker class="form-control" name="fecha_desafiliacion" id="fecha_desafiliacion" placeholder="Fecha de Desafiliación" required />
+                            `,
                     focusConfirm: false,
                     showCancelButton: true,
                     confirmButtonText: 'Sí',
@@ -1107,56 +1189,46 @@
                             fecha_desafiliacion
                         } = result.value;
                         $.ajax({
-                            url: "{{ route('admin.eliminar_adherente_socio', ':id') }}".replace(':id', id),
-                            method: 'POST',
+                            url: "{{ route('admin.eliminar_adherente_socio', ':id') }}"
+                                .replace(':id', id),
+                            type: 'DELETE', // ← ahora DELETE
                             data: {
-                                id_socio_adherente: id,
-                                id_adherente: data.adherente.id,
-                                id_socio: data.socio.id,
+                                // El backend ya NO requiere id_socio/adherente (lo obtiene por $id)
                                 motivo_desafiliacion: motivo,
-                                fecha_desafiliacion,
+                                fecha_desafiliacion: fecha_desafiliacion
                             },
                             headers: {
-                                'X-CSRF-TOKEN': $('meta[name="csrf-token"]').attr(
-                                    'content')
+                                'X-CSRF-TOKEN': $('meta[name="csrf-token"]').attr('content')
                             },
-                        }).done(function(response) {
+                        }).done(function() {
                             Swal.fire({
-                                icon: 'success',
-                                title: 'Éxito',
-                                text: 'Adherente desafiliado correctamente.',
-                                showConfirmButton: true,
-                                allowOutsideClick: false,
-                                confirmButtonText: 'Aceptar',
-                            }).then((result) => {
-                                if (result.isConfirmed) {
-                                    table.ajax.reload(null, false);
-                                }
-                            });
+                                    icon: 'success',
+                                    title: 'Éxito',
+                                    text: 'Adherente desafiliado correctamente.',
+                                    showConfirmButton: true
+                                })
+                                .then(() => table.ajax.reload(null, false));
                         }).fail(function(error) {
                             Swal.fire({
                                 icon: 'error',
                                 title: 'Error',
-                                showConfirmButton: true,
-                                allowOutsideClick: false,
-                                confirmButtonText: 'Aceptar',
                                 text: error.responseJSON?.message ||
-                                    "Error al desafiliar al adherente.",
+                                    "Error al desafiliar al adherente."
                             });
-                            console.error("Error al desafiliar al adherente: ",
-                                error);
+                            console.error("Error al desafiliar al adherente:", error);
                         });
                     }
                 });
             });
 
+
             $(document).on('click', '.edit-modal', function() {
                 let button = $(this);
                 let id = button.data('id');
+                let data = socioAdherentes.find(adherente => adherente.id == id);
                 limpiarFormulario();
                 $('#ModalAdherenteLabel').html('<b>Modificar Adherente</b>');
                 $('#btn-more-info').show();
-                let data = socioAdherentes.find(adherente => adherente.id == id);
 
                 let nombreSocioSeleccionado = $('#socio option:selected').text();
                 $('#socioModSeleccionado').text(nombreSocioSeleccionado);
@@ -1188,7 +1260,8 @@
                     $('#image-link').attr('href', logoFullPath).show(); // Muestra el enlace
                     $('#image-preview').attr('src', logoFullPath).show(); // Muestra la imagen
 
-                    const imageElement = document.getElementById('image-preview'); // Cambia al ID correcto de tu imagen
+                    const imageElement = document.getElementById(
+                        'image-preview'); // Cambia al ID correcto de tu imagen
                     const currentSrc = imageElement.src;
                     imageElement.src = currentSrc.split('?')[0] + '?noCache=' + new Date().getTime();
 
@@ -1203,18 +1276,14 @@
                     $('#provincia').val(data.adherente.id_provincia ?? -1).trigger('change');
 
                     // Cargar cantones y asignar cantón
-                    cargarCantones(data.adherente.id_pais, data
-                        .id_provincia).then(() => {
+                    cargarCantones(data.adherente.id_pais, data.adherente.id_provincia).then(() => {
                         $('#canton').val(data.adherente.id_canton ?? -1).trigger('change');
-
-                        // Cargar parroquias y asignar parroquia
                         cargarParroquias(
                             data.adherente.id_pais,
                             data.adherente.id_provincia,
                             data.adherente.id_canton
                         ).then(() => {
-                            $('#parroquia').val(data
-                                .adherente.id_parroquia ?? -1);
+                            $('#parroquia').val(data.adherente.id_parroquia ?? -1);
                         });
                     });
                 });
@@ -1225,7 +1294,7 @@
                 $('#ModalAdherente').find('#referencia').val(data.adherente.referencia ?? '');
                 $('#ModalAdherente').find('#observaciones').val(data.adherente.observaciones ?? '');
 
-                socioAdherenteSelected = id;
+                socioAdherenteSelected = data.adherente.id;
                 $('#ModalAdherente').modal('show');
             });
 
@@ -1234,7 +1303,9 @@
 
                 let formData = new FormData();
 
+                // 👇 socioAdherenteSelected DEBE SER el ID del ADHERENTE (lo seteas en .edit-modal)
                 formData.append('id', socioAdherenteSelected);
+
                 if ($('#fotoFile')[0].files.length > 0) {
                     formData.append('foto', $('#fotoFile')[0].files[0]);
                 }
@@ -1257,10 +1328,19 @@
                 formData.append('observaciones', $('#observaciones').val());
                 formData.append('_token', '{{ csrf_token() }}');
 
+                // 🔁 La ruta es PUT /administrador/adherente_socio/{id}
+                // Usamos method spoofing para enviar POST + _method=PUT
+                formData.append('_method', 'PUT');
+
+                // Construye la URL con el {id} en la ruta
+                const updateUrl =
+                    "{{ route('admin.modificar_adherente_socio', ['id' => 'ID_PLACEHOLDER']) }}"
+                    .replace('ID_PLACEHOLDER', socioAdherenteSelected);
+
                 Swal.fire({
                     target: document.getElementById('ModalAdherente'),
                     title: '¿Estás seguro?',
-                    text: '¿Deseas modificar esta obligación del socio seleccionado?',
+                    text: '¿Deseas modificar este adherente?',
                     icon: 'warning',
                     showCancelButton: true,
                     confirmButtonText: 'Sí',
@@ -1268,49 +1348,45 @@
                 }).then((result) => {
                     if (result.isConfirmed) {
                         $.ajax({
-                            url: "{{ route('admin.modificar_adherente_socio') }}",
-                            type: 'POST',
+                            url: updateUrl,
+                            type: 'POST', // ← mantenemos POST + _method=PUT
                             data: formData,
                             processData: false,
                             contentType: false,
                             headers: {
-                                'X-CSRF-TOKEN': $('meta[name="csrf-token"]').attr(
-                                    'content')
+                                'X-CSRF-TOKEN': $('meta[name="csrf-token"]').attr('content')
                             },
                         }).done(function(response) {
                             Swal.fire({
-                                target: document.getElementById(
-                                    'ModalAdherente'),
+                                target: document.getElementById('ModalAdherente'),
                                 icon: 'success',
                                 title: 'Éxito',
-                                text: 'Adherente modificada correctamente.',
+                                text: 'Adherente modificado correctamente.',
                                 showConfirmButton: true,
                                 allowOutsideClick: false,
                                 confirmButtonText: 'Aceptar',
-                            }).then((result) => {
-                                if (result.isConfirmed) {
-                                    $('#ModalAdherente').modal('hide');
-                                    table.ajax.reload(null, false);
-                                }
+                            }).then(() => {
+                                $('#ModalAdherente').modal('hide');
+                                table.ajax.reload(null, false);
                             });
                         }).fail(function(error) {
                             Swal.fire({
-                                target: document.getElementById(
-                                    'ModalAdherente'),
+                                target: document.getElementById('ModalAdherente'),
                                 icon: 'error',
                                 title: 'Error',
                                 showConfirmButton: true,
                                 allowOutsideClick: false,
                                 confirmButtonText: 'Aceptar',
                                 text: error.responseJSON?.message ||
-                                    "Error al modificar al adherente.",
+                                    'Error al modificar al adherente.',
                             });
-                            console.error("Error al modificar al adherente: ",
-                                error);
+                            console.error('Error al modificar al adherente:', error);
                         });
                     }
                 });
             });
+
+
             $('#btn-more-info').on('click', function() {
                 let socioAdherente = socioAdherentes.find(socioAdherente => socioAdherente.id ==
                     socioAdherenteSelected);

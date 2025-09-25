@@ -187,8 +187,8 @@ class CamaraController extends Controller
             $representante_legal = trim(($camara->nombres_representante_legal ?? '') . ' ' . ($camara->apellidos_representante_legal ?? ''));
 
             $estadoBadge = ((int)$camara->estado_confecam === 1)
-                ? '<span class="badge bg-success">ACTIVO</span>'
-                : '<span class="badge bg-danger">INACTIVO</span>';
+                ? '<span class="badge bg-success">AFILIADO</span>'
+                : '<span class="badge bg-danger">NO-AFILIADO</span>';
 
             $btns = '<div class="d-flex justify-content-center align-items-center gap-2">';
 
@@ -506,7 +506,7 @@ class CamaraController extends Controller
             $camaraArray['dato_tributario'] = $datoTributario->toArray();
         }
 
-        // Logs
+        // Logs (tal cual los tienes)
         $logCamaraIns = LogActivity::with('user')->where('record_id', $id)->where('table_name', 'camaras')->where('action', 'insert')->get();
         $logCamaraMod = LogActivity::with('user')->where('record_id', $id)->where('table_name', 'camaras')->where('action', 'update')->get();
 
@@ -541,19 +541,28 @@ class CamaraController extends Controller
 
         $camaraArray = array_merge($camaraArray, $logCamara);
 
-        // KPIs de establecimientos
-        $totalEstablecimientos = Establecimiento::where('id_camara', $id)->count();
-        $estado1 = Establecimiento::where('id_camara', $id)->where('estado', 1)->count();
-        $estado2 = Establecimiento::where('id_camara', $id)->where('estado', 2)->count();
+        // ===== KPIs de establecimientos (1 query; respeta estados 1/2; ignora 0) =====
+        $kpis = Establecimiento::query()
+            ->where('id_camara', $id)
+            ->selectRaw("
+            SUM(CASE WHEN estado = 1 THEN 1 ELSE 0 END) AS abiertos,
+            SUM(CASE WHEN estado = 2 THEN 1 ELSE 0 END) AS cerrados,
+            SUM(CASE WHEN estado IN (1,2) THEN 1 ELSE 0 END) AS total_visibles,
+            SUM(CASE WHEN estado = 0 THEN 1 ELSE 0 END) AS eliminados
+        ")
+            ->first();
 
         $camaraArray['establecimientos'] = [
-            'total'     => $totalEstablecimientos,
-            'estado_1'  => $estado1,
-            'estado_2'  => $estado2
+            'abiertos'        => (int) ($kpis->abiertos ?? 0),
+            'cerrados'        => (int) ($kpis->cerrados ?? 0),
+            'total_visibles'  => (int) ($kpis->total_visibles ?? 0),
+            'eliminados'      => (int) ($kpis->eliminados ?? 0),
         ];
+        // ============================================================================
 
         return response()->json($camaraArray);
     }
+
 
 
     public function modificar_camara(Request $request)
@@ -881,5 +890,41 @@ class CamaraController extends Controller
                 'error'   => app()->isLocal() ? $e->getMessage() : null,
             ], 500);
         }
+    }
+
+    public function options(Request $request)
+    {
+        $u = $request->user();
+        $puedeVerTodas = $u->hasRole('Superadministrador') || $u->can('Camaras - Modulo - Ver Todas');
+
+        $data = [];
+
+        if ($puedeVerTodas) {
+            $data[] = ['id' => '', 'text' => 'Todas'];
+            foreach (\App\Models\Camara::orderBy('razon_social')->get(['id', 'razon_social']) as $c) {
+                $data[] = ['id' => $c->id, 'text' => $c->razon_social];
+            }
+        } else {
+            // Fallbacks para obtener la cámara del usuario
+            $camaraId = $u->camara_id ?? null;
+
+            if (!$camaraId && method_exists($u, 'camara')) {
+                // Si existe la relación y/o puede cargarse
+                $cam = $u->relationLoaded('camara') ? $u->camara : $u->camara()->first();
+                $camaraId = $cam->id ?? null;
+            }
+
+            if (!$camaraId) {
+                $camaraId = session('camara_id'); // último recurso si manejas sesión
+            }
+
+            if ($camaraId) {
+                if ($c = \App\Models\Camara::find($camaraId)) {
+                    $data[] = ['id' => $c->id, 'text' => $c->razon_social];
+                }
+            }
+        }
+
+        return response()->json($data);
     }
 }

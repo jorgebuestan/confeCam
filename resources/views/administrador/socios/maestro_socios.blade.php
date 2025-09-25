@@ -65,6 +65,11 @@
             z-index: 200000 !important;
             /* sube si tu template usa z-index altísimos */
         }
+
+        #abiertos-count,
+        #cerrados-count {
+            margin-left: .25rem;
+        }
     </style>
 
     <script src="https://code.jquery.com/jquery-3.6.0.min.js"></script>
@@ -93,12 +98,11 @@
                     </header>
 
                     <div class="card-body">
-                        <div class="row align-items-end">
-                            <div class="col-md-6">
+                        <div class="row align-items-end mb-4">
+                            <div class="col-md-6" id="selector-select2">
                                 <label for="camara" class="form-label mb-1">Selecciona la Cámara:</label>
-                                <select id="camara" name="camara" class="form-control"
-                                    data-url-listado="{{ route('admin.obtener_listado_socios') }}"
-                                    data-plugin-options='{"placeholder":"Seleccione una Cámara","allowClear":true}'>
+                                <select id="camara" name="camara" class="form-control populate"
+                                    data-url-listado="{{ route('admin.obtener_listado_socios') }}">
                                     <option value=""></option>
                                     @foreach ($camaras as $id => $descripcion)
                                         <option value="{{ $id }}"
@@ -688,6 +692,14 @@
             /** 
              * Default values and States
              */
+
+            $('#camara').select2({
+                width: '100%',
+                placeholder: 'Seleccionar',
+                allowClear: true,
+                dropdownParent: $('#selector-select2')
+            });
+
             $.datepicker.regional['es'] = {
                 closeText: 'Cerrar',
                 prevText: '<Ant',
@@ -2269,10 +2281,10 @@
                             allowOutsideClick: false,
                             confirmButtonText: 'Aceptar'
                         });
-                        // Asumiendo que tu instancia DataTable se llama `table`
-                        if (window.table && typeof table.ajax?.reload === 'function') {
-                            table.ajax.reload(null, false);
-                        }
+                        // Recarga con timestamp para evitar cache
+                        window.location.href = window.location.href.split('?')[0] +
+                            '?noCache=' + new Date().getTime();
+
                     })
                     .fail(function(error) {
                         loadingSwal.close();
@@ -2371,7 +2383,7 @@
                     allowOutsideClick: false,
                 });
             });
-            
+
             /**
              * Functions
              */

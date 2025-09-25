@@ -132,11 +132,11 @@
                                     </div>
                                 </div>
                                 <div class="col-md-6">
-                                    <div class="row">
+                                    <div class="row mb-3">
                                         <div class="col-md-12">
                                             <select id="camara" name="camara" data-plugin-selectTwo
                                                 class="form-control  populate"
-                                                data-plugin-options='{"placeholder": "Seleccionar Cámara", "allowClear": true}'>
+                                                data-plugin-options='{"placeholder": "Seleccionar una Cámara", "allowClear": true}'>
                                                 <option value=""></option>
                                                 @foreach ($camarasSelect as $id => $descripcion)
                                                     <option value="{{ $id }}">{{ $descripcion }}</option>
@@ -502,7 +502,7 @@
             });
 
 
-            // ① Inicializar vacío, sin serverSide
+            // Inicializar vacío, sin serverSide
             var tableObligaciones = $('#dataTableObligaciones').DataTable({
                 destroy: true,
                 processing: false,
@@ -1173,12 +1173,12 @@
                                             .tiempo_presentacion,
                                         tipo_presentacion: it.tipo_presentacion,
                                         btn: `<button type="button" class="btn btn-sm btn-success pick-oblig"
-                    data-id="${it.id}"
-                    data-obl="${$('<div>').text(it.obligacion||'').html()}"
-                    data-tiempo-id="${it.id_tiempo_presentacion}"
-                    data-tipo-id="${it.id_tipo_presentacion}">
-                    Elegir
-                  </button>`
+                                                  data-id="${it.id}"
+                                                  data-obl="${$('<div>').text(it.obligacion||'').html()}"
+                                                  data-tiempo-id="${it.id_tiempo_presentacion}"
+                                                  data-tipo-id="${it.id_tipo_presentacion}">
+                                                  Elegir
+                                             </button>`
                                     }));
                                     tableObligaciones.clear().rows.add(rows)
                                         .draw(); // ← sin ajax.reload()
@@ -1187,6 +1187,9 @@
                                 tableObligaciones.clear().draw();
                             }
                         }
+                        // Recarga con timestamp para evitar cache
+                        window.location.href = window.location.href.split('?')[0] +
+                            '?noCache=' + new Date().getTime();
                     })
                     .fail((xhr) => {
                         Swal.close();

@@ -1424,4 +1424,38 @@ class SocioController extends Controller
             'estado' => $socio->estado_descripcion, // Aquí usamos la descripción del estado 
         ], 200);
     }
+
+    public function optionsPorCamara(Request $request)
+    {
+        $camaraId = $request->integer('camara_id') ?: null;
+
+        $q = \App\Models\Socio::query()
+            ->whereIn('id_tipo_personeria', [2, 3])
+            ->whereIn('estado', [1, 2]);
+
+        if ($camaraId !== null && $camaraId !== '') {
+            $q->join('camaras_socios as cs', function ($j) use ($camaraId) {
+                $j->on('cs.socio_id', '=', 'socios.id')
+                    ->where('cs.camara_id', $camaraId)
+                    ->where('cs.estado', 1);
+            });
+        } else {
+            // "Todas" — si el usuario NO puede ver todas, forzar su cámara
+            $u = $request->user();
+            if (!($u->hasRole('Superadministrador') || $u->can('Camaras - Modulo - Ver Todas'))) {
+                $cid = (int)($u->camara_id ?? 0);
+                $q->join('camaras_socios as cs', function ($j) use ($cid) {
+                    $j->on('cs.socio_id', '=', 'socios.id')
+                        ->where('cs.camara_id', $cid)
+                        ->where('cs.estado', 1);
+                });
+            }
+        }
+
+        $socios = $q->orderBy('razon_social')->get(['socios.id', 'socios.razon_social']);
+
+        return response()->json(
+            $socios->map(fn($s) => ['id' => $s->id, 'text' => $s->razon_social])->values()
+        );
+    }
 }

@@ -187,9 +187,7 @@
     </div>
     </div>
     <div class="container">
-        <!-- Modal -->
-
-        <!-- Jbuestan Modales -->
+        <!-- Modal Creacion Establecimiento-->
         <form enctype="multipart/form-data" class="modal fade" id="ModalEstablecimiento" tabindex="-1"
             aria-labelledby="ModalEstablecimientoLabel" aria-hidden="true">
             @csrf
@@ -501,15 +499,14 @@
         </form>
 
 
+        <!-- Modal Edicion Establecimiento-->
         <form enctype="multipart/form-data" class="modal fade" id="ModalModificarEstablecimiento" tabindex="-1"
             aria-labelledby="ModalModificarEstablecimientoLabel" aria-hidden="true">
             @csrf
             <div class="modal-dialog modal-xl">
                 <div class="modal-content">
                     <div class="modal-header">
-                        <h5 class="modal-title" id="ModalModificarEstablecimientoLabel"><b>Modificar Establecimiento</b>
-                        </h5>
-                        <!-- <button type="button" class="btn btn-primary" data-dismiss="modal" aria-label="Close"> </button> -->
+                        <h5 class="modal-title" id="ModalModificarEstablecimientoLabel"><b>Modificar Establecimiento</b></h5>
                         <button type="button" class="btn btn-warning" id="btn-more-info">
                             <i class="fas fa-info"></i>
                         </button>
