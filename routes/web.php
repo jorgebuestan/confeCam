@@ -453,7 +453,7 @@ Route::middleware(['auth', SetCurrentCamaraContext::class])->group(function () {
 
     // Socios por cámara (personería 2/3, estado 1/2, vínculo activo a la cámara)
     // Si ya tienes admin.options.socios, reutiliza ese endpoint.
-    Route::get('/administrador/options/socios', [SocioController::class, 'optionsPorCamara'])
+    Route::get('/administrador/options/socios', [SocioController::class, 'optionsSocios'])
         ->name('admin.options.socios');
 
 

@@ -53,232 +53,274 @@ class AdherenteController extends Controller
      */
     public function index(Request $request)
     {
-        $this->authorize('viewAny', SocioAdherente::class);
-
-        $columns = [
+        // Columnas para "NO AFILIADOS" (consulta directa sobre adherentes)
+        $columnsNoAfiliados = [
             0 => 'adherentes.identificacion',
             1 => 'adherentes.nombres',
             2 => 'adherentes.apellidos',
+            3 => 'adherentes.estado',
+            4 => 'adherentes.id',
+        ];
+
+        // Columnas para la grilla principal (AFILIADOS) usando alias a/s
+        $columnsAfiliados = [
+            0 => 'a.identificacion',
+            1 => 'a.nombres',
+            2 => 'a.apellidos',
             3 => 'socios_adherentes.estado',
             4 => 'socios_adherentes.id',
         ];
 
         $validator = Validator::make($request->all(), [
-            'id_socio'               => 'sometimes|integer|nullable',
-            'busqueda'               => 'sometimes|string|nullable',
-            'estado'                 => 'sometimes|integer|nullable',
-            'start'                  => 'sometimes|integer|nullable',
-            'length'                 => 'sometimes|integer|nullable',
-            'with_socio'             => 'sometimes|boolean|nullable',
-            'with_adherente'         => 'sometimes|boolean|nullable',
-            'mostrar_no_afiliados'   => 'sometimes|boolean|nullable',
-            'order'                  => 'sometimes|array|nullable',
-            'order.0.column'         => 'sometimes|integer|nullable',
-            'order.0.dir'            => 'sometimes|in:asc,desc|nullable',
+            'id_socio'              => 'sometimes|integer|nullable',
+            'busqueda'              => 'sometimes|string|nullable',
+            'estado'                => 'sometimes|integer|nullable',
+            'start'                 => 'sometimes|integer|nullable',
+            'length'                => 'sometimes|integer|nullable',
+            'with_socio'            => 'sometimes|boolean|nullable',
+            'with_adherente'        => 'sometimes|boolean|nullable',
+            'mostrar_no_afiliados'  => 'sometimes|boolean|nullable',
+            'order'                 => 'sometimes|array|nullable',
+            'order.0.column'        => 'sometimes|integer|nullable',
+            'order.0.dir'           => 'sometimes|in:asc,desc|nullable',
+            'draw'                  => 'sometimes|integer|nullable',
         ]);
         if ($validator->fails()) {
             return response()->json(['message' => $validator->errors()->first()], 422);
         }
         $data = $validator->validated();
 
-        // Rama: mostrar adherentes NO afiliados (adherentes.estado=0)
+        $start  = $request->input('start', 0);
+        $length = $request->input('length', 10);
+        $draw   = intval($request->input('draw', 1));
+
+
+        // No mostrar datos si NO hay socio seleccionado y el switch "No Afiliados" NO está activo
+        $noSocioSeleccionado = !$request->filled('id_socio') || (string)$request->input('id_socio') === '-1';
+        $mostrarNoAfiliados  = $request->boolean('mostrar_no_afiliados');
+
+        if ($noSocioSeleccionado && !$mostrarNoAfiliados) {
+            return response()->json([
+                'draw'            => intval($request->input('draw', 1)),
+                'recordsTotal'    => 0,
+                'recordsFiltered' => 0,
+                'data'            => [],
+            ]);
+        }
+
+        // =========================
+        // Rama: NO AFILIADOS
+        // =========================
         if (!empty($data['mostrar_no_afiliados'])) {
             $query = Adherente::query()
-                ->when(!empty($data['busqueda']), function ($q) use ($data) {
-                    $b = $data['busqueda'];
-                    $q->where(function ($w) use ($b) {
-                        $w->where('identificacion', 'like', "%{$b}%")
-                            ->orWhere('nombres', 'like', "%{$b}%")
-                            ->orWhere('apellidos', 'like', "%{$b}%");
+                ->when($request->filled('busqueda'), function ($q) use ($request) {
+                    $term = $request->input('busqueda');
+                    $q->where(function ($qq) use ($term) {
+                        $qq->where('identificacion', 'like', "%{$term}%")
+                            ->orWhere('nombres', 'like', "%{$term}%")
+                            ->orWhere('apellidos', 'like', "%{$term}%");
                     });
                 })
                 ->where('estado', 0);
 
-            if (isset($data['order']['0']['column'])) {
-                $orderCol = $columns[$data['order']['0']['column']] ?? 'adherentes.nombres';
-                $orderDir = $data['order']['0']['dir'] ?? 'asc';
+            // Orden
+            if ($request->has('order.0.column')) {
+                $orderColumnIndex = intval($request->input('order.0.column'));
+                $orderDir         = $request->input('order.0.dir', 'asc');
+                $orderCol         = $columnsNoAfiliados[$orderColumnIndex] ?? 'adherentes.identificacion';
                 $query->orderBy($orderCol, $orderDir);
+            } else {
+                $query->orderBy('adherentes.identificacion', 'asc');
             }
 
-            $totalFiltered = $query->count();
-            $start  = $data['start']  ?? 0;
-            $length = $data['length'] ?? 10;
+            $totalFiltered = (clone $query)->count();
 
-            $adherentes = $query->skip($start)->take($length)->get();
+            $adhs = $query->skip($start)->take($length)->get();
 
-            if ($adherentes->isEmpty()) {
+            if ($adhs->isEmpty()) {
                 return response()->json([
-                    'draw' => intval($request['draw']) ?? 1,
-                    'recordsTotal' => Adherente::count(),
+                    'draw'            => $draw,
+                    'recordsTotal'    => Adherente::count(),
                     'recordsFiltered' => 0,
-                    'data' => [],
+                    'data'            => [],
                 ]);
             }
 
-            $u = $request->user();
-            $canEdit = $u->can('Socios - Adherentes - Editar');
+            // Render de filas (con botón Reafiliar)
+            $response = $adhs->map(function ($ad) {
+                $btnReafiliar = '<button class="btn btn-info mb-1 reafiliar-socio-adherente flex-grow-1 flex-shrink-1" style="min-width: 100px;" data-id="' . $ad->id . '">Reafiliar</button>';
 
-            $response = $adherentes->map(function ($adherente) use ($canEdit) {
-                $btnReafiliar = '';
-                if ($canEdit) {
-                    $btnReafiliar = '<button class="btn btn-info mb-1 reafiliar-socio-adherente flex-grow-1 flex-shrink-1" style="min-width: 100px;" data-id="' . $adherente->id . '">Reafiliar</button>';
-                }
-                $socioAnteriorAdherente = SocioAdherente::where('id_adherente', $adherente->id)->with('historial')->first();
+                // Si necesitas info del socio anterior:
+                $socioAnteriorAdh = SocioAdherente::where('id_adherente', $ad->id)->with('historial')->first();
 
-                return array_merge($adherente->toArray(), [
-                    'id_adherente'   => $adherente->id,
-                    'identificacion' => $adherente->identificacion ?? '',
-                    'nombres'        => $adherente->nombres ?? '',
-                    'apellidos'      => $adherente->apellidos ?? '',
+                return [
+                    'id_adherente'   => $ad->id,
+                    'identificacion' => $ad->identificacion ?? '',
+                    'nombres'        => $ad->nombres ?? '',
+                    'apellidos'      => $ad->apellidos ?? '',
                     'estado'         => 'No Afiliado',
-                    'socio_anterior' => $socioAnteriorAdherente ?: null,
+                    'socio_anterior' => $socioAnteriorAdh ?: null,
                     'btn'            => '<div class="d-flex justify-content-center align-items-center flex-wrap gap-2">' . $btnReafiliar . '</div>',
-                ]);
+                ];
             });
 
             return response()->json([
-                'draw'            => intval($request['draw']) ?? 1,
+                'draw'            => $draw,
                 'recordsTotal'    => Adherente::count(),
                 'recordsFiltered' => $totalFiltered,
                 'data'            => $response,
             ]);
         }
 
-        // Rama: adherentes ligados (socios_adherentes)
-        $u = $request->user();
-        $puedeVerTodas = $u->hasRole('Superadministrador') || $u->can('Camaras - Modulo - Ver Todas');
-        $camaraIdUser  = (int)($u->camara_id ?? 0);
+        // =========================
+        // Rama: AFILIADOS (listado principal)
+        // =========================
 
+        $canEdit   = $request->user()->can('Socios - Adherentes - Editar');
+        $canDelete = $request->user()->can('Socios - Adherentes - Eliminar');
+
+        // Base query con JOINs (alias)
         $socioAdherentes = SocioAdherente::query()
-            ->when(isset($data['id_socio']) && $data['id_socio'], fn($q) => $q->where('socios_adherentes.id_socio', $data['id_socio']))
-            ->when(!isset($data['id_socio']) && !$puedeVerTodas && $camaraIdUser, function ($q) use ($camaraIdUser) {
-                $q->join('camaras_socios as cs', function ($j) use ($camaraIdUser) {
-                    $j->on('cs.socio_id', '=', 'socios_adherentes.id_socio')
-                        ->where('cs.camara_id', $camaraIdUser)
-                        ->where('cs.estado', 1);
-                });
-            })
-            ->when(!empty($data['busqueda']), function ($q) use ($data) {
-                $b = $data['busqueda'];
-                $q->leftJoin('adherentes', 'socios_adherentes.id_adherente', '=', 'adherentes.id')
-                    ->leftJoin('socios', 'socios_adherentes.id_socio', '=', 'socios.id')
-                    ->where(function ($w) use ($b) {
-                        $w->where('adherentes.identificacion', 'like', "%{$b}%")
-                            ->orWhere('adherentes.nombres', 'like', "%{$b}%")
-                            ->orWhere('adherentes.apellidos', 'like', "%{$b}%");
-                    })
-                    ->select(['socios_adherentes.*']);
-            })
-            ->when(isset($data['estado']), fn($q) => $q->where('socios_adherentes.estado', $data['estado']))
-            ->when(isset($data['with_socio']), fn($q) => $q->with('socio'))
-            ->when(isset($data['with_adherente']), fn($q) => $q->with('adherente'));
+            ->leftJoin('adherentes as a', 'socios_adherentes.id_adherente', '=', 'a.id')
+            ->leftJoin('socios as s', 'socios_adherentes.id_socio', '=', 's.id')
+            ->select('socios_adherentes.*');
 
-        if (isset($data['order']['0']['column'])) {
-            $orderCol = $columns[$data['order']['0']['column']] ?? 'socios_adherentes.id';
-            $orderDir = $data['order']['0']['dir'] ?? 'asc';
-            $socioAdherentes->leftJoin('adherentes as a2', 'socios_adherentes.id_adherente', '=', 'a2.id')
-                ->leftJoin('socios as s2', 'socios_adherentes.id_socio', '=', 's2.id')
-                ->select(['socios_adherentes.*'])
-                ->orderBy($orderCol, $orderDir);
+        // Eager loads (consultas separadas para hidratar relaciones en el mapeo)
+        if (!empty($data['with_socio'])) {
+            $socioAdherentes->with('socio');
+        }
+        if (!empty($data['with_adherente'])) {
+            $socioAdherentes->with('adherente');
         }
 
-        $totalFiltered = $socioAdherentes->count();
+        // Filtros
+        if ($request->filled('id_socio')) {
+            $socioAdherentes->where('socios_adherentes.id_socio', $request->input('id_socio'));
+        }
+        if ($request->filled('busqueda')) {
+            $term = $request->input('busqueda');
+            $socioAdherentes->where(function ($q) use ($term) {
+                $q->where('a.identificacion', 'like', "%{$term}%")
+                    ->orWhere('a.nombres', 'like', "%{$term}%")
+                    ->orWhere('a.apellidos', 'like', "%{$term}%");
+            });
+        }
+        if ($request->filled('estado')) {
+            $socioAdherentes->where('socios_adherentes.estado', $request->input('estado'));
+        }
 
-        $start  = $data['start']  ?? 0;
-        $length = $data['length'] ?? 10;
+        // Orden
+        if ($request->has('order.0.column')) {
+            $orderColumnIndex = intval($request->input('order.0.column'));
+            $orderDir         = $request->input('order.0.dir', 'asc');
+            $orderCol         = $columnsAfiliados[$orderColumnIndex] ?? 'a.identificacion';
+            $socioAdherentes->orderBy($orderCol, $orderDir);
+        } else {
+            $socioAdherentes->orderBy('a.identificacion', 'asc');
+        }
+
+        $totalFiltered = (clone $socioAdherentes)->count();
+
+        // Paginación
         $socioAdherentes->skip($start)->take($length);
 
-        $socioAdherentes = $socioAdherentes->get()->filter(function ($sa) {
-            return isset($sa->adherente); // asegura que exista el adherente
-        });
+        // Obtener
+        $rows = $socioAdherentes->get()
+            ->filter(function ($sa) {
+                // Garantizar que venga adherente (por si algún join no encontró coincidencia)
+                return isset($sa->adherente);
+            });
 
-        if ($socioAdherentes->isEmpty()) {
+        if ($rows->isEmpty()) {
             return response()->json([
-                'draw'            => intval($request['draw']) ?? 1,
+                'draw'            => $draw,
                 'recordsTotal'    => SocioAdherente::count(),
                 'recordsFiltered' => 0,
                 'data'            => [],
             ]);
         }
 
-        $response = $socioAdherentes->map(function ($sa) use ($u) {
-            // Logs (como los tenías)
-            $logIns = LogActivity::with('user')->where('record_id', $sa->id)->where('table_name', 'socios_adherentes')->where('action', 'insert')->get();
-            $logMod = LogActivity::with('user')->where('record_id', $sa->id)->where('table_name', 'adherentes')->where('action', 'update')->get();
+        // Mapear a la respuesta DataTables (con logs + botones por permisos)
+        $response = $rows->map(function ($sa) use ($canEdit, $canDelete) {
+            // --- Logs ---
+            $logIns = LogActivity::with('user')
+                ->where('record_id', $sa->id)
+                ->where('table_name', 'socios_adherentes')
+                ->where('action', 'insert')
+                ->get()
+                ->map(function ($log) {
+                    return [
+                        'created_at' => $log->created_at,
+                        'user_id'    => $log->user_id,
+                        'user'       => [
+                            'name'     => $log->user->name,
+                            'email'    => $log->user->email,
+                            'username' => $log->user->username,
+                        ],
+                    ];
+                });
 
-            $logIns = $logIns->map(function ($log) {
-                return [
-                    'created_at' => $log->created_at,
-                    'user_id'    => $log->user_id,
-                    'user'       => [
-                        'name'     => $log->user->name,
-                        'email'    => $log->user->email,
-                        'username' => $log->user->username,
-                    ],
-                ];
-            });
+            $logUpd = LogActivity::with('user')
+                ->where('record_id', $sa->id)
+                ->where('table_name', 'adherentes')
+                ->where('action', 'update')
+                ->get()
+                ->map(function ($log) {
+                    return [
+                        'created_at' => $log->created_at,
+                        'user_id'    => $log->user_id,
+                        'user'       => [
+                            'name'     => $log->user->name,
+                            'email'    => $log->user->email,
+                            'username' => $log->user->username,
+                        ],
+                    ];
+                });
 
-            $logMod = $logMod->map(function ($log) {
-                return [
-                    'created_at' => $log->created_at,
-                    'user_id'    => $log->user_id,
-                    'user'       => [
-                        'name'     => $log->user->name,
-                        'email'    => $log->user->email,
-                        'username' => $log->user->username,
-                    ],
-                ];
-            });
+            $logs = [
+                'insert' => $logIns[0] ?? null,
+                'update' => $logUpd ?? null,
+            ];
 
-            $logs = ['insert' => $logIns[0] ?? null, 'update' => $logMod ?? null];
+            // --- Botones según permisos ---
+            $btns = [];
+            if ($canEdit) {
+                $btns[] = '<button class="btn btn-outline-warning btn-sm rounded-pill edit-modal" title="Modificar" data-id="' . $sa->id . '">&nbsp;<i class="fa fa-pen"></i>&nbsp;</button>';
+            }
+            if ($canDelete) {
+                $btns[] = '<button class="btn btn-outline-danger btn-sm rounded-pill delete-socio-adherente" title="Desafiliar" data-id="' . $sa->id . '">&nbsp;<i class="fa fa-user"></i>&nbsp;</button>';
+            }
+            $btnHtml = empty($btns)
+                ? '<span class="text-muted">—</span>'
+                : '<div class="d-flex justify-content-center align-items-center">' . implode('&nbsp;', $btns) . '</div>';
 
-            // Formato de fecha
-            if ($sa->adherente && $sa->adherente->fecha_ingreso) {
-                try {
-                    $sa->adherente->fecha_ingreso = Carbon::createFromFormat('Y-m-d', $sa->adherente->fecha_ingreso)->format('d/m/Y');
-                } catch (\Throwable $e) {
-                }
+            // Formateo de fecha (si viene string Y-m-d)
+            if (!empty($sa->adherente->fecha_ingreso) && preg_match('/^\d{4}-\d{2}-\d{2}$/', $sa->adherente->fecha_ingreso)) {
+                $sa->adherente->fecha_ingreso = Carbon::createFromFormat('Y-m-d', $sa->adherente->fecha_ingreso)->format('d/m/Y');
             }
 
-            // -------- Botones con permisos + Policy --------
-            $btns = '<div class="d-flex justify-content-center align-items-center">';
-            // Editar
-            if ($u->can('Socios - Adherentes - Editar') && Gate::allows('update', $sa)) {
-                $btns .= '<button class="btn btn-outline-warning btn-sm rounded-pill edit-modal" title="Modificar" data-id="' . $sa->id . '">&nbsp;<i class="fa-solid fa-pencil"></i>&nbsp;</button>&nbsp;';
-            }
-            // Eliminar (soft)
-            if ($u->can('Socios - Adherentes - Eliminar') && Gate::allows('delete', $sa)) {
-                $btns .= '<button class="btn btn-outline-danger btn-sm rounded-pill delete-socio-adherente" title="Desafiliar" data-id="' . $sa->id . '">&nbsp;<i class="fa-solid fa-trash"></i>&nbsp;</button>';
-            }
-            $btns .= '</div>';
-            // ------------------------------------------------
-
-            return array_merge($sa->toArray(), [
+            return [
                 'logs'           => $logs,
                 'identificacion' => $sa->adherente->identificacion ?? '',
                 'nombres'        => $sa->adherente->nombres ?? '',
                 'apellidos'      => $sa->adherente->apellidos ?? '',
                 'estado'         => $sa->estado == 1 ? 'Afiliado' : 'No Afiliado',
-                'btn'            => $btns,
-            ]);
+                'btn'            => $btnHtml,
+                // Si tu JS usa estos campos internos:
+                'id'             => $sa->id,
+                'socio'          => $sa->socio ?? null,
+                'adherente'      => $sa->adherente ?? null,
+            ];
         })->filter()->values();
 
-        if ($response->isEmpty()) {
-            return response()->json([
-                'draw'            => intval($request['draw']) ?? 1,
-                'recordsTotal'    => SocioAdherente::count(),
-                'recordsFiltered' => 0,
-                'data'            => [],
-            ]);
-        }
-
         return response()->json([
-            'draw'            => intval($request['draw']) ?? 1,
+            'draw'            => $draw,
             'recordsTotal'    => SocioAdherente::count(),
             'recordsFiltered' => $totalFiltered,
             'data'            => $response,
         ]);
     }
+
 
     public function store(Request $request)
     {
@@ -371,7 +413,7 @@ class AdherenteController extends Controller
         }
     }
 
-    public function update(Request $request, int $id )
+    public function update(Request $request, int $id)
     {
         // El id llega en body como 'id' (compat), o como {id} si cambiaste la ruta a PUT /{id}
         $storedFilePath = null;

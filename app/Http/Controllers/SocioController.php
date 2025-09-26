@@ -1425,37 +1425,33 @@ class SocioController extends Controller
         ], 200);
     }
 
-    public function optionsPorCamara(Request $request)
+    public function optionsSocios(Request $request)
     {
-        $camaraId = $request->integer('camara_id') ?: null;
+        $camaraId = $request->input('camara_id'); // puede venir vacío
 
-        $q = \App\Models\Socio::query()
-            ->whereIn('id_tipo_personeria', [2, 3])
-            ->whereIn('estado', [1, 2]);
-
-        if ($camaraId !== null && $camaraId !== '') {
-            $q->join('camaras_socios as cs', function ($j) use ($camaraId) {
-                $j->on('cs.socio_id', '=', 'socios.id')
-                    ->where('cs.camara_id', $camaraId)
-                    ->where('cs.estado', 1);
-            });
-        } else {
-            // "Todas" — si el usuario NO puede ver todas, forzar su cámara
-            $u = $request->user();
-            if (!($u->hasRole('Superadministrador') || $u->can('Camaras - Modulo - Ver Todas'))) {
-                $cid = (int)($u->camara_id ?? 0);
-                $q->join('camaras_socios as cs', function ($j) use ($cid) {
-                    $j->on('cs.socio_id', '=', 'socios.id')
-                        ->where('cs.camara_id', $cid)
-                        ->where('cs.estado', 1);
+        $q = Socio::query()
+            ->select(['socios.id', 'socios.razon_social'])
+            // Si viene camara_id, limitamos por la relación en la tabla pivote camaras_socios (alias cs)
+            ->when($camaraId, function ($qq) use ($camaraId) {
+                $qq->join('camaras_socios as cs', function ($j) use ($camaraId) {
+                    $j->on('cs.id_socio', '=', 'socios.id')
+                        ->where('cs.id_camara', $camaraId)
+                        ->where('cs.estado', 1); // 👈 calificado con alias cs
                 });
-            }
-        }
+            })
+            // Filtros propios de SOCIOS (todos calificados)
+            ->whereIn('socios.id_tipo_personeria', [2, 3])
+            ->whereIn('socios.estado', [1, 2]) // 👈 calificado con tabla socios
+            ->orderBy('socios.razon_social', 'asc'); // 👈 calificado
 
-        $socios = $q->orderBy('razon_social')->get(['socios.id', 'socios.razon_social']);
+        $socios = $q->get();
 
-        return response()->json(
-            $socios->map(fn($s) => ['id' => $s->id, 'text' => $s->razon_social])->values()
-        );
+        // Formato para Select2: [{id, text}]
+        $out = $socios->map(fn($s) => [
+            'id'   => $s->id,
+            'text' => $s->razon_social,
+        ]);
+
+        return response()->json($out);
     }
 }

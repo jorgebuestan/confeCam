@@ -148,7 +148,7 @@
                             </div>
                         </div>
 
-                        <div class="row">
+                        <div class="row mt-3">
                             <div class="col-md-12 text-end">
                                 <label class="inline-flex items-center justify-center cursor-pointer">
                                     <input type="checkbox" value="1" class="sr-only peer" id="mostrar_no_afiliados">
@@ -916,6 +916,7 @@
             });
 
             $('#agregar_adherente').click(function() {
+                const dt = $('#dataTable').DataTable();
                 if (!validarRegistro('ModalAdherente')) return false;
 
                 let formData = new FormData();
@@ -976,7 +977,7 @@
                             }).then((result) => {
                                 if (result.isConfirmed) {
                                     $('#ModalAdherente').modal('hide');
-                                    table.ajax.reload(null, false);
+                                    dt.ajax.reload(null, false);
                                 }
                             });
                         }).fail(function(error) {
@@ -1008,105 +1009,155 @@
                     10));
             }
 
+            // Reafiliar (robusto: toma los datos directo de la fila de DataTables)
             $(document).on('click', '.reafiliar-socio-adherente', function() {
-                let button = $(this);
-                let id = button.data('id');
-                let data = socioAdherentes.find(ad => ad.id == id);
-                let socio_anterior = data.socio_anterior;
-                let fecha_ingreso = parseDate(data.fecha_ingreso);
+                const dt = $('#dataTable').DataTable();
+                const row = dt.row($(this).closest('tr'))
+                    .data(); // 👈 toma el objeto renderizado en esa fila
 
-                // Tomamos la cámara actual del selector (si existe) y los socios del #socio
+                if (!row) {
+                    console.error('No se pudo obtener la fila de DataTables.');
+                    return;
+                }
+
+                // Id del adherente en cualquiera de los modos
+                const adherenteId = row.id || row.id_adherente || row.adherente?.id;
+                if (!adherenteId) {
+                    console.error('No se encontró el id del adherente en la fila.');
+                    return;
+                }
+
+                // socio_anterior puede no existir (modo No Afiliados); defensivo:
+                const socio_anterior = row.socio_anterior || null;
+
+                // fecha_ingreso puede venir como dd/mm/yyyy (modo No Afiliados) o dentro de row.adherente
+                const fechaIngresoStr = row.fecha_ingreso || row.adherente?.fecha_ingreso || null;
+
+                // Helpers de fecha
+                const parseDMY = (str) => {
+                    if (!str) return null;
+                    const [d, m, y] = str.split('/');
+                    if (!d || !m || !y) return null;
+                    return new Date(+y, +m - 1, +d);
+                };
+                const parseISO = (str) => (str ? new Date(str) : null);
+
+                let fechaIngresoDate =
+                    (fechaIngresoStr && (fechaIngresoStr.includes('/') ? parseDMY(fechaIngresoStr) :
+                        parseISO(fechaIngresoStr))) ||
+                    new Date(1900, 0, 1); // fallback muy laxo
+
                 const camaraActual = $('#camara_id').val();
 
                 Swal.fire({
-                    title: "Reafiliación de Adherente",
+                    title: 'Reafiliación de Adherente',
                     icon: 'warning',
                     html: `
-                             <label for="socio_afiliacion">Socio</label>
-                             <select id="socio_afiliacion" name="socio_afiliacion" class="form-control">
-                                 <option value="-1">Seleccionar</option>
-                             </select>
-                             <label for="motivo_reafiliacion">Motivo</label>
-                             <textarea class="form-control" id="motivo_reafiliacion" name="motivo_reafiliacion" rows="3" required style="text-transform: uppercase;"></textarea>
-                             <label for="fecha_reafiliacion">Fecha de Reafiliación</label>
-                             <input type="text" data-plugin-datepicker class="form-control" name="fecha_reafiliacion" id="fecha_reafiliacion" placeholder="Fecha de Afiliación" required />
-                           `,
+      <label for="socio_afiliacion">Socio</label>
+      <select id="socio_afiliacion" name="socio_afiliacion" class="form-control">
+        <option value="-1">Seleccionar</option>
+      </select>
+      <label for="motivo_reafiliacion">Motivo</label>
+      <textarea class="form-control" id="motivo_reafiliacion" name="motivo_reafiliacion" rows="3" required style="text-transform: uppercase;"></textarea>
+      <label for="fecha_reafiliacion">Fecha de Reafiliación</label>
+      <input type="text" data-plugin-datepicker class="form-control" name="fecha_reafiliacion" id="fecha_reafiliacion" placeholder="Fecha de Afiliación" required />
+    `,
                     focusConfirm: false,
                     showCancelButton: true,
                     confirmButtonText: 'Sí',
                     cancelButtonText: 'No',
                     didOpen: () => {
-                        // Datepicker
+                        // Min date: fecha_desafiliacion si existe, si no, fecha_ingreso
+                        const minDate = (socio_anterior?.historial?.fecha_desafiliacion) ?
+                            new Date(socio_anterior.historial.fecha_desafiliacion) :
+                            fechaIngresoDate;
+
                         $('#fecha_reafiliacion').datepicker('destroy').datepicker({
                             format: 'dd/mm/yyyy',
                             autoclose: true,
                             todayHighlight: true,
                             language: 'es',
-                            minDate: new Date(socio_anterior.historial
-                                ?.fecha_desafiliacion || fecha_ingreso),
+                            minDate: minDate,
                         });
 
-                        // Llenar #socio_afiliacion con los mismos socios del selector principal
-                        // (opción A: copiar del #socio)
+                        // Copiar opciones del select principal #socio si ya está cargado
                         $('#socio option').each(function() {
                             const val = $(this).val();
                             const txt = $(this).text();
-                            if (val && val != -1) $('#socio_afiliacion').append(
+                            if (val && val !== '-1') $('#socio_afiliacion').append(
                                 new Option(txt, val));
                         });
 
-                        // Si prefieres forzar recarga por cámara (opción B):
-                        /*
-                        $.get("{{ route('admin.options.socios') }}", { camara_id: camaraActual || '' })
-                          .done(function(items){
-                            items.forEach(it => $('#socio_afiliacion').append(new Option(it.text, it.id)));
-                            $('#socio_afiliacion').val(socio_anterior.id_socio ?? -1);
-                          });
-                        */
-
-                        // Default seleccionado
-                        $('#socio_afiliacion').val(socio_anterior.id_socio ?? -1);
+                        // Si no hay opciones, cargar por AJAX según cámara
+                        if ($('#socio_afiliacion option').length <= 1) {
+                            $.get("{{ route('admin.options.socios') }}", {
+                                    camara_id: camaraActual || ''
+                                })
+                                .done(function(items) {
+                                    items.forEach(it => $('#socio_afiliacion').append(
+                                        new Option(it.text, it.id)));
+                                    $('#socio_afiliacion').val(socio_anterior?.id_socio ??
+                                        '-1');
+                                });
+                        } else {
+                            $('#socio_afiliacion').val(socio_anterior?.id_socio ?? '-1');
+                        }
                     },
                     preConfirm: () => {
-                        const socio_afiliacion = Swal.getPopup().querySelector(
-                            '#socio_afiliacion').value;
-                        const motivo_reafiliacion = Swal.getPopup().querySelector(
-                            '#motivo_reafiliacion').value;
-                        const fecha_reafiliacion = Swal.getPopup().querySelector(
-                            '#fecha_reafiliacion').value;
+                        const socio_afiliacion = $('#socio_afiliacion').val();
+                        const motivo_reafiliacion = $('#motivo_reafiliacion').val();
+                        const fecha_reafiliacion = $('#fecha_reafiliacion').val();
+
+                        const parseDate = (s) => {
+                            const [d, m, y] = s.split('/');
+                            return new Date(+y, +m - 1, +d);
+                        };
+
                         if (socio_afiliacion == -1 || !motivo_reafiliacion || !
                             fecha_reafiliacion) {
                             Swal.showValidationMessage('Por favor, completa todos los campos.');
-                        } else if (parseDate(fecha_reafiliacion) <= fecha_ingreso) {
+                            return false;
+                        }
+
+                        const fr = parseDate(fecha_reafiliacion);
+
+                        if (fr <= fechaIngresoDate) {
                             Swal.showValidationMessage(
                                 'La fecha de reafiliación no puede ser menor o igual a la fecha de ingreso.'
                             );
-                        } else if (socio_anterior.historial?.fecha_desafiliacion && (parseDate(
-                                fecha_reafiliacion) < new Date(socio_anterior.historial
-                                .fecha_desafiliacion))) {
-                            Swal.showValidationMessage(
-                                'La fecha de reafiliación no puede ser menor a la fecha de desafiliación anterior.'
-                            );
-                        } else {
-                            return {
-                                socio_afiliacion,
-                                motivo_reafiliacion,
-                                fecha_reafiliacion
-                            };
+                            return false;
                         }
-                    },
-                }).then((result) => {
-                    if (result.isConfirmed) {
-                        const {
+
+                        if (socio_anterior?.historial?.fecha_desafiliacion) {
+                            const fd = new Date(socio_anterior.historial.fecha_desafiliacion);
+                            if (fr < fd) {
+                                Swal.showValidationMessage(
+                                    'La fecha de reafiliación no puede ser menor a la fecha de desafiliación anterior.'
+                                );
+                                return false;
+                            }
+                        }
+
+                        return {
                             socio_afiliacion,
                             motivo_reafiliacion,
                             fecha_reafiliacion
-                        } = result.value;
-                        $.ajax({
+                        };
+                    },
+                }).then((result) => {
+                    if (!result.isConfirmed) return;
+
+                    const {
+                        socio_afiliacion,
+                        motivo_reafiliacion,
+                        fecha_reafiliacion
+                    } = result.value;
+
+                    $.ajax({
                             url: "{{ route('admin.reafiliar_adherente_socio') }}",
                             type: 'POST',
                             data: {
-                                id_adherente: id,
+                                id_adherente: adherenteId, // 👈 viene de la fila
                                 id_socio: socio_afiliacion,
                                 motivo_reafiliacion,
                                 fecha_reafiliacion,
@@ -1114,27 +1165,28 @@
                             headers: {
                                 'X-CSRF-TOKEN': $('meta[name="csrf-token"]').attr('content')
                             },
-                        }).done(function(response) {
+                        })
+                        .done(function(response) {
                             Swal.fire({
-                                    icon: 'success',
-                                    title: 'Éxito',
-                                    text: 'Adherente reafiliado correctamente al socio ' +
-                                        response.socio,
-                                    showConfirmButton: true
-                                })
-                                .then(() => table.ajax.reload(null, false));
-                        }).fail(function(error) {
+                                icon: 'success',
+                                title: 'Éxito',
+                                text: 'Adherente reafiliado correctamente al socio ' +
+                                    response.socio,
+                                showConfirmButton: true
+                            }).then(() => dt.ajax.reload(null, false));
+                        })
+                        .fail(function(error) {
                             Swal.fire({
                                 icon: 'error',
                                 title: 'Error',
                                 text: error.responseJSON?.message ||
-                                    "Error al reafiliar al adherente."
+                                    'Error al reafiliar al adherente.'
                             });
-                            console.error("Error al reafiliar al adherente:", error);
+                            console.error('Error al reafiliar al adherente:', error);
                         });
-                    }
                 });
             });
+
 
 
             $(document).on('click', '.delete-socio-adherente', function() {
@@ -1142,6 +1194,7 @@
                 let id = button.data('id'); // id = id_socio_adherente (OK)
                 let data = socioAdherentes.find(ad => ad.id == id);
                 let fecha_ingreso = parseDate(data.adherente.fecha_ingreso);
+                const dt = $('#dataTable').DataTable();
 
                 Swal.fire({
                     title: "Desafiliación de Adherente",
@@ -1202,12 +1255,11 @@
                             },
                         }).done(function() {
                             Swal.fire({
-                                    icon: 'success',
-                                    title: 'Éxito',
-                                    text: 'Adherente desafiliado correctamente.',
-                                    showConfirmButton: true
-                                })
-                                .then(() => table.ajax.reload(null, false));
+                                icon: 'success',
+                                title: 'Éxito',
+                                text: 'Adherente desafiliado correctamente.',
+                                showConfirmButton: true
+                            }).then(() => dt.ajax.reload(null, false));
                         }).fail(function(error) {
                             Swal.fire({
                                 icon: 'error',
@@ -1367,7 +1419,10 @@
                                 confirmButtonText: 'Aceptar',
                             }).then(() => {
                                 $('#ModalAdherente').modal('hide');
-                                table.ajax.reload(null, false);
+                                // Recarga con timestamp para evitar cache
+                                window.location.href = window.location.href.split(
+                                        '?')[0] +
+                                    '?noCache=' + new Date().getTime();
                             });
                         }).fail(function(error) {
                             Swal.fire({

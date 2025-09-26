@@ -901,7 +901,7 @@ class CamaraController extends Controller
 
         if ($puedeVerTodas) {
             $data[] = ['id' => '', 'text' => 'Todas'];
-            foreach (\App\Models\Camara::orderBy('razon_social')->get(['id', 'razon_social']) as $c) {
+            foreach (Camara::orderBy('razon_social')->get(['id', 'razon_social']) as $c) {
                 $data[] = ['id' => $c->id, 'text' => $c->razon_social];
             }
         } else {
@@ -919,7 +919,7 @@ class CamaraController extends Controller
             }
 
             if ($camaraId) {
-                if ($c = \App\Models\Camara::find($camaraId)) {
+                if ($c = Camara::find($camaraId)) {
                     $data[] = ['id' => $c->id, 'text' => $c->razon_social];
                 }
             }
