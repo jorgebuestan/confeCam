@@ -1,5 +1,5 @@
 <!doctype html>
-<html class="fixed sidebar-left-collapsed">
+<html class="fixed">
 
 <head>
 
@@ -20,6 +20,8 @@
     <!-- Especific Styles -->
     @stack('styles')
 
+    <link rel="stylesheet" href="{{ asset('css/confecam-overrides.css') }}?v={{ time() }}">
+
 </head>
 
 <body>
@@ -39,10 +41,9 @@
             <!-- Main Content -->
             <section role="main" id="content-body"
                 class="content-body !flex-grow !flex !flex-col !w-screen !px-0 !pt-0 md:!ml-64 ml-0 !overflow-y-auto !h-[calc(100vh-60px)]">
-                <header
-                    class="py-3 px-4 border-b border-gray-300 flex flex-row items-center justify-start gap-4 content-header text-white">
+                {{-- <header class="py-3 px-4 flex items-center gap-4 content-header text-white">
                     <h4 class="font-bold">@yield('pagename', 'Dashboard')</h4>
-                </header>
+                </header> --}}
                 <main class="p-2 w-full !max-w-full">
                     @hasSection('content')
                         @yield('content')
@@ -87,7 +88,7 @@
                     if (result.isConfirmed) {
                         console.error('Error' + ' - {{ session('error') }}');
                     }
-                });
+                })
                 return;
             });
         </script>

@@ -22,10 +22,13 @@
 <!-- DataTables núcleo + Bootstrap5 -->
 <script src="{{ URL::asset('porto/vendor/datatables/media/js/jquery.dataTables.min.js') }}"></script>
 <script src="{{ URL::asset('porto/vendor/datatables/media/js/dataTables.bootstrap5.min.js') }}"></script>
-<script src="{{ URL::asset('porto/vendor/datatables/extras/TableTools/Buttons-1.4.2/js/dataTables.buttons.min.js') }}"></script>
+<script src="{{ URL::asset('porto/vendor/datatables/extras/TableTools/Buttons-1.4.2/js/dataTables.buttons.min.js') }}">
+</script>
 {{-- <script src="{{ URL::asset('porto/vendor/datatables/extras/TableTools/Buttons-1.4.2/js/buttons.bootstrap5.min.js') }}"></script> --}}
-<script src="{{ URL::asset('porto/vendor/datatables/extras/TableTools/Buttons-1.4.2/js/buttons.html5.min.js') }}"></script>
-<script src="{{ URL::asset('porto/vendor/datatables/extras/TableTools/Buttons-1.4.2/js/buttons.print.min.js') }}"></script>
+<script src="{{ URL::asset('porto/vendor/datatables/extras/TableTools/Buttons-1.4.2/js/buttons.html5.min.js') }}">
+</script>
+<script src="{{ URL::asset('porto/vendor/datatables/extras/TableTools/Buttons-1.4.2/js/buttons.print.min.js') }}">
+</script>
 <script src="{{ URL::asset('porto/vendor/datatables/extras/TableTools/JSZip-2.5.0/jszip.min.js') }}"></script>
 <script src="{{ URL::asset('porto/vendor/datatables/extras/TableTools/pdfmake-0.1.32/pdfmake.min.js') }}"></script>
 <script src="{{ URL::asset('porto/vendor/datatables/extras/TableTools/pdfmake-0.1.32/vfs_fonts.js') }}"></script>
@@ -71,167 +74,143 @@
 <!-- SweetAlert2 CDN -->
 <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
 
-<script>
-    document.addEventListener('DOMContentLoaded', function() {
-
-        // Constants for breakpoints and widths
-        const MOBILE_BREAKPOINT = 768;
-        const SIDEBAR_FULL_WIDTH = 'w-64';
-        const SIDEBAR_COLLAPSED_WIDTH = 'w-[59px]';
-
-        // Cache DOM elements
-        const sidebar = document.getElementById("sidebar-left");
-        const content = document.getElementById("content-body");
-        const sidebarRoutes = document.getElementById("sidebar-routes");
-        const sidebarTitle = document.getElementById("sidebar-title");
-        const overlay = document.createElement('div');
-        overlay.classList.add('fixed', 'inset-0', 'bg-black', 'bg-opacity-50', 'z-[999]');
-        overlay.style.display = 'none';
-        document.body.appendChild(overlay);
-
-        function isMobile() {
-            return $(window).width() < MOBILE_BREAKPOINT;
-        }
-
-        function updateSidebarState() {
-            if (isMobile()) {
-                handleMobileState();
-            } else {
-                handleDesktopState();
-            }
-        }
-
-        function handleMobileState() {
-            sidebar.classList.add(SIDEBAR_FULL_WIDTH);
-            sidebar.classList.add("hidden");
-            overlay.style.display = 'none';
-            content.classList.remove("md:!ml-64", "md:!ml-[59px]");
-
-            // Ensure proper stacking and positioning for mobile
-            sidebar.classList.add("fixed", "z-[1000]");
-        }
-
-        function handleDesktopState() {
-            sidebar.classList.remove("hidden");
-            overlay.style.display = 'none';
-
-            // Restore desktop layout
-            const isCollapsed = !sidebar.classList.contains(SIDEBAR_FULL_WIDTH);
-            content.classList.toggle("md:!ml-64", !isCollapsed);
-            content.classList.toggle("md:!ml-[59px]", isCollapsed);
-            sidebarRoutes.classList.toggle("hidden", isCollapsed);
-            sidebarTitle.classList.toggle("hidden", isCollapsed);
-        }
-    });
-</script>
 
 <script>
     $(document).ready(function() {
-        // Constants for breakpoints and widths
-        const MOBILE_BREAKPOINT = 768;
-        const SIDEBAR_FULL_WIDTH = 'w-64';
-        const SIDEBAR_COLLAPSED_WIDTH = 'w-[59px]';
-
-        // Cache DOM elements
-        const $sidebar = $("#sidebar-left");
-        const $content = $("#content-body");
-        const $sidebarRoutes = $("#sidebar-left #sidebar-routes");
-        const $sidebarTitle = $("#sidebar-title");
-        const $overlay = $('<div>')
-            .addClass("fixed inset-0 bg-black bg-opacity-50 z-[999]")
-            .hide()
-            .appendTo('body');
-
-        // Debounce function to limit rapid firing of resize events
-        function debounce(func, wait) {
-            let timeout;
-            return function() {
-                const context = this;
-                const args = arguments;
-                clearTimeout(timeout);
-                timeout = setTimeout(() => func.apply(context, args), wait);
-            };
-        }
-
-        function isMobile() {
-            return $(window).width() < MOBILE_BREAKPOINT;
-        }
-
-        function updateSidebarState() {
-            if (isMobile()) {
-                handleMobileState();
-            } else {
-                handleDesktopState();
-            }
-        }
-
-        function handleMobileState() {
-            $sidebar.addClass(SIDEBAR_FULL_WIDTH);
-            $sidebar.addClass("hidden");
-            $overlay.hide();
-            $content.removeClass(`md:!ml-64 md:!ml-[59px]`);
-
-            // Ensure proper stacking and positioning for mobile
-            $sidebar.addClass("fixed z-[1000]");
-        }
-
-        function handleDesktopState() {
-            $sidebar.removeClass("hidden");
-            $overlay.hide();
-
-            // Restore desktop layout
-            const isCollapsed = !$sidebar.hasClass(SIDEBAR_FULL_WIDTH);
-            $content.toggleClass("md:!ml-64", !isCollapsed)
-                .toggleClass("md:!ml-[59px]", isCollapsed);
-            $sidebarRoutes.toggleClass("hidden", isCollapsed);
-            $sidebarTitle.toggleClass("hidden", isCollapsed);
-        }
-
-        // Event Handlers
-        const debouncedUpdateSidebar = debounce(updateSidebarState, 250);
-        $(window).on("resize", debouncedUpdateSidebar);
-
-        $("#mobile-menu-open").on("click", function() {
-            if (isMobile()) {
-                $sidebar.toggleClass("hidden");
-                $overlay.toggle(!$sidebar.hasClass("hidden"));
-                $sidebarRoutes.removeClass("hidden");
-                $sidebarTitle.removeClass("hidden");
-            }
-        });
-
-        $overlay.on("click", function() {
-            $sidebar.addClass("hidden");
-            $(this).hide();
-        });
-
-        $(".sidebar-toggle").on("click", function() {
-            if (isMobile()) {
-                $sidebar.toggleClass("hidden");
-                $overlay.toggle(!$sidebar.hasClass("hidden"));
-            } else {
-                $sidebar.toggleClass(SIDEBAR_FULL_WIDTH);
-                const isCollapsed = !$sidebar.hasClass(SIDEBAR_FULL_WIDTH);
-                $content.toggleClass("md:!ml-64", !isCollapsed)
-                    .toggleClass("md:!ml-[59px]", isCollapsed);
-                $sidebarRoutes.toggleClass("hidden", isCollapsed);
-                $sidebarTitle.toggleClass("hidden", isCollapsed);
-            }
-        });
-
-        // User menu functionality
+        /* === Menú de usuario === */
         $("#user-menu-button").on("click", function(e) {
             e.stopPropagation();
             $("#user-dropdown").toggleClass("hidden");
         });
-
         $(document).on("click", function(e) {
-            if (!$(e.target).closest("#user-dropdown").length) {
+            if (!$(e.target).closest("#user-dropdown, #user-menu-button").length) {
                 $("#user-dropdown").addClass("hidden");
             }
         });
 
-        // Initialize sidebar state on page load
-        updateSidebarState();
+        /* === Sidebar: solo un <details> abierto (acordeón) === */
+        const groups = document.querySelectorAll('#sidebar-left > nav #sidebar-routes > li > details');
+        groups.forEach((d) => {
+            d.addEventListener('toggle', function() {
+                if (!this.open) return;
+                groups.forEach((other) => {
+                    if (other !== this) other.open = false;
+                });
+            });
+        });
+
+        /* (opcional) En móvil, al hacer click en un enlace del sidebar, cierra el menú lateral */
+        $('#sidebar-left a').on('click', function() {
+            $('html').removeClass('sidebar-left-opened');
+        });
+
+
+        /* FLUJO PARA EL MENU EMERGENTE DEL SIDEBAR-LEFT EN MODO COLLAPSED */
+        /* === Flyout portal para submenús (independiente del sidebar/porto) === */
+        (function() {
+            const HTML = document.documentElement;
+            const isCollapsed = () => HTML.classList.contains('sidebar-left-collapsed');
+
+            // Crea el contenedor una vez
+            let portal = document.getElementById('confecam-flyout');
+            if (!portal) {
+                portal = document.createElement('div');
+                portal.id = 'confecam-flyout';
+                portal.innerHTML = `
+      <div class="panel">
+        <div class="title"></div>
+        <div class="list"></div>
+      </div>`;
+                document.body.appendChild(portal);
+            }
+            const titleEl = portal.querySelector('.title');
+            const listEl = portal.querySelector('.list');
+
+            // Rellena data-label para cada grupo (<details>)
+            $('#sidebar-left > nav #sidebar-routes > li > details').each(function() {
+                if (!this.getAttribute('data-label')) {
+                    const txt = $.trim($(this).find('> summary span').last().text());
+                    if (txt) this.setAttribute('data-label', txt);
+                }
+            });
+
+            let closeTimer = null;
+            const clearCloseTimer = () => {
+                if (closeTimer) {
+                    clearTimeout(closeTimer);
+                    closeTimer = null;
+                }
+            };
+            const scheduleClose = (delay = 120) => {
+                clearCloseTimer();
+                closeTimer = setTimeout(hidePortal, delay);
+            };
+
+            function showPortalFor(detailsEl) {
+                // Obtén label y lista
+                const label = detailsEl.getAttribute('data-label') || $.trim($(detailsEl).find(
+                    '> summary span').last().text());
+                const ul = detailsEl.querySelector(':scope > ul');
+                if (!ul) return;
+
+                // Copiamos el UL para no mover nodos originales
+                const cloned = ul.cloneNode(true);
+                // Limpieza rápida de clases utilitarias si molestan
+                cloned.className = '';
+                cloned.style.margin = cloned.style.padding = '';
+
+                // Posición del botón/ítem
+                const rect = detailsEl.getBoundingClientRect();
+                const left = Math.round(rect.right + 8);
+                const top = Math.round(rect.top);
+
+                // Montaje
+                titleEl.textContent = label || '';
+                listEl.innerHTML = '';
+                listEl.appendChild(cloned);
+
+                portal.style.left = left + 'px';
+                portal.style.top = top + 'px';
+                portal.classList.add('show');
+            }
+
+            function hidePortal() {
+                portal.classList.remove('show');
+            }
+
+            // Abrir al pasar por el grupo (sólo colapsado)
+            $(document).on('mouseenter', '#sidebar-left > nav #sidebar-routes > li > details', function() {
+                if (!isCollapsed()) return;
+                clearCloseTimer();
+                showPortalFor(this);
+            });
+
+            // Cerrar al salir del ítem (con pequeña gracia para cruzar al portal)
+            $(document).on('mouseleave', '#sidebar-left > nav #sidebar-routes > li > details', function() {
+                if (!isCollapsed()) return;
+                scheduleClose(160);
+            });
+
+            // Mantener abierto si el puntero está dentro del portal
+            portal.addEventListener('mouseenter', clearCloseTimer);
+            portal.addEventListener('mouseleave', () => scheduleClose(80));
+
+            // Al hacer click en la hamburguesa, limpiar portal
+            $(document).on('click', '.sidebar-toggle', () => {
+                hidePortal();
+            });
+
+            // Cierre por scroll de la página (evita panel “flotante” desfasado)
+            window.addEventListener('scroll', () => {
+                if (portal.classList.contains('show')) hidePortal();
+            }, {
+                passive: true
+            });
+        })();
+
+
+        
+
+
     });
 </script>

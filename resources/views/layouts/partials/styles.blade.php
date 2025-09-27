@@ -1,5 +1,7 @@
 <!-- Fuentes (opcional) -->
-<link href="https://fonts.googleapis.com/css2?family=Poppins:wght@300;400;500;600;700;800&family=Shadows+Into+Light&display=swap" rel="stylesheet">
+<link
+    href="https://fonts.googleapis.com/css2?family=Poppins:wght@300;400;500;600;700;800&family=Shadows+Into+Light&display=swap"
+    rel="stylesheet">
 
 <!-- Tu CSS y JS con Vite (si lo necesitas en esta vista) -->
 @vite(['resources/css/app.css', 'resources/js/app.js'])
@@ -9,8 +11,6 @@
 
 <!-- Iconografía (elige las que uses) -->
 <link rel="stylesheet" href="{{ URL::asset('porto/vendor/font-awesome/css/all.min.css') }}" />
-{{-- <link rel="stylesheet" href="{{ URL::asset('porto/vendor/boxicons/css/boxicons.min.css') }}" /> --}}
-{{-- <link rel="stylesheet" href="{{ URL::asset('porto/vendor/elusive-icons/css/elusive-icons.css') }}" /> --}}
 
 <!-- jQuery UI (solo si lo usas) –– elige UNA fuente, local o CDN (no ambas) -->
 {{-- LOCAL: --}}
@@ -34,99 +34,31 @@
 <!-- Lightbox: SOLO CSS si lo usas; el JS va en el bloque de scripts, no aquí -->
 {{-- <link href="https://cdnjs.cloudflare.com/ajax/libs/lightbox2/2.11.3/css/lightbox.min.css" rel="stylesheet"> --}}
 
+<!-- Theme CSS -->
+<link rel="stylesheet" href="{{ URL::asset('porto/css/theme.css') }}" />
+
+<!-- Skin CSS -->
+<link rel="stylesheet" href="{{ URL::asset('porto/css/skins/default.css') }}" />
+
+<!-- Theme Custom CSS -->
+{{-- <link rel="stylesheet" href="{{ URL::asset('porto/css/custom.css') }}"> --}}
+
+<!-- Head Libs -->
+{{-- <script src="{{ URL::asset('porto/vendor/modernizr/modernizr.js') }}"></script> --}}
+
 <style>
-    .dashed-line {
-        border-left: 1px dashed #000;
-        border-right: 1px dashed #000;
-    }
-
-    .dashed-line-left {
-        border-left: 1px dashed #000;
-    }
-
-    .m-btn {
-        background-color: #264025;
-        /* Cambia el color de fondo */
-        color: white;
-        /* Cambia el color del texto */
-    }
-
-    .r-btn {
-        background-color: #4C804A;
-        /* Cambia el color de fondo */
-        color: white;
-        /* Cambia el color del texto */
-    }
-
-    .b-btn {
-        background-color: #73C070;
-        /* Cambia el color de fondo */
-        color: white;
-        /* Cambia el color del texto */
-    }
-
-    .mb-btn {
-        background-color: #79CC76;
-        /* Cambia el color de fondo */
-        color: white;
-        /* Cambia el color del texto */
-    }
-
-    .content-header {
-        background: linear-gradient(to right, #0399E3, #42AFA2, #73C070);
-        /* jbuestan */
-        box-shadow: 1px 3px 0 1px #CCCCCC;
-    }
-
-
-    #dataTable tbody tr {
-        height: 30px !important;
-        /* Establece una altura fija más pequeña */
-    }
-
     #dataTable tbody td {
         padding: 5px 8px;
-        /* Ajusta el relleno */
         font-size: 12px;
-        /* Tamaño de la letra */
         vertical-align: middle;
-        /* Centra el contenido verticalmente */
         line-height: 1.2;
-        /* Altura de línea controlada */
     }
 
     #dataTable thead th {
         padding: 5px 8px;
-        /* Ajusta el relleno de los encabezados */
         font-size: 10px;
-        /* Tamaño de la letra */
         vertical-align: middle;
-        /* Centra verticalmente el texto */
         line-height: 1.2;
-        /* Altura de línea controlada */
-    }
-
-    .d-flex {
-        align-items: center !important;
-        /* Asegura que los elementos estén centrados verticalmente */
-    }
-
-    .btn {
-        margin: 0 !important;
-        /* Remueve márgenes que puedan causar desplazamientos */
-        line-height: 1 !important;
-        /* Ajusta la altura de línea */
-        display: flex;
-        /* Asegura que el contenido del botón esté centrado */
-        align-items: center;
-        justify-content: center;
-    }
-
-    .btn-sm {
-        height: auto !important;
-        /* Asegura que no haya alturas fijas que desalineen */
-        padding: 5px 10px !important;
-        /* Aplica un relleno uniforme */
     }
 
     .boton-container {
@@ -302,70 +234,5 @@
         /* Agrega bordes circulares en las esquinas */
         box-sizing: border-box;
         /* Incluye el borde y el relleno en el tamaño total del elemento */
-    }
-</style>
-
-<!-- Theme CSS -->
-<link rel="stylesheet" href="{{ URL::asset('porto/css/theme.css') }}" />
-
-<!-- Skin CSS -->
-<link rel="stylesheet" href="{{ URL::asset('porto/css/skins/default.css') }}" />
-
-<!-- Theme Custom CSS -->
-<link rel="stylesheet" href="{{ URL::asset('porto/css/custom.css') }}">
-
-<!-- Head Libs -->
-<script src="{{ URL::asset('porto/vendor/modernizr/modernizr.js') }}"></script>
-
-<!-- jbuestan -->
-{{-- <link rel="stylesheet" href="{{ URL::asset('css/landing.css') }}"> --}}
-
-
-<style>
-    .url-container {
-        text-align: center;
-    }
-
-    .url-container a {
-        color: #242B4E;
-        /* Cambia el color del texto del enlace dentro del contenedor */
-        /* Otros estilos para el enlace si es necesario */
-        font-family: 'Kanit';
-    }
-
-    .header {
-        position: relative;
-        z-index: 10;
-    }
-
-    .header #user-dropdown {
-        position: absolute;
-        z-index: 9999;
-    }
-
-    #user-dropdown {
-        position: absolute;
-        top: 100%;
-        right: 0;
-        min-width: 200px;
-        max-width: 300px;
-        /* Limit the maximum width */
-        max-height: 300px;
-        /* Set max height for scrollable content */
-        overflow-y: auto;
-        /* Add vertical scroll if content exceeds max height */
-        margin-top: 0.5rem;
-        background-color: white;
-        border: 1px solid #ccc;
-        border-radius: 0.5rem;
-        z-index: 9999;
-        box-shadow: 0 4px 6px rgba(0, 0, 0, 0.1);
-    }
-
-    #user-dropdown span {
-        word-wrap: break-word;
-        /* Ensure long text wraps to the next line */
-        white-space: normal;
-        /* Prevent text from overflowing */
     }
 </style>
