@@ -253,18 +253,18 @@ class SocioController extends Controller
                 if ($canFiles) {
                     $btns .= '<button type="button" class="btn btn-outline-primary btn-sm rounded-pill btn-archivos"'
                         .  ' title="Archivos" data-id="' . $socio->id . '">'
-                        .  '&nbsp;<i class="fas fa-file"></i>&nbsp;'
+                        .  '&nbsp;<i class="fas fa-file"></i>'
                         .  '</button>';
                 }
                 if ($canEdit) {
                     $btns .= '<button type="button" class="btn btn-outline-warning btn-sm rounded-pill edit-modal"'
                         .  ' title="Modificar" data-id="' . $socio->id . '">'
-                        .  '&nbsp;<i class="fas fa-pen"></i>&nbsp;</button>';
+                        .  '&nbsp;<i class="fas fa-pen"></i></button>';
                 }
                 if ($canDelete) {
                     $btns .= '<button type="button" class="btn btn-outline-danger btn-sm rounded-pill delete-socio"'
                         .  ' title="Eliminar" data-id="' . $socio->id . '">'
-                        .  '&nbsp;<i class="fa fa-trash"></i>&nbsp;</button>';
+                        .  '&nbsp;<i class="fa fa-trash"></i></button>';
                 }
                 $btns .= '</div>';
 

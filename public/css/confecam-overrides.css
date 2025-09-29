@@ -1,290 +1,203 @@
 /* ===========================
    CONFECAM – LAYOUT OVERRIDES
    =========================== */
-:root {
-    --header-h: 60px;
-    --sidebar-w: 16rem; /* 256px */
-    --sidebar-bg: #242b4e;
-    --sidebar-text: #e5e7eb;
-    --brand-c1: #0399e3;
-    --brand-c2: #42afa2;
-    --brand-c3: #73c070;
-    --submenu-indent: 0.25rem; /* sangría UL en modo expandido */
-    --submenu-pad-l: 1.1rem; /* padding-left de links de submenú */
-    --sidebar-collapsed-w: 4rem; /* ancho del sidebar colapsado */
+:root{
+  --header-h: 60px;
+  --sidebar-w: 16rem;                 /* 256px */
+  --sidebar-bg: #242b4e;
+  --sidebar-text: #e5e7eb;
+  --brand-c1: #0399e3; --brand-c2:#42afa2; --brand-c3:#73c070;
+  --submenu-indent: .25rem;           /* sangría UL en expandido */
+  --submenu-pad-l: 1.1rem;            /* padding-left en links de submenú */
+  --sidebar-collapsed-w: 4rem;        /* ancho en colapsado desktop */
 }
 
-html,
-body {
-    height: 100%;
-    margin: 0;
-}
+html,body{height:100%;margin:0}
 
 /* ===== Header fijo ===== */
-.header {
-    position: fixed;
-    top: 0;
-    left: 0;
-    right: 0;
-    height: var(--header-h);
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    padding: 0 0.75rem;
-    color: #fff;
-    z-index: 900 !important;
-    background: linear-gradient(
-        90deg,
-        var(--brand-c1),
-        var(--brand-c2),
-        var(--brand-c3)
-    );
+.header{
+  position:fixed; top:0; left:0; right:0; height:var(--header-h);
+  display:flex; align-items:center; justify-content:center;
+  padding:0 .75rem; color:#fff; z-index:900!important;
+  background:linear-gradient(90deg,var(--brand-c1),var(--brand-c2),var(--brand-c3));
 }
-.header-title {
-    position: absolute !important;
-    left: 50%;
-    top: 50%;
-    transform: translate(-50%, -50%);
-    pointer-events: none;
-    font-weight: 700;
-    font-size: 1.25rem;
-    line-height: 1;
-    z-index: 0;
+.header-title{
+  position:absolute!important; left:50%; top:50%; transform:translate(-50%,-50%);
+  pointer-events:none; font-weight:700; font-size:1.25rem; line-height:1; z-index:0;
 }
-@media (max-width: 768px) {
-    .header-title {
-        font-size: 1.1rem;
-    }
+@media (max-width:900px){ .header-title{ font-size:1.1rem; } }
+
+/* Botón usuario (derecha) */
+.user-btn{
+  position:absolute; right:.75rem; top:50%; transform:translateY(-50%);
+  width:40px; height:40px; border-radius:9999px;
+  display:inline-flex; align-items:center; justify-content:center;
+  background:rgba(255,255,255,.15); color:#fff; line-height:1; z-index:1;
 }
-.user-btn {
-    position: absolute;
-    right: 0.75rem;
-    top: 50%;
-    transform: translateY(-50%);
-    width: 40px;
-    height: 40px;
-    border-radius: 9999px;
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    background: rgba(255, 255, 255, 0.15);
-    color: #fff;
-    line-height: 1;
-    z-index: 1;
+.user-btn:hover{ background:rgba(255,255,255,.25); }
+
+/* ===== Sidebar (desktop por defecto) ===== */
+html body #sidebar-left{
+  inset:0 auto 0 0!important; width:var(--sidebar-w)!important;
+  background:var(--sidebar-bg)!important; color:var(--sidebar-text)!important;
+  z-index:1000!important; border:0!important; border-radius:0!important; box-shadow:none!important;
+  padding-top:calc(var(--header-h) - 6px)!important;
+  /* overflow: visible !important; */
 }
-.user-btn:hover {
-    background: rgba(255, 255, 255, 0.25);
+#sidebar-left>div:first-child{
+  position:sticky; top:0; z-index:1; display:flex; align-items:center; justify-content:flex-start!important;
+  gap:.5rem; background:var(--sidebar-bg); padding:.4rem .75rem .55rem;
+  border-bottom:1px solid rgba(255,255,255,.1);
+}
+#sidebar-left .sidebar-toggle{ display:inline-flex; align-items:center; margin-top:-2px; }
+#sidebar-title{ display:inline!important; color:#fff!important; font-weight:700; font-size:.95rem; line-height:1; white-space:nowrap; }
+
+#sidebar-left nav{ padding:.5rem .75rem; /*overflow: visible !important;*/}
+#sidebar-left nav ul{ margin:0; padding-left:0; }
+#sidebar-left nav li{ list-style:none; }
+
+#sidebar-left a, #sidebar-left summary, #sidebar-left span{ color:var(--sidebar-text)!important; }
+#sidebar-left a:hover, #sidebar-left summary:hover{ background:rgba(255,255,255,.08); color:#fff!important; }
+
+#sidebar-left details>summary{ list-style:none; cursor:pointer; }
+#sidebar-left details>summary::-webkit-details-marker{ display:none; }
+
+/* --- En modo colapsado NUNCA se ve el UL interno de <details> --- */
+html.sidebar-left-collapsed #sidebar-left details[open] > ul {
+  display: none !important;
 }
 
-/* ===== Sidebar ===== */
-html body #sidebar-left {
-    inset: 0 auto 0 0 !important;
-    width: var(--sidebar-w) !important;
-    background: var(--sidebar-bg) !important;
-    color: var(--sidebar-text) !important;
-    z-index: 1000 !important;
-    border: 0 !important;
-    border-radius: 0 !important;
-    box-shadow: none !important;
-    padding-top: calc(var(--header-h) - 6px) !important;
-}
-#sidebar-left > div:first-child {
-    position: sticky;
-    top: 0;
-    z-index: 1;
-    display: flex;
-    align-items: center;
-    justify-content: flex-start !important;
-    gap: 0.5rem;
-    background: var(--sidebar-bg);
-    padding: 0.4rem 0.75rem 0.55rem;
-    border-bottom: 1px solid rgba(255, 255, 255, 0.1);
-}
-#sidebar-left .sidebar-toggle {
-    display: inline-flex;
-    align-items: center;
-    margin-top: -2px;
-}
-#sidebar-title {
-    display: inline !important;
-    color: #fff !important;
-    font-weight: 700;
-    font-size: 0.95rem;
-    line-height: 1;
-    white-space: nowrap;
+/* Submenús (expandido) */
+#sidebar-left details>ul{ margin-left:var(--submenu-indent)!important; }
+#sidebar-left details>ul>li>a{ padding:.4rem .4rem .4rem var(--submenu-pad-l)!important; }
+#sidebar-left details>ul>li>a:hover{ background:rgba(255,255,255,.06); }
+
+/* ===== Offset contenido (desktop) ===== */
+@media (min-width:900px){ .content-body{ margin-left:var(--sidebar-w)!important; } }
+
+/* ===== Sub-header del main ===== */
+.content-header{
+  background:linear-gradient(90deg,var(--brand-c1),var(--brand-c2),var(--brand-c3));
+  color:#fff; border:0!important;
 }
 
-#sidebar-left nav {
-    padding: 0.5rem 0.75rem;
+/* ===== Dropdown usuario ===== */
+#user-dropdown{
+  position:fixed; top:var(--header-h); right:.75rem;
+  min-width:200px; max-width:300px; max-height:300px; overflow-y:auto;
+  background:#fff; color:#111827; z-index:2000!important; border:1px solid #e5e7eb;
+  border-radius:.5rem; box-shadow:0 12px 24px rgba(0,0,0,.12);
+  font-size:.875rem!important; line-height:1.25;
 }
-#sidebar-left nav ul {
-    margin: 0;
-    padding-left: 0;
-}
-#sidebar-left nav li {
-    list-style: none;
-}
+#user-dropdown>div>span:first-child{ font-size:.95rem!important; font-weight:700; }
+#user-dropdown a, #user-dropdown button{ font-size:.9rem!important; }
+#user-dropdown small, #user-dropdown span{ color:#111827!important; }
 
-#sidebar-left a,
-#sidebar-left summary,
-#sidebar-left span {
-    color: var(--sidebar-text) !important;
-}
-#sidebar-left a:hover,
-#sidebar-left summary:hover {
-    background: rgba(255, 255, 255, 0.08);
-    color: #fff !important;
-}
-
-#sidebar-left details > summary {
-    list-style: none;
-    cursor: pointer;
-}
-#sidebar-left details > summary::-webkit-details-marker {
-    display: none;
-}
-
-/* Submenús en modo expandido */
-#sidebar-left details > ul {
-    margin-left: var(--submenu-indent) !important;
-}
-#sidebar-left details > ul > li > a {
-    padding: 0.4rem 0.4rem 0.4rem var(--submenu-pad-l) !important;
-}
-#sidebar-left details > ul > li > a:hover {
-    background: rgba(255, 255, 255, 0.06);
-}
-
-/* ===== Offset del contenido ===== */
-@media (min-width: 1024px) {
-    .content-body {
-        margin-left: var(--sidebar-w) !important;
-    }
-}
-@media (max-width: 1024px) {
-    #sidebar-left {
-        transform: translateX(-100%);
-        transition: transform 0.2s ease;
-    }
-    html.sidebar-left-opened #sidebar-left {
-        transform: translateX(0);
-    }
-}
-
-
-
-/* ===== Sub-header dentro del main (si existe) ===== */
-.content-header {
-    background: linear-gradient(
-        90deg,
-        var(--brand-c1),
-        var(--brand-c2),
-        var(--brand-c3)
-    );
-    color: #fff;
-    border: 0 !important;
-}
-
-/* ===== Dropdown de usuario ===== */
-#user-dropdown {
-    position: fixed;
-    top: var(--header-h);
-    right: 0.75rem;
-    min-width: 200px;
-    max-width: 300px;
-    max-height: 300px;
-    overflow-y: auto;
-    background: #fff;
-    color: #111827;
-    z-index: 2000 !important;
-    border: 1px solid #e5e7eb;
-    border-radius: 0.5rem;
-    box-shadow: 0 12px 24px rgba(0, 0, 0, 0.12);
-    font-size: 0.875rem !important;
-    line-height: 1.25;
-}
-#user-dropdown > div > span:first-child {
-    font-size: 0.95rem !important;
-    font-weight: 700;
-}
-#user-dropdown a,
-#user-dropdown button {
-    font-size: 0.9rem !important;
-}
-#user-dropdown small,
-#user-dropdown span {
-    color: #111827 !important;
-}
-
-/* ===== Sidebar colapsado (icon-only) ===== */
-html.sidebar-left-collapsed #sidebar-left {
-    width: var(--sidebar-collapsed-w) !important;
-    overflow: visible !important;
-}
+/* ===== Colapsado desktop (icon-only) ===== */
+html.sidebar-left-collapsed #sidebar-left{ width:var(--sidebar-collapsed-w)!important; overflow:visible!important; }
 html.sidebar-left-collapsed #sidebar-left #sidebar-title,
 html.sidebar-left-collapsed #sidebar-left a span,
 html.sidebar-left-collapsed #sidebar-left summary span span,
-html.sidebar-left-collapsed #sidebar-left summary .fa-chevron-down {
-    display: none !important;
-}
+html.sidebar-left-collapsed #sidebar-left summary .fa-chevron-down{ display:none!important; }
 html.sidebar-left-collapsed #sidebar-left a,
-html.sidebar-left-collapsed #sidebar-left summary {
-    justify-content: center !important;
-    gap: 0 !important;
-    padding-left: 0.5rem !important;
-    padding-right: 0.5rem !important;
+html.sidebar-left-collapsed #sidebar-left summary{ justify-content:center!important; gap:0!important; padding-inline:.5rem!important; }
+
+/* ===== Flyout portal (fuera del sidebar y sin flicker) ===== */
+#confecam-flyout{
+  position:fixed; top:-9999px; left:-9999px;
+  display:none; visibility:hidden; opacity:0; transform:translateY(-2px);
+  transition:opacity .12s ease, transform .12s ease;
+  z-index:5000; pointer-events:none;
+}
+#confecam-flyout.show{
+  top:0; left:0; display:block; visibility:visible; opacity:1; transform:translateY(0);
+  pointer-events:auto;
+}
+#confecam-flyout .panel{
+  min-width:240px; background:#fff; color:#111827; border:1px solid #e5e7eb; border-radius:.5rem;
+  box-shadow:0 12px 24px rgba(0,0,0,.14); padding:.5rem;
+}
+#confecam-flyout .title{
+  background:linear-gradient(90deg,var(--brand-c1),var(--brand-c2),var(--brand-c3));
+  color:#fff; font-weight:700; font-size:.9rem; padding:.35rem .75rem; border-radius:.5rem; display:inline-block; margin-bottom:.25rem;
+}
+#confecam-flyout .list a{ display:block; padding:.45rem .6rem; border-radius:.375rem; color:#111827; }
+#confecam-flyout .list a:hover{ background:rgba(17,24,39,.06); }
+
+/* =========================================================
+   ==============    M Ó V I L  (< 900px)    ==============
+   ========================================================= */
+
+/* El contenido NO deja margen en móvil; oculta sub-header del main */
+@media (max-width:900px){
+  .content-body{ margin-left:0!important; }
+  .content-body > header.content-header{ display:none!important; }
 }
 
-/* ===== Flyout portal (fuera del sidebar) ===== */
-#confecam-flyout {
-    position: fixed;
-    top: 0;
-    left: 0;
-    display: none;
-    visibility: hidden;
-    opacity: 0;
-    transform: translateY(-2px);
-    transition: opacity 0.12s ease, transform 0.12s ease;
-    z-index: 5000;
-    pointer-events: none;
+/* Botón hamburguesa del header visible sólo en móvil */
+#mobile-menu-open{ display:none; }
+@media (max-width:900px){
+  #mobile-menu-open{
+    position:absolute; left:.75rem; top:50%; transform:translateY(-50%);
+    display:inline-flex; align-items:center; justify-content:center;
+    width:40px; height:40px; border-radius:9999px; color:#fff; background:transparent;
+    z-index:1;
+  }
 }
-#confecam-flyout.show {
-    display: block;
-    visibility: visible;
-    opacity: 1;
-    transform: translateY(0);
-    pointer-events: auto;
+
+/* Fix del theme: evita franja blanca moviendo .header-right correctamente */
+@media (max-width:900px){
+  html body header.header .header-right{
+    background:transparent!important; width:auto!important; margin:0!important;
+    height:var(--header-h)!important; float:none!important;
+    position:absolute!important; right:.75rem!important; top:0!important;
+    display:flex!important; align-items:center!important; justify-content:flex-end!important;
+  }
 }
-#confecam-flyout .panel {
-    min-width: 240px;
-    background: #fff;
-    color: #111827;
-    border: 1px solid #e5e7eb;
-    border-radius: 0.5rem;
-    box-shadow: 0 12px 24px rgba(0, 0, 0, 0.14);
-    padding: 0.5rem;
+
+/* Sidebar como overlay en móvil – usa TU clase existente: html.sidebar-left-opened */
+@media (max-width:900px){
+  #sidebar-left{
+    position:fixed; inset:0 auto 0 0;
+    width:var(--sidebar-w)!important; transform:translateX(-100%);
+    transition:transform .25s ease; z-index:1000;
+  }
+  html.sidebar-left-opened #sidebar-left{ transform:translateX(0); }
+
+  /* Evita que el colapso desktop afecte en móvil */
+  html.sidebar-left-collapsed #sidebar-left{ width:var(--sidebar-w)!important; }
+
+  /* Móvil: el header interno del sidebar muestra el título a la izq. y el botón de cierre a la der. */
+  #sidebar-left > div:first-child{
+    justify-content: space-between !important;
+  }
+  #sidebar-left .sidebar-toggle{
+    display: inline-flex !important;
+    padding: .35rem .55rem;
+    border-radius: .5rem;
+  }
 }
-#confecam-flyout .title {
-    background: linear-gradient(
-        90deg,
-        var(--brand-c1),
-        var(--brand-c2),
-        var(--brand-c3)
-    );
-    color: #fff;
-    font-weight: 700;
-    font-size: 0.9rem;
-    padding: 0.35rem 0.75rem;
-    border-radius: 0.5rem;
-    display: inline-block;
-    margin-bottom: 0.25rem;
+
+/* Backdrop opcional bajo el sidebar (móvil) */
+@media (max-width:900px){
+  #confecam-backdrop{
+    position:fixed; inset:0; background:rgba(0,0,0,.35);
+    display:none; z-index:999;
+  }
+  html.sidebar-left-opened #confecam-backdrop{ display:block; }
 }
-#confecam-flyout .list a {
-    display: block;
-    padding: 0.45rem 0.6rem;
-    border-radius: 0.375rem;
-    color: #111827;
+
+
+
+/* Desktop: el contenido se corre según estado del sidebar */
+@media (min-width: 900px){
+  .content-body{ margin-left: var(--sidebar-w) !important; }
+  html.sidebar-left-collapsed .content-body{
+    margin-left: var(--sidebar-collapsed-w) !important;
+  }
 }
-#confecam-flyout .list a:hover {
-    background: rgba(17, 24, 39, 0.06);
+
+/* Móvil: overlay, el contenido no se empuja */
+@media (max-width: 899.98px){
+  .content-body{ margin-left: 0 !important; }
 }

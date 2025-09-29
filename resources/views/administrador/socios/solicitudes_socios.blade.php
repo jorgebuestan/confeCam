@@ -595,20 +595,20 @@
                         render: function(row) {
                             const btns = [];
                             if (row.can_ver) btns.push(
-                                `<button class="btn btn-outline-secondary btn-sm js-estado" data-id="${row.id}" data-estado="{{ \App\Models\SolicitudSocio::EN_REVISION }}">Revisar</button>`
+                                `<button class="btn btn-outline-secondary btn-sm js-estado" data-id="${row.id}" data-estado="{{ \App\Models\SolicitudSocio::EN_REVISION }}"><i class="fas fa-eye"></i> Revisar</button>`
                             );
                             if (row.can_aprobar) btns.push(
-                                `<button class="btn btn-success btn-sm js-estado" data-id="${row.id}" data-estado="{{ \App\Models\SolicitudSocio::APROBADO }}">Aprobar</button>`
+                                `<button class="btn btn-success btn-sm js-estado" data-id="${row.id}" data-estado="{{ \App\Models\SolicitudSocio::APROBADO }}"><i class="fas fa-check"></i> Aprobar</button>`
                             );
                             if (row.can_rechazar) btns.push(
-                                `<button class="btn btn-danger btn-sm js-estado" data-id="${row.id}" data-estado="{{ \App\Models\SolicitudSocio::RECHAZADO }}">Rechazar</button>`
+                                `<button class="btn btn-danger btn-sm js-estado" data-id="${row.id}" data-estado="{{ \App\Models\SolicitudSocio::RECHAZADO }}"><i class="fas fa-times"></i> Rechazar</button>`
                             );
                             if (row.can_agregar) btns.push(
                                 `<button class="btn btn-warning btn-sm js-editar" data-id="${row.id}">
                                     <i class="fas fa-edit"></i> Editar
                                 </button>`);
                             if (row.can_eliminar) btns.push(
-                                `<button class="btn btn-outline-danger btn-sm js-eliminar" data-id="${row.id}">Eliminar</button>`
+                                `<button class="btn btn-outline-danger btn-sm js-eliminar" data-id="${row.id}"><i class="fas fa-trash"></i> Eliminar</button>`
                             );
                             return btns.length ? `<div class="btn-group">${btns.join(' ')}</div>` :
                                 '<span class="text-muted">—</span>';

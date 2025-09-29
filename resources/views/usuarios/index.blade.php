@@ -91,7 +91,7 @@
                         <td>
                             <div class="d-flex justify-content-center gap-2">
                                 @can('Administrar Usuarios - Usuarios - Editar')
-                                    <button class="btn btn-warning btn-sm" title="Editar Usuario" data-bs-toggle="modal"
+                                    <button class="btn btn-outline-warning rounded-pill btn-sm" title="Editar Usuario" data-bs-toggle="modal"
                                         data-bs-target="#editModal" data-id="{{ $usuario->id }}"
                                         data-name="{{ $usuario->name }}" data-email="{{ $usuario->email }}"
                                         data-username="{{ $usuario->username }}"
@@ -102,9 +102,9 @@
                                 @endcan
 
                                 @can('Administrar Usuarios - Usuarios - Eliminar')
-                                    <button class="btn btn-danger btn-sm delete-user" data-id="{{ $usuario->id }}"
+                                    <button class="btn btn-outline-danger rounded-pill btn-sm delete-user" data-id="{{ $usuario->id }}"
                                         title="Eliminar Usuario">
-                                        <i class="fas fa-trash-alt"></i>
+                                        <i class="fas fa-trash"></i>
                                     </button>
                                 @endcan
                             </div>

@@ -103,7 +103,7 @@ class ObligacionesController extends Controller
                     $acciones[] = '<button class="btn btn-outline-warning mb-3 btn-sm rounded-pill open-modal" title="Modificar" data-id="' . $obligacion->id . '">&nbsp;<i class="fa fa-pen"></i>&nbsp;</button>';
                 }
                 if ($canDelete) {
-                    $acciones[] = '<button class="btn btn-outline-danger btn-sm rounded-pill mb-3 delete-obligacion" title="Eliminar" data-id="' . $obligacion->id . '">&nbsp;<i class="fa fa-trash"></i>&nbsp;</button>';
+                    $acciones[] = '<button class="btn btn-outline-danger btn-sm rounded-pill mb-3 delete-obligacion" title="Eliminar" data-id="' . $obligacion->id . '">&nbsp;<i class="fa fa-trash"></i></button>';
                 }
                 $boton = '<div class="d-flex justify-content-center align-items-center gap-2">' . implode('', $acciones) . '</div>';
             }

@@ -88,7 +88,7 @@
                     if (result.isConfirmed) {
                         console.error('Error' + ' - {{ session('error') }}');
                     }
-                })
+                });
                 return;
             });
         </script>

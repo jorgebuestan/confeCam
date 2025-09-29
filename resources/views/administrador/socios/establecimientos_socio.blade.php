@@ -153,8 +153,8 @@
                                             </div>
                                         </div>
                                         <select id="socio" name="socio" data-plugin-selectTwo
-                                            class="form-control populate">
-                                            <option value=-1>Seleccionar</option>
+                                            class="form-control">
+                                            <option value=""></option>
                                             @foreach ($sociosSelect as $id => $descripcion)
                                                 <option value={{ $id }}>{{ $descripcion }}</option>
                                             @endforeach
@@ -952,13 +952,14 @@
                 $('#camara_id').on('change', function() {
                     const camaraId = $(this).val() || '';
                     const $soc = $('#socio');
-                    $soc.empty().append('<option value="-1">Seleccionar</option>').trigger('change');
+                    $soc.empty().append('<option value="-1">Seleccionar un socio</option>').trigger('change');
 
                     $.get("{{ route('admin.options.socios') }}", {
                         camara_id: camaraId
                     }).done(list => {
+                        console.log('LISTA RECIBIDA:', list);
                         list.forEach(s => $soc.append(
-                            `<option value="${s.id}">${s.razon_social}</option>`));
+                            `<option value="${s.id}">${s.text}</option>`));
                         $soc.trigger('change'); // si quieres que filtre de una
                     });
 
@@ -968,7 +969,7 @@
 
             // Select socio y estado
             $('#socio').select2({
-                placeholder: 'Seleccionar',
+                placeholder: 'Seleccionar un socio de la lista',
                 width: '100%',
                 allowClear: true
             });

@@ -200,10 +200,10 @@ class EstablecimientoController extends Controller
 
             $buttons = '<div class="d-flex justify-content-center align-items-center gap-2">';
             if ($canEditar) {
-                $buttons .= '<button class="btn btn-outline-warning mb-3 btn-sm rounded-pill open-modal" title="Modificar" data-id="' . $r->id . '">&nbsp;<i class="fas fa-pen"></i>&nbsp;</button>';
+                $buttons .= '<button class="btn btn-outline-warning mb-3 btn-sm rounded-pill open-modal" title="Modificar" data-id="' . $r->id . '">&nbsp;<i class="fas fa-pen"></i></button>';
             }
             if ($canEliminar) {
-                $buttons .= '<button class="btn btn-outline-danger btn-sm rounded-pill mb-3 delete-establecimiento" title="Eliminar" data-id="' . $r->id . '">&nbsp;<i class="fas fa-trash"></i>&nbsp;</button>';
+                $buttons .= '<button class="btn btn-outline-danger btn-sm rounded-pill mb-3 delete-establecimiento" title="Eliminar" data-id="' . $r->id . '">&nbsp;<i class="fas fa-trash"></i></button>';
             }
             $buttons .= '</div>';
 

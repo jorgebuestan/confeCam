@@ -285,10 +285,10 @@ class AdherenteController extends Controller
             // --- Botones según permisos ---
             $btns = [];
             if ($canEdit) {
-                $btns[] = '<button class="btn btn-outline-warning btn-sm rounded-pill edit-modal" title="Modificar" data-id="' . $sa->id . '">&nbsp;<i class="fa fa-pen"></i>&nbsp;</button>';
+                $btns[] = '<button class="btn btn-outline-warning btn-sm rounded-pill edit-modal" title="Modificar" data-id="' . $sa->id . '">&nbsp;<i class="fa fa-pen"></i></button>';
             }
             if ($canDelete) {
-                $btns[] = '<button class="btn btn-outline-danger btn-sm rounded-pill delete-socio-adherente" title="Desafiliar" data-id="' . $sa->id . '">&nbsp;<i class="fa fa-user"></i>&nbsp;</button>';
+                $btns[] = '<button class="btn btn-outline-danger btn-sm rounded-pill delete-socio-adherente" title="Desafiliar" data-id="' . $sa->id . '">&nbsp;<i class="fa fa-user"></i></button>';
             }
             $btnHtml = empty($btns)
                 ? '<span class="text-muted">—</span>'
