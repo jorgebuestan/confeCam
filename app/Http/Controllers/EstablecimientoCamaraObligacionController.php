@@ -407,40 +407,89 @@ class EstablecimientoCamaraObligacionController extends Controller
         return response()->json(['items' => $items]);
     }
 
+    
     public function detalle_obligacion_establecimiento($id)
-    {
-        $row = CamaraObligacion::with(['camara', 'entidad', 'obligacion', 'establecimiento'])->findOrFail($id);
+{
+    $row = CamaraObligacion::with(['camara', 'entidad', 'obligacion', 'establecimiento'])->findOrFail($id);
 
-        Log::info('POLICY DEBUG', [
-            'user_id' => auth()->id(),
-            'can_ver' => \Illuminate\Support\Facades\Gate::allows('Camaras - Obligaciones - Ver'),
-            'can_edit' => \Illuminate\Support\Facades\Gate::allows('Camaras - Obligaciones - Editar'),
-            'ver_todas' => \Illuminate\Support\Facades\Gate::allows('Camaras - Modulo - Ver Todas'),
-            'user_camara' => auth()->user()->camara_id,
-            'row_camara' => $row->id_camara,
-        ]);
+    Log::info('POLICY DEBUG', [
+        'user_id'    => auth()->id(),
+        'can_ver'    => \Illuminate\Support\Facades\Gate::allows('Camaras - Obligaciones - Ver'),
+        'can_edit'   => \Illuminate\Support\Facades\Gate::allows('Camaras - Obligaciones - Editar'),
+        'ver_todas'  => \Illuminate\Support\Facades\Gate::allows('Camaras - Modulo - Ver Todas'),
+        'user_camara'=> auth()->user()->camara_id,
+        'row_camara' => $row->id_camara,
+    ]);
 
-        // Esto usa la policy 'view' (que acepta Ver o Editar)
-        $this->authorize('view', $row);
+    // Policy 'view'
+    $this->authorize('view', $row);
 
-        return response()->json([
-            'id'                   => $row->id,
-            'id_camara'            => $row->id_camara,
-            'id_establecimiento'   => $row->id_establecimiento,
-            'id_entidad'           => $row->id_entidad,
-            'id_obligacion'        => $row->id_obligacion,
-            'fecha_inicio'         => $row->fecha_inicio,
-            'fecha_presentacion'   => $row->fecha_presentacion,
-            'camara'               => optional($row->camara)->razon_social,
-            'entidad'              => optional($row->entidad)->entidad,
-            'obligacion'           => optional($row->obligacion)->obligacion,
-            'establecimiento'      => $row->establecimiento->nombre_comercial,
-            'tiempo_presentacion'  => optional($row->obligacion->tiempo_presentacion)->descripcion,
-            'tipo_presentacion'    => optional($row->obligacion->tipo_presentacion)->descripcion,
-            'id_tiempo_presentacion' => $row->obligacion->id_tiempo_presentacion ?? null,
-            'id_tipo_presentacion'  => $row->obligacion->id_tipo_presentacion ?? null,
-        ]);
-    }
+    // ========= NUEVO: logs (idéntico enfoque a detalle_camara) =========
+    // Usamos el nombre real de la tabla del modelo.
+    $tableName = (new CamaraObligacion)->getTable();
+
+    $logIns = LogActivity::with('user')
+        ->where('record_id', $id)
+        ->where('table_name', $tableName)
+        ->where('action', 'insert')
+        ->orderBy('created_at')
+        ->get();
+
+    $logUpd = LogActivity::with('user')
+        ->where('record_id', $id)
+        ->where('table_name', $tableName)
+        ->where('action', 'update')
+        ->orderBy('created_at')
+        ->get();
+
+    $logIns = $logIns->map(function ($log) {
+        return [
+            'created_at' => optional($log->created_at)->toDateTimeString(),
+            'user_id'    => $log->user_id,
+            'user'       => [
+                'name'     => optional($log->user)->name,
+                'email'    => optional($log->user)->email,
+                'username' => optional($log->user)->username,
+            ],
+        ];
+    });
+
+    $logUpd = $logUpd->map(function ($log) {
+        return [
+            'created_at' => optional($log->created_at)->toDateTimeString(),
+            'user_id'    => $log->user_id,
+            'user'       => [
+                'name'     => optional($log->user)->name,
+                'email'    => optional($log->user)->email,
+                'username' => optional($log->user)->username,
+            ],
+        ];
+    });
+
+    $logPayload = [
+        'insert' => $logIns[0] ?? null,  // primer insert
+        'update' => $logUpd ?? null,     // array de updates
+    ];
+
+    return response()->json([
+        'id'                     => $row->id,
+        'id_camara'              => $row->id_camara,
+        'id_establecimiento'     => $row->id_establecimiento,
+        'id_entidad'             => $row->id_entidad,
+        'id_obligacion'          => $row->id_obligacion,
+        'fecha_inicio'           => $row->fecha_inicio,
+        'fecha_presentacion'     => $row->fecha_presentacion,
+        'camara'                 => optional($row->camara)->razon_social,
+        'entidad'                => optional($row->entidad)->entidad,
+        'obligacion'             => optional($row->obligacion)->obligacion,
+        'establecimiento'        => optional($row->establecimiento)->nombre_comercial,
+        'tiempo_presentacion'    => optional($row->obligacion->tiempo_presentacion)->descripcion,
+        'tipo_presentacion'      => optional($row->obligacion->tipo_presentacion)->descripcion,
+        'id_tiempo_presentacion' => $row->obligacion->id_tiempo_presentacion ?? null,
+        'id_tipo_presentacion'   => $row->obligacion->id_tipo_presentacion ?? null,
+        'camara_log'             => $logPayload,
+    ]);
+}
 
 
     public function modificar_obligacion_establecimiento(Request $request)

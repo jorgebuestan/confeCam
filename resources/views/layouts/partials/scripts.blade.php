@@ -104,114 +104,144 @@
             $('html').removeClass('sidebar-left-opened');
         });
 
-/* ==========================================================
-   CONFECAM – TOGGLES (DESKTOP/MÓVIL) + FLYOUT EN COLAPSADO
-   ========================================================== */
-$(function(){
-  const $html=$('html');
-  const DESK='sidebar-left-collapsed';
-  const MOB='sidebar-left-opened';
-  const mql=window.matchMedia('(max-width:900px)');
-  const isMobile=()=>mql.matches;
+        /* ==========================================================
+           CONFECAM – TOGGLES (DESKTOP/MÓVIL) + FLYOUT EN COLAPSADO
+           ========================================================== */
+        $(function() {
+            const $html = $('html');
+            const DESK = 'sidebar-left-collapsed';
+            const MOB = 'sidebar-left-opened';
+            const mql = window.matchMedia('(max-width:900px)');
+            const isMobile = () => mql.matches;
 
-  function sync(){ if(isMobile()){$html.removeClass(DESK);} else {$html.removeClass(MOB);} }
-  if (mql.addEventListener) mql.addEventListener('change', sync); else mql.addListener(sync);
-  sync();
+            function sync() {
+                if (isMobile()) {
+                    $html.removeClass(DESK);
+                } else {
+                    $html.removeClass(MOB);
+                }
+            }
+            if (mql.addEventListener) mql.addEventListener('change', sync);
+            else mql.addListener(sync);
+            sync();
 
-  $('#mobile-menu-open')
-    .on('click.confmini',function(e){e.preventDefault(); if(isMobile()) $html.toggleClass(MOB); else $html.toggleClass(DESK);});
+            $('#mobile-menu-open')
+                .on('click.confmini', function(e) {
+                    e.preventDefault();
+                    if (isMobile()) $html.toggleClass(MOB);
+                    else $html.toggleClass(DESK);
+                });
 
-  $(document)
-    .on('click.confmini','#sidebar-left .sidebar-toggle',function(e){e.preventDefault(); if(isMobile()) $html.toggleClass(MOB); else $html.toggleClass(DESK);});
+            $(document)
+                .on('click.confmini', '#sidebar-left .sidebar-toggle', function(e) {
+                    e.preventDefault();
+                    if (isMobile()) $html.toggleClass(MOB);
+                    else $html.toggleClass(DESK);
+                });
 
-  $('#sidebar-left').on('click.confmini','a',function(){ if(isMobile()) $html.removeClass(MOB); });
-});
+            $('#sidebar-left').on('click.confmini', 'a', function() {
+                if (isMobile()) $html.removeClass(MOB);
+            });
+        });
 
 
-// BLOQUEO + FLYOUT (no toca los botones de toggle)
-(function($){
-  const $html = $('html');
-  const mql   = window.matchMedia('(max-width:900px)');
-  const isDesktopCollapsed = () => $html.hasClass('sidebar-left-collapsed') && !mql.matches;
+        // BLOQUEO + FLYOUT (no toca los botones de toggle)
+        (function($) {
+            const $html = $('html');
+            const mql = window.matchMedia('(max-width:900px)');
+            const isDesktopCollapsed = () => $html.hasClass('sidebar-left-collapsed') && !mql.matches;
 
-  /* 1) BLOQUEO de apertura de <details> en colapsado */
-  // Click en summary: impedir apertura
-  $(document).on('click.confBlock', '#sidebar-left details > summary', function(e){
-    if (isDesktopCollapsed()){
-      e.preventDefault();
-      $(this).parent('details[open]').removeAttr('open');
-      return false;
-    }
-  });
-  // Evento nativo toggle (teclado, etc.)
-  $(document).on('toggle.confBlock', '#sidebar-left details', function(){
-    if (isDesktopCollapsed()) this.removeAttribute('open');
-  });
+            /* 1) BLOQUEO de apertura de <details> en colapsado */
+            // Click en summary: impedir apertura
+            $(document).on('click.confBlock', '#sidebar-left details > summary', function(e) {
+                if (isDesktopCollapsed()) {
+                    e.preventDefault();
+                    $(this).parent('details[open]').removeAttr('open');
+                    return false;
+                }
+            });
+            // Evento nativo toggle (teclado, etc.)
+            $(document).on('toggle.confBlock', '#sidebar-left details', function() {
+                if (isDesktopCollapsed()) this.removeAttribute('open');
+            });
 
-  /* 2) FLYOUT en modo colapsado (desktop) */
-  // Rellena data-label una vez
-  $('#sidebar-left > nav #sidebar-routes > li > details').each(function(){
-    if (!this.getAttribute('data-label')){
-      const txt = $.trim($(this).find('> summary span').last().text());
-      if (txt) this.setAttribute('data-label', txt);
-    }
-  });
+            /* 2) FLYOUT en modo colapsado (desktop) */
+            // Rellena data-label una vez
+            $('#sidebar-left > nav #sidebar-routes > li > details').each(function() {
+                if (!this.getAttribute('data-label')) {
+                    const txt = $.trim($(this).find('> summary span').last().text());
+                    if (txt) this.setAttribute('data-label', txt);
+                }
+            });
 
-  // Portal único
-  let portal = document.getElementById('confecam-flyout');
-  if (!portal){
-    portal = document.createElement('div');
-    portal.id = 'confecam-flyout';
-    portal.innerHTML = `
+            // Portal único
+            let portal = document.getElementById('confecam-flyout');
+            if (!portal) {
+                portal = document.createElement('div');
+                portal.id = 'confecam-flyout';
+                portal.innerHTML = `
       <div class="panel">
         <div class="title"></div>
         <div class="list"></div>
       </div>`;
-    document.body.appendChild(portal);
-  }
-  const titleEl = portal.querySelector('.title');
-  const listEl  = portal.querySelector('.list');
+                document.body.appendChild(portal);
+            }
+            const titleEl = portal.querySelector('.title');
+            const listEl = portal.querySelector('.list');
 
-  let t=null; const clear=()=>{ if(t){clearTimeout(t);t=null;} };
-  function hide(){ portal.classList.remove('show'); }
-  function show(detailsEl){
-    if (!isDesktopCollapsed()) return;
-    const ul = detailsEl.querySelector(':scope > ul'); if(!ul) return;
-    const label = detailsEl.getAttribute('data-label') ||
-                  $.trim($(detailsEl).find('> summary span').last().text());
-    const clone = ul.cloneNode(true);
-    clone.className=''; clone.style.margin = clone.style.padding = '';
+            let t = null;
+            const clear = () => {
+                if (t) {
+                    clearTimeout(t);
+                    t = null;
+                }
+            };
 
-    const r = detailsEl.getBoundingClientRect();
-    titleEl.textContent = label || '';
-    listEl.innerHTML=''; listEl.appendChild(clone);
-    portal.style.left = (r.right + 8) + 'px';
-    portal.style.top  = r.top + 'px';
-    portal.classList.add('show');
-  }
+            function hide() {
+                portal.classList.remove('show');
+            }
 
-  // Hover en los grupos: abre/cierra flyout
-  $(document)
-    .on('mouseenter.confFly', '#sidebar-left > nav #sidebar-routes > li > details', function(){
-      if (!isDesktopCollapsed()) return;
-      clear(); show(this);
-    })
-    .on('mouseleave.confFly', '#sidebar-left > nav #sidebar-routes > li > details', function(){
-      if (!isDesktopCollapsed()) return;
-      clear(); t=setTimeout(hide,120);
-    });
+            function show(detailsEl) {
+                if (!isDesktopCollapsed()) return;
+                const ul = detailsEl.querySelector(':scope > ul');
+                if (!ul) return;
+                const label = detailsEl.getAttribute('data-label') ||
+                    $.trim($(detailsEl).find('> summary span').last().text());
+                const clone = ul.cloneNode(true);
+                clone.className = '';
+                clone.style.margin = clone.style.padding = '';
 
-  portal.addEventListener('mouseenter', clear);
-  portal.addEventListener('mouseleave', ()=> { t=setTimeout(hide,80); });
-  window.addEventListener('scroll', ()=> { if (portal.classList.contains('show')) hide(); }, {passive:true});
-})(jQuery);
+                const r = detailsEl.getBoundingClientRect();
+                titleEl.textContent = label || '';
+                listEl.innerHTML = '';
+                listEl.appendChild(clone);
+                portal.style.left = (r.right + 8) + 'px';
+                portal.style.top = r.top + 'px';
+                portal.classList.add('show');
+            }
 
+            // Hover en los grupos: abre/cierra flyout
+            $(document)
+                .on('mouseenter.confFly', '#sidebar-left > nav #sidebar-routes > li > details', function() {
+                    if (!isDesktopCollapsed()) return;
+                    clear();
+                    show(this);
+                })
+                .on('mouseleave.confFly', '#sidebar-left > nav #sidebar-routes > li > details', function() {
+                    if (!isDesktopCollapsed()) return;
+                    clear();
+                    t = setTimeout(hide, 120);
+                });
 
-
-
-
-        
-
-
+            portal.addEventListener('mouseenter', clear);
+            portal.addEventListener('mouseleave', () => {
+                t = setTimeout(hide, 80);
+            });
+            window.addEventListener('scroll', () => {
+                if (portal.classList.contains('show')) hide();
+            }, {
+                passive: true
+            });
+        })(jQuery);
     });
 </script>

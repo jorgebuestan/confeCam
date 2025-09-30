@@ -1,9 +1,11 @@
 <script>
-    // CSRF para todas las peticiones
-    $.ajaxSetup({
-        headers: {
-            'X-CSRF-TOKEN': $('meta[name="csrf-token"]').attr('content')
-        }
+    $(document).ready(function() {
+        // CSRF para todas las peticiones
+        $.ajaxSetup({
+            headers: {
+                'X-CSRF-TOKEN': $('meta[name="csrf-token"]').attr('content')
+            }
+        });
     });
 
 
@@ -45,9 +47,9 @@
         });
     });
 
-    $('#editModal').on('show.bs.modal', function(event) {
-        const button = $(event.relatedTarget);
-        const modal = $(this);
+    $(document).on('click', '[data-bs-target="#editModal"]', function(event) {
+        const button = $(this);
+        const modal = $('#editModal');
 
         const userId = button.data('id');
         const userName = button.data('name');
@@ -98,6 +100,7 @@
     });
 
     // EDITAR USUARIO
+    // EDITAR USUARIO
     $('#editUserForm').on('submit', function(e) {
         e.preventDefault();
 
@@ -105,11 +108,8 @@
         const userId = $('#editUserId').val();
         const formData = form.serialize() + '&_method=PUT';
 
-        // Oculta el modal antes de mostrar la confirmación
-        $('#editModal').modal('hide');
-
-        // Espera a que se oculte completamente el modal (animación)
-        setTimeout(() => {
+        // Escuchar cuando el modal haya terminado de cerrarse
+        $('#editModal').one('hidden.bs.modal', function() {
             Swal.fire({
                 title: '¿Deseas guardar los cambios?',
                 text: 'Se actualizará la información del usuario.',
@@ -126,11 +126,15 @@
                         text: 'No se guardaron los cambios realizados.',
                         icon: 'info',
                         confirmButtonText: 'Aceptar'
-                    })
+                    });
                 }
             });
-        }, 300); // espera que termine animación del modal
+        });
 
+        // Ocultar el modal (esto dispara el evento `hidden.bs.modal`)
+        $('#editModal').modal('hide');
+
+        // AJAX aquí dentro se mantiene igual
         function enviarFormulario() {
             $.ajax({
                 url: `/usuarios/${userId}`,
@@ -145,6 +149,7 @@
                     }).then(() => location.reload());
                 },
                 error: function(xhr) {
+                    console.log(xhr.responseText);
                     const errors = xhr.responseJSON?.errors;
 
                     if (xhr.status === 403 && xhr.responseJSON?.message) {
@@ -171,6 +176,7 @@
             });
         }
     });
+
 
     // ELIMINAR USUARIO
     $(document).on('click', '.delete-user', function() {
@@ -226,14 +232,29 @@
         }, 300); // Espera a que se oculte el modal (si hay alguno)
     });
 
-    // Inicializar DataTable
+    // Inicializar DataTable y select2
     $(document).ready(function() {
         const $sel = $('#camara_id');
+        const hasSelector = $sel.length > 0;
         const params = new URLSearchParams(location.search);
-        const camParam = params.get('camara_id'); // puede ser null
-        // Vacía al inicio si existe selector y NO hay camara elegida o es -1
-        const startEmpty = $sel.length && (camParam === null || camParam === '' || camParam === '-1');
+        const camParam = params.get('camara_id'); // puede ser null o ''
+        const startEmpty = camParam === null || camParam === '';
         console.log('[usuarios] startEmpty=', startEmpty, ' camara_id=', camParam);
+        console.log('[usuarios] hasSelector=', hasSelector, 'startEmpty=', startEmpty);
+
+        // Inicializa Select2 solo si el selector existe
+        if (hasSelector) {
+            $sel.select2({
+                placeholder: 'Seleccione una cámara',
+                allowClear: true,
+                width: 'resolve'
+            });
+        }
+
+        if (startEmpty && hasSelector) {
+            console.warn('[DataTable] No se inicializa porque no se ha seleccionado cámara.');
+            return;
+        }
 
         const dt = $('#usuarios-table').DataTable({
             language: {
@@ -261,23 +282,29 @@
                 orderable: false,
                 targets: -1
             }],
-            // Si hay selector con placeholder, NO se guarda estado (evita que se “reclonen” filas previas)
-            stateSave: !startEmpty,
+            stateSave: hasSelector && !startEmpty,
             stateDuration: 60 * 60
         });
 
-        // Si el selector está en “Seleccione…”, mostramos la tabla VACÍA
-        if (startEmpty) {
+        // Solo ejecuta la limpieza de tabla si hay selector y está vacío
+        if (hasSelector && startEmpty) {
+            // Eliminar listener antiguo (opcional)
+            $sel.off('change');
+
+            // Resetear el select y volver a activar el envío automático
+            $sel.val('').trigger('change');
+
+            $sel.on('change', function() {
+                this.form.submit();
+            });
+
+            // Limpia la tabla
             dt.clear().draw();
             $('#usuarios-table tbody').html(
-                '<tr><td colspan="99" class="text-center text-muted">Seleccione una cámara para cargar usuarios</td></tr>'
+                '<tr><td colspan="5" class="text-center text-muted">Seleccione una cámara para cargar usuarios</td></tr>'
             );
         }
-
-        // Si más adelante cambias a carga por AJAX, aquí recargarías:
-        // $sel.on('change', () => dt.ajax.reload());
     });
-
 
     // Validación del RUC en el campo de username
     // En el modal de creación

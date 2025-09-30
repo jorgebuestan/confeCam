@@ -15,6 +15,8 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use App\Models\EstadoFormulario;
+use App\Models\LogActivity;
+
 use Illuminate\Support\Facades\Auth;
 
 class SolicitudSocioController extends Controller
@@ -300,32 +302,78 @@ class SolicitudSocioController extends Controller
     {
         $this->authorize('view', $solicitud);
 
+        // === Logs con el mismo enfoque que detalle_camara ===
+        $tableName = (new SolicitudSocio)->getTable(); // asegura coherencia con LogActivity.table_name
+
+        $logIns = LogActivity::with('user')
+            ->where('record_id', $solicitud->id)
+            ->where('table_name', $tableName)
+            ->where('action', 'insert')
+            ->orderBy('created_at')
+            ->get()
+            ->map(function ($log) {
+                return [
+                    'created_at' => optional($log->created_at)->toDateTimeString(),
+                    'user_id'    => $log->user_id,
+                    'user'       => [
+                        'name'     => optional($log->user)->name,
+                        'email'    => optional($log->user)->email,
+                        'username' => optional($log->user)->username,
+                    ],
+                ];
+            });
+
+        $logUpd = LogActivity::with('user')
+            ->where('record_id', $solicitud->id)
+            ->where('table_name', $tableName)
+            ->where('action', 'update')
+            ->orderBy('created_at')
+            ->get()
+            ->map(function ($log) {
+                return [
+                    'created_at' => optional($log->created_at)->toDateTimeString(),
+                    'user_id'    => $log->user_id,
+                    'user'       => [
+                        'name'     => optional($log->user)->name,
+                        'email'    => optional($log->user)->email,
+                        'username' => optional($log->user)->username,
+                    ],
+                ];
+            });
+
+        $logPayload = [
+            'insert' => $logIns[0] ?? null, // primer insert
+            'update' => $logUpd ?? null,    // array de updates
+        ];
+
         // Respuesta preparada para llenar el modal
         return response()->json([
             'ok'  => true,
             'data' => [
-                'id'                  => $solicitud->id,
-                'camara_id'           => $solicitud->camara_id,
-                'fecha_ingreso'       => optional($solicitud->fecha_ingreso ?? $solicitud->created_at)->format('d/m/Y'),
-                'id_tipo_personeria'  => $solicitud->id_tipo_personeria,
+                'id'                     => $solicitud->id,
+                'camara_id'              => $solicitud->camara_id,
+                'fecha_ingreso'          => optional($solicitud->fecha_ingreso ?? $solicitud->created_at)->format('d/m/Y'),
+                'id_tipo_personeria'     => $solicitud->id_tipo_personeria,
                 'id_tipo_identificacion' => $solicitud->id_tipo_identificacion,
-                'identificacion'      => $solicitud->identificacion,        // RUC o cédula
-                'nombre_persona'      => $solicitud->nombre_persona,
-                'razon_social'        => $solicitud->razon_social,
-                'correo'              => $solicitud->correo,
-                'telefono'            => $solicitud->telefono,
-                'id_pais'             => $solicitud->pais_id,
-                'id_provincia'        => $solicitud->provincia_id,
-                'id_canton'           => $solicitud->canton_id,
-                'id_parroquia'        => $solicitud->parroquia_id,
-                'direccion'           => $solicitud->direccion,             // en el form: #calle
-                // Representante legal (si aplica tipo 3)
-                'cedula_representante' => $solicitud->cedula_representante,
-                'nombre_representante' => $solicitud->nombre_representante,
+                'identificacion'         => $solicitud->identificacion,
+                'nombre_persona'         => $solicitud->nombre_persona,
+                'razon_social'           => $solicitud->razon_social,
+                'correo'                 => $solicitud->correo,
+                'telefono'               => $solicitud->telefono,
+                'id_pais'                => $solicitud->pais_id,
+                'id_provincia'           => $solicitud->provincia_id,
+                'id_canton'              => $solicitud->canton_id,
+                'id_parroquia'           => $solicitud->parroquia_id,
+                'direccion'              => $solicitud->direccion,
+                'cedula_representante'   => $solicitud->cedula_representante,
+                'nombre_representante'   => $solicitud->nombre_representante,
                 'apellido_representante' => $solicitud->apellido_representante,
             ],
+            // === Adjuntamos logs para el modal de "Más info" ===
+            'camara_log' => $logPayload,
         ]);
     }
+
 
     public function update(Request $r, SolicitudSocio $solicitud)
     {

@@ -308,6 +308,7 @@
                         </div>
                         <div class="modal-body">
                             <input type="hidden" id="id_mod" name="id">
+                            <input type="hidden" id="obligacion_id">
 
                             <div class="row mb-2">
                                 <div class="col-md-6">
@@ -947,13 +948,16 @@
                     .done(function(resp) {
                         console.log('Detalle obligación (resp):', resp);
 
-                        //establecimiento_camara_selected = response;
-
 
                         // Validación mínima
                         if (!resp || !resp.id) {
                             throw new Error('Respuesta inválida del servidor (sin ID).');
                         }
+
+                        $('#obligacion_id').val(resp.id);
+                        window.establecimiento_camara_selected = resp.camara_log || {};
+
+
 
                         // === PINTAR CAMPOS DEL MODAL (ajusta los IDs si los tuyos difieren) ===
                         $('#id_mod').val(resp.id); // hidden del registro
@@ -1205,69 +1209,96 @@
 
 
 
-            $('#btn-more-info').on('click', function() {
-                let camaraLogInsert = establecimiento_camara_selected.insert;
-                let camaraLogUpdate = establecimiento_camara_selected.update;
+            // Mostrar info (robusto, con normalización de fechas y fallbacks)
+            $(document).on('click', '#btn-more-info', function() {
+                // Fuente de datos con fallback y parseo si viniera como string JSON
+                let data = window.establecimiento_camara_selected || {};
+                try {
+                    if (typeof data === 'string' && (data.trim().startsWith('{') || data.trim().startsWith(
+                            '['))) {
+                        data = JSON.parse(data);
+                    }
+                } catch (e) {
+                    console.warn('No se pudo parsear establecimiento_camara_selected como JSON:', e);
+                    data = {};
+                }
 
-                // Manejo del caso cuando camaraLogUpdate es vacío
-                let lastItem = null;
-                if (Array.isArray(camaraLogUpdate) && camaraLogUpdate.length > 0) {
-                    lastItem = camaraLogUpdate[camaraLogUpdate.length - 1];
-                } else {
-                    lastItem = {
-                        created_at: 'No hay modificaciones',
+                const camaraLogInsert = (data && typeof data === 'object' && data.insert) || {};
+                const camaraLogUpdate = Array.isArray(data && data.update) ? data.update : [];
+
+                // Último update o defaults
+                const lastItem = camaraLogUpdate.length ?
+                    camaraLogUpdate[camaraLogUpdate.length - 1] :
+                    {
+                        created_at: null,
                         user: {
                             name: 'N/A'
                         }
                     };
-                }
 
-                // Función para formatear fechas
-                const formatDate = (dateString) => {
-                    if (dateString === 'No hay modificaciones') {
-                        return dateString;
-                    }
-                    const options = {
+                // Normaliza "YYYY-MM-DD HH:mm:ss" -> "YYYY-MM-DDTHH:mm:ss"
+                const normalizeDate = (value) => {
+                    if (!value) return value;
+                    if (value instanceof Date) return value;
+                    if (typeof value === 'string') return value.includes('T') ? value : value.replace(
+                        ' ', 'T');
+                    return value;
+                };
+
+                // Formato de fechas (es-EC, America/Guayaquil)
+                const formatDateTime = (value) => {
+                    if (!value) return 'No hay modificaciones';
+                    const v = normalizeDate(value);
+                    const d = (v instanceof Date) ? v : new Date(v);
+                    if (isNaN(d.getTime())) return 'Fecha inválida';
+                    return d.toLocaleString('es-EC', {
+                        timeZone: 'America/Guayaquil',
                         year: 'numeric',
                         month: 'long',
                         day: 'numeric',
                         hour: '2-digit',
                         minute: '2-digit',
                         second: '2-digit',
-                        hour12: false, // Para formato 24 horas
-                    };
-                    return new Date(dateString).toLocaleDateString('es-ES', options);
+                        hour12: false
+                    });
                 };
 
-                // Formatear las fechas
-                const formattedCreatedAt = formatDate(camaraLogInsert.created_at);
-                const formattedUpdatedAt = formatDate(lastItem?.created_at);
+                const formattedCreatedAt = formatDateTime(camaraLogInsert.created_at);
+                const formattedUpdatedAt = formatDateTime(lastItem.created_at);
 
-                // Mostrar el modal con SweetAlert2
-                const swalInfo = Swal.fire({
-                    target: document.getElementById('ModalModificarObligacion'),
+                const insertUserName = camaraLogInsert?.user?.name ?? 'N/A';
+                const updateUserName = lastItem?.user?.name ?? (formattedUpdatedAt ===
+                    'No hay modificaciones' ? 'N/A' : 'N/A');
+
+                Swal.fire({
                     title: 'Información adicional',
                     html: `
-                    <div class="container">
-                        <div class="row">
-                            <div class="col-12">
-                                <h5><strong>Creación</strong></h5>
-                                <p><strong>Usuario:</strong> ${camaraLogInsert.user.name}</p>
-                                <p><strong>Fecha de creación:</strong> ${formattedCreatedAt}</p>
-                            </div>
-                        </div>
-                        <div class="row">
-                            <div class="col-12">
-                                <h5><strong>Última modificación</strong></h5>
-                                <p><strong>Usuario:</strong> ${lastItem?.user?.name}</p>
-                                <p><strong>Fecha de modificación:</strong> ${formattedUpdatedAt}</p>
-                            </div>
-                        </div>
-                    </div>
-                    `,
+      <div class="container">
+        <div class="row">
+          <div class="col-12">
+            <h5><strong>Creación</strong></h5>
+            <p><strong>Usuario:</strong> ${insertUserName}</p>
+            <p><strong>Fecha de creación:</strong> ${formattedCreatedAt}</p>
+          </div>
+        </div>
+        <div class="row mt-2">
+          <div class="col-12">
+            <h5><strong>Última modificación</strong></h5>
+            <p><strong>Usuario:</strong> ${updateUserName}</p>
+            <p><strong>Fecha de modificación:</strong> ${formattedUpdatedAt}</p>
+          </div>
+        </div>
+      </div>
+    `,
                     showCloseButton: true,
                     showConfirmButton: true,
                     allowOutsideClick: false,
+                    customClass: {
+                        popup: 'swal2-over-modal'
+                    },
+                    didOpen: () => {
+                        $('.swal2-container').css('z-index', 20000);
+                    }
                 });
             });
 

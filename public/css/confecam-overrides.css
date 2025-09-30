@@ -10,6 +10,12 @@
   --submenu-indent: .25rem;           /* sangría UL en expandido */
   --submenu-pad-l: 1.1rem;            /* padding-left en links de submenú */
   --sidebar-collapsed-w: 4rem;        /* ancho en colapsado desktop */
+  --glass-bg: rgba(255,255,255,.10);      /* fondo translúcido */
+  --glass-br: 12px;                       /* border-radius */
+  --glass-brd: rgba(255,255,255,.22);     /* borde */
+  --glass-shadow: 0 10px 30px rgba(0,0,0,.18);
+  --glass-blur: 10px;                     /* blur del vidrio */
+  --glass-tint: linear-gradient(180deg, rgba(255,255,255,.08), rgba(255,255,255,.04));
 }
 
 html,body{height:100%;margin:0}
@@ -123,6 +129,127 @@ html.sidebar-left-collapsed #sidebar-left summary{ justify-content:center!import
 }
 #confecam-flyout .list a{ display:block; padding:.45rem .6rem; border-radius:.375rem; color:#111827; }
 #confecam-flyout .list a:hover{ background:rgba(17,24,39,.06); }
+
+
+/* Flyout con glassmorphism (opcional) */
+#confecam-flyout .panel{
+  background: var(--glass-tint), var(--glass-bg);
+  border: 1px solid var(--glass-brd);
+  box-shadow: var(--glass-shadow);
+  border-radius: var(--glass-br);
+  backdrop-filter: blur(var(--glass-blur)) saturate(130%);
+  -webkit-backdrop-filter: blur(var(--glass-blur)) saturate(130%);
+}
+
+/* Hover del flyout más visible */
+#confecam-flyout .list a{
+  position: relative;
+  border-radius: 10px;
+  transition: background .15s ease, box-shadow .15s ease, transform .08s ease;
+}
+
+#confecam-flyout .list a:hover{
+  /* antes: rgba(255,255,255,.12) */
+  background: rgba(255,255,255,.28);
+  box-shadow: 0 6px 22px rgba(0,0,0,.20);
+  outline: 1px solid rgba(255,255,255,.45);
+  transform: translateY(-1px);
+}
+
+/* accesibilidad: foco con teclado */
+#confecam-flyout .list a:focus-visible{
+  outline: 2px solid var(--brand-c1);
+  outline-offset: 2px;
+}
+
+#confecam-flyout .list a:hover::before{
+  content:"";
+  position:absolute;
+  left:8px; top:8px; bottom:8px;
+  width:3px; border-radius:9999px;
+  background: linear-gradient(180deg,var(--brand-c1),var(--brand-c2),var(--brand-c3));
+  opacity:.9;
+}
+
+/*-------------------------------------------------
+  EFECTO GLASSMORPHISM DE LOS SUBMENUS DEL SIDEBAR
+  -------------------------------------------------*/
+
+/* Submenús en modo EXPANDIDO con efecto glassmorphism */
+html:not(.sidebar-left-collapsed) #sidebar-left details[open] > ul{
+  margin: .4rem .6rem .6rem 2.0rem;             /* desplaza el bloque dentro del item padre */
+  padding: .5rem;
+  border-radius: var(--glass-br);
+  background: var(--glass-tint), var(--glass-bg);
+  border: 1px solid var(--glass-brd);
+  box-shadow: var(--glass-shadow);
+  backdrop-filter: blur(var(--glass-blur)) saturate(130%);
+  -webkit-backdrop-filter: blur(var(--glass-blur)) saturate(130%); /* Safari */
+}
+
+/* Links dentro del panel glass */
+html:not(.sidebar-left-collapsed) #sidebar-left details[open] > ul > li > a{
+  display: block;
+  padding: .5rem .65rem;
+  border-radius: 10px;
+  color: var(--sidebar-text) !important;
+  transition: background .18s ease, transform .12s ease;
+}
+
+/* Hover suave (levanta levemente el item) */
+html:not(.sidebar-left-collapsed) #sidebar-left details[open] > ul > li > a:hover{
+  background: rgba(255,255,255,.12);
+  transform: translateY(-1px);
+}
+
+/* Separadores finos entre items (opc.) */
+html:not(.sidebar-left-collapsed) #sidebar-left details[open] > ul > li + li{
+  margin-top: .15rem;
+}
+
+
+
+/* ===== DataTables: controles responsivos (Length + Search) ===== */
+
+/* Poner los controles en fila y permitir salto en pantallas pequeñas */
+.dataTables_wrapper .dataTables_length,
+.dataTables_wrapper .dataTables_filter{
+  float: none !important;           /* quita el float derecho/izquierdo que rompe */
+  margin: .5rem 0 !important;
+}
+
+/* Etiqueta + input en flex para que el input no empuje el layout */
+.dataTables_wrapper .dataTables_filter label{
+  display: flex !important;
+  align-items: center;
+  gap: .5rem;
+  width: 100%;
+}
+
+/* Limitar el ancho del input y evitar desbordes */
+.dataTables_wrapper .dataTables_filter input{
+  width: clamp(180px, 30vw, 280px) !important;  /* crece hasta 280px */
+  max-width: 100% !important;
+  box-sizing: border-box;
+}
+
+/* En desktop grande, vuelve a alinearlo a izquierda/derecha si quieres */
+@media (min-width: 992px){
+  .dataTables_wrapper .dataTables_length{ float: left !important; }
+  .dataTables_wrapper .dataTables_filter{
+    float: right !important;
+    text-align: right !important;
+  }
+  .dataTables_wrapper .dataTables_filter input{
+    width: 260px !important;       /* tamaño fijo cómodo en escritorio */
+  }
+}
+
+/* Opcional: que el contenedor superior se comporte como “toolbar” flexible */
+.dataTables_wrapper .row:first-child { justify-content: flex-end !important; }
+.dataTables_wrapper .dataTables_filter { margin-left: auto !important; float: none !important; text-align: right !important; }
+
+
 
 /* =========================================================
    ==============    M Ó V I L  (< 900px)    ==============

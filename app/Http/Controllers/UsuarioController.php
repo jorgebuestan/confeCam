@@ -306,7 +306,10 @@ class UsuarioController extends Controller
             $user->syncRoles([$request->rol]);
         }
 
-        return response()->json(['ok' => true]);
+        return response()->json([
+            'ok' => true,
+            'message' => 'Usuario actualizado correctamente.'
+        ]);
     }
 
     public function destroy($id)
