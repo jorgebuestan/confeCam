@@ -108,6 +108,10 @@ Route::middleware(['auth', SetCurrentCamaraContext::class])->group(function () {
     Route::delete('/usuarios/{id}', [UsuarioController::class, 'destroy'])
         ->name('usuarios.destroy');
 
+    // Logs de usuarios
+    Route::get('/administrador/usuarios/{user}/logs', [UsuarioController::class, 'logs'])
+        ->name('usuarios.logs');
+
 
 
     /*----------------------------------------------------

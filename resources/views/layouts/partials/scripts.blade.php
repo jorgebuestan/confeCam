@@ -67,9 +67,9 @@
 <script src="{{ URL::asset('porto/vendor/pnotify/pnotify.custom.js') }}"></script>
 
 <!-- Theme Base y Custom -->
-{{-- <script src="{{ URL::asset('porto/js/theme.js') }}"></script>
-<script src="{{ URL::asset('porto/js/custom.js') }}"></script>
-<script src="{{ URL::asset('porto/js/theme.init.js') }}"></script> --}}
+{{-- <script src="{{ URL::asset('porto/js/theme.js') }}"></script> --}}
+{{-- <script src="{{ URL::asset('porto/js/custom.js') }}"></script> --}}
+<script src="{{ URL::asset('porto/js/theme.init.js') }}"></script>
 
 <!-- SweetAlert2 CDN -->
 <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>

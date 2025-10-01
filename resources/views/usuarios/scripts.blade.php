@@ -47,59 +47,79 @@
         });
     });
 
-    $(document).on('click', '[data-bs-target="#editModal"]', function(event) {
-        const button = $(this);
-        const modal = $('#editModal');
 
-        const userId = button.data('id');
-        const userName = button.data('name');
-        const userEmail = button.data('email');
-        const userUsername = button.data('username');
-        const userRole = button.data('role');
-        const isSelf = button.data('is-self') === 1 || button.data('is-self') === '1';
+    $(document).on('click', '[data-bs-target="#editModal"]', async function(event) {
+        const $btn = $(this);
+        const $modal = $('#editModal');
 
-        modal.find('#editUserId').val(userId);
-        modal.find('#editName').val(userName);
-        modal.find('#editEmail').val(userEmail);
-        modal.find('#editUsername').val(userUsername);
+        const userId = $btn.data('id');
+        const userName = $btn.data('name');
+        const userEmail = $btn.data('email');
+        const userUsername = $btn.data('username');
+        const userRole = $btn.data('role');
+        const isSelf = $btn.data('is-self') === 1 || $btn.data('is-self') === '1';
 
-        const roleSelect = modal.find('#editRole');
-        const hiddenRoleInput = modal.find('#editHiddenRole');
+        // Limpia logs previos para evitar mezclar datos entre aperturas
+        $modal.data('logs', null);
+
+        // Pintar campos básicos
+        $modal.find('#editUserId').val(userId);
+        $modal.find('#editName').val(userName);
+        $modal.find('#editEmail').val(userEmail);
+        $modal.find('#editUsername').val(userUsername);
+
+        const $roleSelect = $modal.find('#editRole');
+        const $hiddenRoleInput = $modal.find('#editHiddenRole');
 
         // Limpiar select antes de rellenar
-        roleSelect.empty();
+        $roleSelect.empty();
 
         if (isSelf) {
-            // Si se edita a sí mismo, solo mostrar su rol y desactivar el select
-            roleSelect.append(new Option(userRole, userRole, true, true));
-            roleSelect.prop('disabled', true);
-
-            // Asegurar que el valor se envíe
-            if (hiddenRoleInput.length === 0) {
-                modal.find('form').append(
+            // Solo su rol y desactivado
+            $roleSelect.append(new Option(userRole, userRole, true, true)).prop('disabled', true);
+            if ($hiddenRoleInput.length === 0) {
+                $modal.find('form').append(
                     `<input type="hidden" id="editHiddenRole" name="rol" value="${userRole}">`);
             } else {
-                hiddenRoleInput.val(userRole);
+                $hiddenRoleInput.val(userRole);
             }
         } else {
-            // Si se edita a otro usuario, cargar todos los roles disponibles
+            // Cargar todos los roles disponibles
             const availableRoles = window.availableRoles || [];
-
             availableRoles.forEach(role => {
-                const isSelected = (role === userRole);
-                roleSelect.append(new Option(role, role, isSelected, isSelected));
+                const selected = (role === userRole);
+                $roleSelect.append(new Option(role, role, selected, selected));
             });
+            $roleSelect.prop('disabled', false);
+            if ($hiddenRoleInput.length > 0) $hiddenRoleInput.remove();
+        }
 
-            roleSelect.prop('disabled', false);
+        // 🚀 Cargar logs del usuario y guardarlos en el modal para el btn-more-info
+        // (Ajusta la URL si tu prefijo cambia)
+        if (!userId) return;
+        try {
+            // (Opcional) deshabilita temporalmente el botón "Más info" mientras carga
+            const $btnInfo = $modal.find('#btn-more-info-usuario');
+            $btnInfo.prop('disabled', true).attr('data-loading', '1');
 
-            // Eliminar campo oculto si existe
-            if (hiddenRoleInput.length > 0) {
-                hiddenRoleInput.remove();
+            const logsUrl = `{{ url('administrador/usuarios') }}/${userId}/logs`;
+            const resp = await $.getJSON(logsUrl);
+
+            if (resp?.ok) {
+                $modal.data('logs', resp.camara_log || {});
+            } else {
+                $modal.data('logs', null);
             }
+        } catch (err) {
+            console.warn('No se pudieron cargar los logs del usuario:', err);
+            $modal.data('logs', null);
+        } finally {
+            // (Opcional) re-habilita el botón "Más info"
+            const $btnInfo = $modal.find('#btn-more-info-usuario');
+            $btnInfo.prop('disabled', false).removeAttr('data-loading');
         }
     });
 
-    // EDITAR USUARIO
     // EDITAR USUARIO
     $('#editUserForm').on('submit', function(e) {
         e.preventDefault();
@@ -230,6 +250,115 @@
                 }
             });
         }, 300); // Espera a que se oculte el modal (si hay alguno)
+    });
+
+
+    // Más info (Usuarios) – usa logs guardados en #editModal y corrige desfase horario
+    $(document).ready(function() {
+        $(document).on('click', '#btn-more-info-usuario', function() {
+            const $modal = $('#editModal'); // id del modal de usuarios
+            const data = $modal.data('logs'); // seteado al abrir el modal
+
+            if (!data) {
+                return Swal.fire({
+                    icon: 'info',
+                    title: 'Información adicional',
+                    text: 'No hay información adicional para mostrar.',
+                    showConfirmButton: true,
+                    allowOutsideClick: false
+                });
+            }
+
+            // Parsear fechas asumiendo UTC si no traen offset
+            const parseServerDateAsUTC = (value) => {
+                if (!value) return null;
+                if (value instanceof Date) return value;
+
+                let s = String(value).trim();
+                if (!s.includes('T')) s = s.replace(' ',
+                'T'); // "YYYY-MM-DD HH:mm:ss" -> "YYYY-MM-DDTHH:mm:ss"
+                const hasTZ = /[zZ]$|([+\-]\d{2}:?\d{2})$/.test(s); // Z o ±HH:MM
+                if (!hasTZ) s += 'Z'; // si no trae TZ, asumimos UTC
+
+                const d = new Date(s);
+                return isNaN(d.getTime()) ? null : d;
+            };
+
+            const formatDateTimeEC = (value) => {
+                const d = parseServerDateAsUTC(value);
+                if (!d) return 'No hay modificaciones';
+                return d.toLocaleString('es-EC', {
+                    timeZone: 'America/Guayaquil',
+                    year: 'numeric',
+                    month: 'long',
+                    day: 'numeric',
+                    hour: '2-digit',
+                    minute: '2-digit',
+                    second: '2-digit',
+                    hour12: false
+                });
+            };
+
+            // Estructura { insert: {...} | [...], update: [...] }
+            let insert = data.insert ?? null;
+            let updates = Array.isArray(data.update) ? data.update : [];
+
+            if (Array.isArray(insert)) insert = insert[0] ?? null;
+
+            const lastItem = updates.length ?
+                updates[updates.length - 1] : {
+                    created_at: null,
+                    user: {
+                        name: 'N/A'
+                    }
+                };
+
+            const createdUser = insert?.user?.name ?? 'N/A';
+            const updatedUser = lastItem?.user?.name ?? 'N/A';
+            const createdAtStr = insert ? formatDateTimeEC(insert.created_at) : 'No hay modificaciones';
+            const updatedAtStr = formatDateTimeEC(lastItem.created_at);
+
+            if (!insert && updates.length === 0) {
+                return Swal.fire({
+                    icon: 'info',
+                    title: 'Información adicional',
+                    text: 'No hay información adicional para mostrar.',
+                    showConfirmButton: true,
+                    allowOutsideClick: false
+                });
+            }
+
+            Swal.fire({
+                title: 'Información adicional',
+                html: `
+                    <div class="container">
+                        <div class="row">
+                            <div class="col-12">
+                                <h5><strong>Creación</strong></h5>
+                                <p><strong>Usuario:</strong> ${createdUser}</p>
+                                <p><strong>Fecha de creación:</strong> ${createdAtStr}</p>
+                            </div>
+                        </div>
+                        <div class="row mt-2">
+                            <div class="col-12">
+                                <h5><strong>Última modificación</strong></h5>
+                                <p><strong>Usuario:</strong> ${updatedUser}</p>
+                                <p><strong>Fecha de modificación:</strong> ${updatedAtStr}</p>
+                            </div>
+                        </div>
+                    </div>
+                `,
+                showCloseButton: true,
+                showConfirmButton: true,
+                allowOutsideClick: false,
+                customClass: {
+                    popup: 'swal2-over-modal'
+                },
+                didOpen: () => {
+                    $('.swal2-container').css('z-index', 20000);
+                }
+            });
+        });
     });
 
     // Inicializar DataTable y select2

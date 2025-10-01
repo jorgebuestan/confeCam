@@ -4,7 +4,12 @@
             <form id="editUserForm">
                 <div class="modal-header">
                     <h5 class="modal-title" id="editModalLabel">Editar Usuario</h5>
-                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+                    <div class="d-flex align-items-center gap-2">
+                        <button type="button" id="btn-more-info-usuario" class="btn btn-sm btn-outline-info">
+                            <i class="fas fa-info-circle"></i> Más info
+                        </button>
+                        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+                    </div>
                 </div>
                 <div class="modal-body">
                     <input type="hidden" id="editUserId" name="id">

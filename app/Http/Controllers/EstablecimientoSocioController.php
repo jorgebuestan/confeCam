@@ -76,139 +76,159 @@ class EstablecimientoSocioController extends Controller
 
 
     public function obtener_listado_establecimientos_socio(Request $request)
-    {
-        $this->authorize('viewAny', EstablecimientoSocio::class);
+{
+    $this->authorize('viewAny', EstablecimientoSocio::class);
 
-        $user = $request->user();
-        $puedeVerTodas = $user->hasRole('Superadministrador') || $user->can('Camaras - Modulo - Ver Todas');
+    $user = $request->user();
+    $puedeVerTodas = $user->hasRole('Superadministrador')
+        || $user->can('Camaras - Modulo - Ver Todas');
 
-        // Permisos para acciones
-        $canEdit   = $user->can('Socios - Establecimientos - Editar');
-        $canDelete = $user->can('Socios - Establecimientos - Eliminar');
+    // Permisos para acciones
+    $canEdit   = $user->can('Socios - Establecimientos - Editar');
+    $canDelete = $user->can('Socios - Establecimientos - Eliminar');
 
-        // Map de columnas para orden (usar alias 'es' y evitar campos calculados)
-        $columns = [
-            0 => 'es.fecha_inicio_actividades',
-            1 => 'es.secuencial',
-            2 => 'es.nombre_comercial',
-            3 => 'direccion',          // <- calculado, lo bloqueamos en orden más abajo
-            4 => 'es.correo',
-            5 => 'es.estado',
-            6 => 'acciones',           // <- no existe en select, se bloquea en orden
-        ];
-
-        // 1) BASELINE: permisos + personería 2/3 + pivote activo + excluir estado 0
-        $baseline = DB::table('establecimientos_socios as es')
-            ->join('socios as s', 's.id', '=', 'es.id_socio')
-            ->join('camaras_socios as cs', function ($join) use ($puedeVerTodas, $user) {
-                $join->on('cs.id_socio', '=', 's.id')
-                    ->where('cs.estado', 1); // vínculo activo
-                if (!$puedeVerTodas) {
-                    $join->where('cs.id_camara', $user->camara_id);
-                }
-            })
-            ->whereIn('s.id_tipo_personeria', [2, 3])
-            ->whereIn('es.estado', [1, 2]); // ocultar "eliminados" (0)
-
-        // 2) COPIA PARA APLICAR FILTROS DE UI
-        $withFilters = (clone $baseline);
-
-        // Filtro por estado (si viene 1 o 2), si no, ya tenemos [1,2] por defecto
-        if ($request->filled('estado') && in_array((int)$request->input('estado'), [1, 2], true)) {
-            $withFilters->where('es.estado', (int)$request->input('estado'));
-        }
-
-        // Filtro por socio (si quieres que afecte la tabla)
-        if ($request->filled('id_socio') && (int)$request->input('id_socio') !== -1) {
-            $withFilters->where('es.id_socio', (int)$request->input('id_socio'));
-        }
-
-        // Filtro por cámara (solo si puede ver todas)
-        if ($puedeVerTodas && $request->filled('camara_id') && $request->input('camara_id') !== '') {
-            $withFilters->where('cs.id_camara', (int)$request->input('camara_id'));
-        }
-
-        // 3) BÚSQUEDA GLOBAL
-        if ($search = $request->input('search.value')) {
-            $withFilters->where(function ($q) use ($search) {
-                $q->where('es.nombre_comercial', 'LIKE', "%{$search}%")
-                    ->orWhere('es.calle', 'LIKE', "%{$search}%")
-                    ->orWhere('es.manzana', 'LIKE', "%{$search}%")
-                    ->orWhere('es.numero', 'LIKE', "%{$search}%")
-                    ->orWhere('es.interseccion', 'LIKE', "%{$search}%")
-                    ->orWhere('es.correo', 'LIKE', "%{$search}%");
-            });
-        }
-
-        // 4) CONTEOS
-        $recordsTotal    = (clone $baseline)->count();     // baseline puro (sin filtros UI ni búsqueda)
-        $recordsFiltered = (clone $withFilters)->count();  // baseline + filtros UI + búsqueda
-
-        // 5) ORDEN
-        $orderColumnIndex = (int)$request->input('order.0.column', 0);
-        $orderDir         = $request->input('order.0.dir', 'asc');
-        $orderColumn      = $columns[$orderColumnIndex] ?? 'es.fecha_inicio_actividades';
-
-        // Bloquear orden por columnas que no existen o son calculadas
-        if (!in_array($orderColumn, ['acciones', 'direccion'], true)) {
-            $withFilters->orderBy($orderColumn, $orderDir);
-        }
-
-        // 6) PAGINACIÓN
-        $start  = (int)($request->input('start') ?? 0);
-        $length = (int)($request->input('length') ?? 10);
-
-        // 7) SELECT FINAL + PAGINAR
-        $rows = (clone $withFilters)
-            ->select(
-                'es.id',
-                'es.fecha_inicio_actividades',
-                'es.secuencial',
-                'es.nombre_comercial',
-                'es.estado',
-                DB::raw('CONCAT(es.calle," ",es.manzana," ",es.numero," ",es.interseccion) AS direccion'),
-                'es.correo',
-                'cs.id_camara'
-            )
-            ->skip($start)
-            ->take($length)
-            ->get();
-
-        // 8) FORMATEO PARA DATATABLES (+ botones según permisos)
-        $data = $rows->map(function ($e) use ($canEdit, $canDelete) {
-            $estadoBadge = $e->estado == 1
-                ? '<span class="badge bg-success text-light">ABIERTO</span>'
-                : '<span class="badge bg-danger text-light">CERRADO</span>';
-
-            $btns = '<div class="d-flex justify-content-center align-items-center gap-2">';
-            if ($canEdit) {
-                $btns .= '<button class="btn btn-outline-warning mb-3 btn-sm rounded-pill open-modal" title="Modificar" data-id="' . $e->id . '"><i class="fa fa-pen"></i></button>';
-            }
-            if ($canDelete) {
-                $btns .= '<button class="btn btn-outline-danger mb-3 btn-sm rounded-pill delete-establecimiento" title="Eliminar" data-id="' . $e->id . '"><i class="fa fa-trash"></i></button>';
-            }
-            $btns .= '</div>';
-            if (!$canEdit && !$canDelete) $btns = '<span class="text-muted">—</span>';
-
-            return [
-                'fecha_inicio_actividades' => $e->fecha_inicio_actividades,
-                'secuencial'               => $e->secuencial,
-                'nombre_comercial'         => $e->nombre_comercial,
-                'direccion'                => $e->direccion,
-                'correo'                   => $e->correo,
-                'estado'                   => $estadoBadge,
-                'btn'                      => $btns,
-            ];
-        });
-
-        // 9) RESPUESTA
+    // 👉 Si el usuario TIENE selector (puede ver todas) y NO ha elegido socio: tabla vacía
+    $idSocioParam = $request->input('id_socio', -1);
+    if ($puedeVerTodas && (int)$idSocioParam === -1) {
         return response()->json([
-            'draw'            => (int)$request->input('draw'),
-            'recordsTotal'    => $recordsTotal,
-            'recordsFiltered' => $recordsFiltered,
-            'data'            => $data,
+            'draw'            => (int)$request->input('draw', 1),
+            'recordsTotal'    => 0,
+            'recordsFiltered' => 0,
+            'data'            => [],
         ]);
     }
+
+    // Map de columnas para orden
+    $columns = [
+        0 => 'es.fecha_inicio_actividades',
+        1 => 'es.secuencial',
+        2 => 'es.nombre_comercial',
+        3 => 'direccion',          // calculado (se bloquea más abajo)
+        4 => 'es.correo',
+        5 => 'es.estado',
+        6 => 'acciones',           // no existe (se bloquea más abajo)
+    ];
+
+    // 1) BASELINE: personería 2/3 + pivote activo + excluir estado 0
+    $baseline = DB::table('establecimientos_socios as es')
+        ->join('socios as s', 's.id', '=', 'es.id_socio')
+        ->join('camaras_socios as cs', function ($join) use ($puedeVerTodas, $user) {
+            $join->on('cs.id_socio', '=', 's.id')
+                ->where('cs.estado', 1); // vínculo activo
+            // Si NO puede ver todas (sin selector): fijar cámara del usuario
+            if (!$puedeVerTodas) {
+                $join->where('cs.id_camara', $user->camara_id);
+            }
+        })
+        ->whereIn('s.id_tipo_personeria', [2, 3])
+        ->whereIn('es.estado', [1, 2]); // ocultar eliminados (0)
+
+    // 2) COPIA PARA APLICAR FILTROS UI
+    $withFilters = (clone $baseline);
+
+    // Filtro por estado (1 Abierto, 2 Cerrado) – por defecto ya están [1,2]
+    if ($request->filled('estado') && in_array((int)$request->input('estado'), [1, 2], true)) {
+        $withFilters->where('es.estado', (int)$request->input('estado'));
+    }
+
+    // Filtro por socio (cuando hay selector y eligieron)
+    if ($request->filled('id_socio') && (int)$request->input('id_socio') !== -1) {
+        $withFilters->where('es.id_socio', (int)$request->input('id_socio'));
+    }
+
+    // Filtro por cámara (solo si puede ver todas y mandan camara_id)
+    if ($puedeVerTodas && $request->filled('camara_id')) {
+        $camaraId = $request->input('camara_id');
+        // 'all' = Todas ⇒ no filtrar; numérico ⇒ filtrar
+        if ($camaraId !== 'all' && $camaraId !== '') {
+            $withFilters->where('cs.id_camara', (int)$camaraId);
+        }
+    }
+
+    // 3) BÚSQUEDA GLOBAL
+    if ($search = $request->input('search.value')) {
+        $withFilters->where(function ($q) use ($search) {
+            $q->where('es.nombre_comercial', 'LIKE', "%{$search}%")
+                ->orWhere('es.calle', 'LIKE', "%{$search}%")
+                ->orWhere('es.manzana', 'LIKE', "%{$search}%")
+                ->orWhere('es.numero', 'LIKE', "%{$search}%")
+                ->orWhere('es.interseccion', 'LIKE', "%{$search}%")
+                ->orWhere('es.correo', 'LIKE', "%{$search}%");
+        });
+    }
+
+    // 4) CONTEOS
+    $recordsTotal    = (clone $baseline)->count();
+    $recordsFiltered = (clone $withFilters)->count();
+
+    // 5) ORDEN
+    $orderColumnIndex = (int)$request->input('order.0.column', 0);
+    $orderDir         = $request->input('order.0.dir', 'asc');
+    $orderColumn      = $columns[$orderColumnIndex] ?? 'es.fecha_inicio_actividades';
+
+    // Bloquear orden por columnas no reales o calculadas
+    if (!in_array($orderColumn, ['acciones', 'direccion'], true)) {
+        $withFilters->orderBy($orderColumn, $orderDir);
+    }
+
+    // 6) PAGINACIÓN
+    $start  = (int)($request->input('start') ?? 0);
+    $length = (int)($request->input('length') ?? 10);
+
+    // 7) SELECT FINAL + PAGINAR
+    $rows = (clone $withFilters)
+        ->select(
+            'es.id',
+            'es.fecha_inicio_actividades',
+            'es.secuencial',
+            'es.nombre_comercial',
+            'es.estado',
+            DB::raw('TRIM(CONCAT(COALESCE(es.calle,""), " ", COALESCE(es.manzana,""), " ", COALESCE(es.numero,""), " ", COALESCE(es.interseccion,""))) AS direccion'),
+            'es.correo',
+            'cs.id_camara'
+        )
+        ->skip($start)
+        ->take($length)
+        ->get();
+
+    // 8) FORMATEO
+    $data = $rows->map(function ($e) use ($canEdit, $canDelete) {
+        $estadoBadge = $e->estado == 1
+            ? '<span class="badge bg-success text-light">ABIERTO</span>'
+            : '<span class="badge bg-danger text-light">CERRADO</span>';
+
+        $btns = '<div class="d-flex justify-content-center align-items-center gap-2">';
+        if ($canEdit) {
+            $btns .= '<button class="btn btn-outline-warning mb-3 btn-sm rounded-pill open-modal" title="Modificar" data-id="' . $e->id . '"><i class="fa fa-pen"></i></button>';
+        }
+        if ($canDelete) {
+            $btns .= '<button class="btn btn-outline-danger mb-3 btn-sm rounded-pill delete-establecimiento" title="Eliminar" data-id="' . $e->id . '"><i class="fa fa-trash"></i></button>';
+        }
+        $btns .= '</div>';
+        if (!$canEdit && !$canDelete) {
+            $btns = '<span class="text-muted">—</span>';
+        }
+
+        return [
+            'fecha_inicio_actividades' => $e->fecha_inicio_actividades,
+            'secuencial'               => $e->secuencial,
+            'nombre_comercial'         => $e->nombre_comercial,
+            'direccion'                => trim($e->direccion),
+            'correo'                   => $e->correo,
+            'estado'                   => $estadoBadge,
+            'btn'                      => $btns,
+        ];
+    });
+
+    // 9) RESPUESTA
+    return response()->json([
+        'draw'            => (int)$request->input('draw', 1),
+        'recordsTotal'    => $recordsTotal,
+        'recordsFiltered' => $recordsFiltered,
+        'data'            => $data,
+    ]);
+}
+
 
 
     public function optionsSocios(Request $request)

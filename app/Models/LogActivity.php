@@ -12,6 +12,12 @@ class LogActivity extends Model
     // Definir los campos que se pueden llenar
     protected $fillable = ['user_id', 'action', 'table_name', 'record_id', 'data', 'query'];
 
+     protected $casts = [
+        'data' => 'array',
+    ];
+
+    public $timestamps = true;
+
     // Relación con la tabla users
     public function user()
     {

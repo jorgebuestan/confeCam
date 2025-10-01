@@ -136,13 +136,15 @@
                                                 @else
                                                     <label class="form-label">Cámara</label>
                                                     <select id="camara_id" class="form-control" data-plugin-selectTwo>
-                                                        <option value="">Seleccionar</option>
+                                                        {{-- Valor vacío = "Todas" (el backend no filtra por cámara cuando está vacío) --}}
+                                                        <option value="">Todas</option>
                                                         @foreach ($camarasOptions as $id => $nombre)
                                                             <option value="{{ $id }}">{{ $nombre }}</option>
                                                         @endforeach
                                                     </select>
                                                 @endif
                                             </div>
+
                                             <div class="col-md-6">
                                                 <label class="form-label">Estado</label>
                                                 <select id="estado" class="form-control" data-plugin-selectTwo>
@@ -152,14 +154,23 @@
                                                 </select>
                                             </div>
                                         </div>
-                                        <select id="socio" name="socio" data-plugin-selectTwo
-                                            class="form-control">
-                                            <option value=""></option>
-                                            @foreach ($sociosSelect as $id => $descripcion)
-                                                <option value={{ $id }}>{{ $descripcion }}</option>
-                                            @endforeach
+
+                                        <label class="form-label">Socio</label>
+                                        <select id="socio" name="socio" class="form-control" data-plugin-selectTwo>
+                                            @if ($puedeVerTodas)
+                                                <option value="-1">Seleccionar un socio</option>
+                                                <option value="all">Todos</option>
+                                            @else
+                                                {{-- Usuarios sin permiso: sí pre-cargamos sus socios (filtrados por su cámara desde el controlador) --}}
+                                                <option value="-1">Seleccionar un socio</option>
+                                                <option value="all">Todos</option>
+                                                @foreach ($sociosSelect as $id => $descripcion)
+                                                    <option value="{{ $id }}">{{ $descripcion }}</option>
+                                                @endforeach
+                                            @endif
                                         </select>
                                     </div>
+
                                 </div>
                             </div>
                         </div>
@@ -869,7 +880,21 @@
             var Estado = $('#estado_mod');
 
             // Inicializa DataTable
-            var table = $('#dataTable').DataTable({
+            const hasCamaraSelector = $('#camara_id').length > 0;
+
+            // Deshabilitar el botón “Agregar Nuevo Registro” al inicio
+            $('#abrirModal').prop('disabled', true);
+
+            // Si el select de cámaras existe, inicia #socio vacío y la tabla vacía
+            if (hasCamaraSelector) {
+                $('#socio').empty()
+                    .append('<option value="-1">Seleccionar un socio</option>')
+                    .append('<option value="all">Todos</option>')
+                    .val('-1')
+                    .trigger('change');
+            }
+
+            var dtOpts = {
                 destroy: true,
                 processing: true,
                 serverSide: true,
@@ -879,9 +904,22 @@
                     data: function(d) {
                         d.start = d.start || 0;
                         d.length = d.length || 10;
+
                         d.estado = $('#estado').val();
-                        d.id_socio = $('#socio').val() || '';
-                        if ($('#camara_id').length) d.camara_id = $('#camara_id').val() || '';
+
+                        const socioVal = $('#socio').val();
+                        if (socioVal === '-1' || !socioVal) {
+                            d.id_socio = -1; // vacío
+                        } else if (socioVal === 'all') {
+                            d.id_socio = ''; // sin filtro de socio (controlador no aplica where)
+                        } else {
+                            d.id_socio = socioVal; // filtra por socio
+                        }
+
+                        if (hasCamaraSelector) {
+                            const camVal = $('#camara_id').val();
+                            d.camara_id = (camVal !== undefined && camVal !== null) ? camVal : '';
+                        }
                     },
                     beforeSend: function() {
                         Swal.fire({
@@ -899,7 +937,7 @@
                         console.error('Error DataTable:', err);
                     }
                 },
-                pageLength: 10, // Establece el número de registros por página
+                pageLength: 10,
                 columns: [{
                         data: 'fecha_inicio_actividades',
                         width: '15%'
@@ -931,15 +969,19 @@
                 ],
                 order: [
                     [0, "asc"]
-                ],
-                createdRow: function(row, data, dataIndex) {
-                    var td = $(row).find(".truncate");
-                    td.attr("title", td.text());
+                ]
+                // createdRow: function(row) {
+                //     $(row).find(".truncate").attr("title", $(row).find(".truncate").text());
+                //     $(row).find(".truncate2").attr("title", $(row).find(".truncate2").text());
+                // }
+            };
 
-                    var td2 = $(row).find(".truncate2");
-                    td2.attr("title", td2.text());
-                }
-            });
+            // Si hay selector de cámara, arranca sin pedir datos
+            if (hasCamaraSelector) {
+                dtOpts.deferLoading = 0; // ← tabla vacía hasta elegir socio
+            }
+
+            var table = $('#dataTable').DataTable(dtOpts);
 
 
             // Si hay select de cámara (solo Superadmin/"Ver Todas")
@@ -952,7 +994,10 @@
                 $('#camara_id').on('change', function() {
                     const camaraId = $(this).val() || '';
                     const $soc = $('#socio');
-                    $soc.empty().append('<option value="-1">Seleccionar un socio</option>').trigger('change');
+                    $soc.empty().append('<option value="-1">Seleccionar un socio</option>')
+                        .append('<option value="all">Todos</option>')
+                        .val('-1').trigger('change');
+                    //$('#abrirModal').prop('disabled', true); // bloquear “Agregar” hasta elegir socio
 
                     $.get("{{ route('admin.options.socios') }}", {
                         camara_id: camaraId
@@ -960,19 +1005,16 @@
                         console.log('LISTA RECIBIDA:', list);
                         list.forEach(s => $soc.append(
                             `<option value="${s.id}">${s.text}</option>`));
-                        $soc.trigger('change'); // si quieres que filtre de una
+                        // No se dispa el change aquí; se espera a que el usuario elija.
                     });
 
-                    table.ajax.reload();
+                    // Mantén la tabla vacía hasta que elijan socio
+                    table.clear().draw();
+                    $('#abrirModal').prop('disabled', true);
                 });
             }
 
             // Select socio y estado
-            $('#socio').select2({
-                placeholder: 'Seleccionar un socio de la lista',
-                width: '100%',
-                allowClear: true
-            });
             $('#estado').select2({
                     placeholder: 'Todos',
                     width: '100%',
@@ -980,7 +1022,29 @@
                 })
                 .on('change', () => table.ajax.reload());
 
-            $('#socio').on('change', () => table.ajax.reload());
+
+            $('#socio').select2({
+                placeholder: 'Seleccionar un socio de la lista',
+                width: '100%',
+                allowClear: true
+            });
+
+            $('#socio').on('change', function() {
+                const socioVal = $(this).val();
+                const socioOk = (socioVal && socioVal !== '' && socioVal !== '-1' && socioVal !== 'all');
+
+                // Habilitar/Deshabilitar “Agregar”
+                $('#abrirModal').prop('disabled', !socioOk);
+
+                if (socioVal === '-1' || !socioVal) {
+                    table.clear().draw(); // vacío
+                } else {
+                    table.ajax.reload(null, false); // 'all' o ID ⇒ cargar
+                }
+            });
+
+
+
 
 
             $('#abrirModal').click(function(e) {
@@ -990,7 +1054,7 @@
                 var socioSeleccionado = $('#socio').val();
                 var nombresocioSeleccionado = $('#socio option:selected').text();
 
-                if (socioSeleccionado === '-1') {
+                if (!socioSeleccionado || socioSeleccionado === '-1' || socioSeleccionado === 'all') {
                     //alert('Por favor, selecciona un Socio para poder registrar un Establecimiento');
                     Swal.fire({
                         icon: 'error',

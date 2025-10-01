@@ -1,7 +1,7 @@
 @extends('dashboard')
 
 @section('pagename')
-    Solicitudes de Socios por Página Web
+    Solicitudes de Socios
 @endsection
 @section('content')
     <meta name="csrf-token" content="{{ csrf_token() }}">
@@ -1076,13 +1076,16 @@
             });
 
             /* ============ Abrir modal en modo EDITAR ============ */
+            // Editar Solicitud (carga modal + logs para "Más info")
             $(document).on('click', '.js-editar', async function() {
                 const id = getRowIdFromBtn($(this));
-                if (!id) return Swal.fire({
-                    icon: 'error',
-                    title: 'Error',
-                    text: 'No se pudo determinar la solicitud.'
-                });
+                if (!id) {
+                    return Swal.fire({
+                        icon: 'error',
+                        title: 'Error',
+                        text: 'No se pudo determinar la solicitud.'
+                    });
+                }
 
                 const $modal = $('#ModalSocio');
                 const $form = $('#form-socio');
@@ -1092,24 +1095,48 @@
                 $form.find('.invalid-feedback').remove();
                 $form.trigger('reset');
 
+                // Loader breve (opcional)
+                Swal.fire({
+                    title: 'Cargando',
+                    text: 'Por favor espere',
+                    icon: 'info',
+                    allowOutsideClick: false,
+                    showConfirmButton: false,
+                    didOpen: () => Swal.showLoading()
+                });
+
                 try {
-                    const res = await $.getJSON(`{{ url('administrador/solicitudes-socios') }}/${id}`);
-                    if (!res || !res.ok) throw new Error('Respuesta inválida');
+                    const url = `{{ url('administrador/solicitudes-socios') }}/${id}`;
+                    const res = await $.getJSON(url);
+                    if (!res || !res.ok || !res.data) throw new Error('Respuesta inválida');
 
-                    const d = res.data || {};
+                    const d = res.data;
 
+                    // === 1) Guardar ID de la solicitud y logs para "Más info" ===
+                    if ($('#solicitud_id').length === 0) {
+                        // por si aún no lo agregaste al modal
+                        $modal.find('.modal-body').prepend('<input type="hidden" id="solicitud_id">');
+                    }
+                    $('#solicitud_id').val(d.id);
+
+                    // ⬅️ CAMBIO CLAVE: guardar logs en el modal (no en variable global)
+                    $modal.data('logs', res.camara_log || {});
+                    // console.log('Logs guardados en modal:', $modal.data('logs')); // (opcional)
+
+                    // === 2) Preselects dependientes de ubicación ===
                     await preselectUbicacion(d.id_pais, d.id_provincia, d.id_canton, d.id_parroquia);
                     console.log('Pais en edición:', d.id_pais, $('#pais option[value="' + d.id_pais +
                         '"]').length);
 
-                    // Set valores
+                    // === 3) Pintar campos del modal ===
                     $('#fecha_ingreso').val(d.fecha_ingreso || '');
+
                     $('#tipo_personeria').val(d.id_tipo_personeria ?? '-1').trigger('change');
                     aplicarTipoPersoneriaUI(d.id_tipo_personeria);
 
                     $('#tipo_identificacion').val(d.id_tipo_identificacion ?? '-1').trigger('change');
 
-                    // Identificación
+                    // Identificación (Natural sin RUC vs con RUC / Jurídica)
                     if (String(d.id_tipo_personeria) === '1') {
                         $('#identificacion_sin_ruc').val(d.identificacion || '');
                         $('#razon_social_nombre').val(d.nombre_persona || '');
@@ -1126,7 +1153,7 @@
                     $('#correo').val(d.correo || '');
                     $('#telefono').val(d.telefono || '');
 
-
+                    // Dirección
                     $('#calle').val(d.direccion || '');
 
                     // Representante legal
@@ -1134,9 +1161,10 @@
                     $('#nombre_representante').val(d.nombre_representante || '');
                     $('#apellido_representante').val(d.apellido_representante || '');
 
+                    // Cámara (si usas un select de cámara)
                     preselectCamara(d.camara_id);
 
-                    // Modo editar: acción + _method
+                    // === 4) Modo editar: acción + _method ===
                     $form.attr('action', `{{ url('administrador/solicitudes-socios') }}/${id}`);
                     if ($form.find('input[name="_method"]').length === 0) {
                         $form.append('<input type="hidden" name="_method" value="PUT">');
@@ -1145,8 +1173,10 @@
                     }
                     $form.data('mode', 'edit');
 
+                    // === 5) Título y mostrar modal ===
                     $modal.find('.modal-title').text('Editar Solicitud');
                     $modal.modal('show');
+
                 } catch (e) {
                     console.error(e);
                     Swal.fire({
@@ -1154,8 +1184,11 @@
                         title: 'Error',
                         text: 'No se pudieron cargar los datos de la solicitud.'
                     });
+                } finally {
+                    Swal.close();
                 }
             });
+
 
 
             /* ============ Envío (STORE) por AJAX ============ */
@@ -1651,84 +1684,118 @@
 
 
             /* ============ Botón "Más info" ============ */
+            $(document).on('click', '#btn-more-info', function() {
+                const $modal = $('#ModalSocio');
+                const data = $modal.data(
+                'logs'); // <- seteado en .js-editar con $modal.data('logs', res.camara_log)
 
-            $('#btn-more-info').on('click', function() {
-                let socio = socios.find(socio => socio.id == socioSelected);
-                let socioLogInsert = socio.logs.insert ?? [];
-                let socioLogUpdate = socio.logs.update ?? [];
-
-                if (Array.isArray(socioLogInsert) && socioLogInsert.length > 0) {
-                    socioLogInsert = socioLogInsert[0];
-                } else {
-                    Swal.fire({
-                        target: document.getElementById('ModalSocio'),
+                if (!data) {
+                    return Swal.fire({
                         icon: 'info',
                         title: 'Información adicional',
-                        showConfirmButton: true,
-                        allowOutsideClick: false,
-                        confirmButtonText: 'Aceptar',
                         text: 'No hay información adicional para mostrar.',
+                        showConfirmButton: true,
+                        allowOutsideClick: false
                     });
                 }
-                let lastItem = null;
-                if (Array.isArray(socioLogUpdate) && socioLogUpdate.length > 0) {
-                    lastItem = socioLogUpdate[socioLogUpdate.length - 1];
-                } else {
-                    lastItem = {
-                        created_at: 'No hay modificaciones',
-                        user: {
-                            name: 'N/A'
-                        }
-                    };
-                }
 
-                const formatDate = (dateString) => {
-                    if (dateString === 'No hay modificaciones') {
-                        return dateString;
-                    }
-                    const options = {
+                // Utilidades de fecha
+                const parseServerDateAsUTC = (value) => {
+                    if (!value) return null;
+                    if (value instanceof Date) return value;
+
+                    let s = String(value).trim();
+                    if (!s.includes('T')) s = s.replace(' ',
+                    'T'); // "YYYY-MM-DD HH:mm:ss" -> "YYYY-MM-DDTHH:mm:ss"
+
+                    // ¿Trae zona horaria explícita? (Z o ±HH:MM)
+                    const hasTZ = /[zZ]$|([+\-]\d{2}:?\d{2})$/.test(s);
+                    if (!hasTZ) s += 'Z'; // si no trae, asumimos UTC
+
+                    const d = new Date(s);
+                    return isNaN(d.getTime()) ? null : d;
+                };
+
+                const formatDateTimeEC = (value) => {
+                    const d = parseServerDateAsUTC(value);
+                    if (!d) return 'No hay modificaciones';
+                    return d.toLocaleString('es-EC', {
+                        timeZone: 'America/Guayaquil',
                         year: 'numeric',
                         month: 'long',
                         day: 'numeric',
                         hour: '2-digit',
                         minute: '2-digit',
                         second: '2-digit',
-                        hour12: false, // Para formato 24 horas
-                    };
-                    return new Date(dateString).toLocaleDateString('es-ES', options);
+                        hour12: false
+                    });
                 };
 
-                // Formatear las fechas
-                const formattedCreatedAt = formatDate(socioLogInsert.created_at);
-                const formattedUpdatedAt = formatDate(lastItem?.created_at);
+                // Normaliza estructura esperada { insert: {...} | [...], update: [...] }
+                let insert = data.insert ?? null;
+                let updates = Array.isArray(data.update) ? data.update : [];
 
-                // Mostrar el modal con SweetAlert2
-                const swalInfo = Swal.fire({
-                    target: document.getElementById('ModalSocio'),
+                if (Array.isArray(insert)) insert = insert[0] ?? null;
+
+                const lastItem = updates.length ?
+                    updates[updates.length - 1] :
+                    {
+                        created_at: null,
+                        user: {
+                            name: 'N/A'
+                        }
+                    };
+
+                const createdUser = insert?.user?.name ?? 'N/A';
+                const updatedUser = lastItem?.user?.name ?? 'N/A';
+                const createdAtStr = insert ? formatDateTimeEC(insert.created_at) : 'No hay modificaciones';
+                const updatedAtStr = formatDateTimeEC(lastItem.created_at);
+
+                // Si no hay insert y tampoco updates, mensaje simple
+                if (!insert && updates.length === 0) {
+                    return Swal.fire({
+                        icon: 'info',
+                        title: 'Información adicional',
+                        text: 'No hay información adicional para mostrar.',
+                        showConfirmButton: true,
+                        allowOutsideClick: false
+                    });
+                }
+
+                // SweetAlert2 (sin target para que quede por encima del modal)
+                Swal.fire({
                     title: 'Información adicional',
                     html: `
-                <div class="container">
-                    <div class="row">
-                        <div class="col-12">
-                            <h5><strong>Creación</strong></h5>
-                            <p><strong>Usuario:</strong> ${socioLogInsert.user.name}</p>
-                            <p><strong>Fecha de creación:</strong> ${formattedCreatedAt}</p>
-                        </div>
-                    </div>
-                    <div class="row">
-                        <div class="col-12">
-                            <h5><strong>Última modificación</strong></h5>
-                            <p><strong>Usuario:</strong> ${lastItem?.user?.name}</p>
-                            <p><strong>Fecha de modificación:</strong> ${formattedUpdatedAt}</p>
-                        </div>
-                    </div>
-                </div>
-                `,
+      <div class="container">
+        <div class="row">
+          <div class="col-12">
+            <h5><strong>Creación</strong></h5>
+            <p><strong>Usuario:</strong> ${createdUser}</p>
+            <p><strong>Fecha de creación:</strong> ${createdAtStr}</p>
+          </div>
+        </div>
+        <div class="row mt-2">
+          <div class="col-12">
+            <h5><strong>Última modificación</strong></h5>
+            <p><strong>Usuario:</strong> ${updatedUser}</p>
+            <p><strong>Fecha de modificación:</strong> ${updatedAtStr}</p>
+          </div>
+        </div>
+      </div>
+    `,
                     showCloseButton: true,
                     showConfirmButton: true,
                     allowOutsideClick: false,
+                    customClass: {
+                        popup: 'swal2-over-modal'
+                    },
+                    didOpen: () => {
+                        $('.swal2-container').css('z-index', 20000);
+                    }
                 });
             });
+
+
 
             /**
              * Functions

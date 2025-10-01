@@ -6,6 +6,9 @@ use Illuminate\Support\ServiceProvider;
 use Illuminate\Database\Eloquent\Model;
 use App\Models\LogActivity;
 use Illuminate\Support\Facades\Log;
+use App\Models\User;
+use App\Observers\UserObserver;
+
 
 class AppServiceProvider extends ServiceProvider
 {
@@ -22,6 +25,7 @@ class AppServiceProvider extends ServiceProvider
      */
     public function boot(): void
     {
+        User::observe(UserObserver::class);
         
         Model::created(function ($model) {
             Log::info('Evento created disparado para el modelo: ' . $model->getTable());

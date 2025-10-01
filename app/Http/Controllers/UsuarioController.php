@@ -10,6 +10,7 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 use App\Http\Requests\UserStoreRequest2;
 use App\Http\Requests\UserUpdateRequest;
+use App\Models\LogActivity;
 use App\Models\Camara;
 
 class UsuarioController extends Controller
@@ -332,6 +333,52 @@ class UsuarioController extends Controller
         return response()->json([
             'success' => true,
             'message' => 'Usuario eliminado correctamente.'
+        ]);
+    }
+
+    public function logs(User $user)
+    {
+
+        $table = (new User)->getTable();
+
+        $logIns = LogActivity::with('user')
+            ->where('record_id', $user->id)
+            ->where('table_name', $table)
+            ->where('action', 'insert')
+            ->orderBy('created_at')
+            ->get()
+            ->map(fn($log) => [
+                'created_at' => optional($log->created_at)->toIso8601String(), // con TZ
+                'user_id'    => $log->user_id,
+                'user'       => [
+                    'name'     => optional($log->user)->name,
+                    'email'    => optional($log->user)->email,
+                    'username' => optional($log->user)->username,
+                ],
+            ]);
+
+        $logUpd = LogActivity::with('user')
+            ->where('record_id', $user->id)
+            ->where('table_name', $table)
+            ->where('action', 'update')
+            ->orderBy('created_at')
+            ->get()
+            ->map(fn($log) => [
+                'created_at' => optional($log->created_at)->toIso8601String(),
+                'user_id'    => $log->user_id,
+                'user'       => [
+                    'name'     => optional($log->user)->name,
+                    'email'    => optional($log->user)->email,
+                    'username' => optional($log->user)->username,
+                ],
+            ]);
+
+        return response()->json([
+            'ok' => true,
+            'camara_log' => [
+                'insert' => $logIns[0] ?? null,
+                'update' => $logUpd ?? [],
+            ],
         ]);
     }
 }
