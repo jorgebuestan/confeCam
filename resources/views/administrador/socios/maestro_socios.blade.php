@@ -640,7 +640,7 @@
                                                 <div class="row mb-2">
                                                     <div class="col-md-12 gap-1">
                                                         <select name="actividad_economica[]" id="actividad_economica"
-                                                            multiple data-plugin-selectTwo>
+                                                            multiple>
                                                             @foreach ($actividadesEconomicas as $id => $descripcion)
                                                                 <option value={{ $id }}>
                                                                     {{ $descripcion }}
@@ -689,9 +689,174 @@
 
     <script>
         $(document).ready(function() {
-            /** 
-             * Default values and States
-             */
+
+            /*=============================================
+                        BRIGDE PARA EL SELECTOR DE 
+                           ACTIVIDADES ECONOMICAS
+            ===============================================*/
+            (function() {
+                function wireConfecamSelect(selectId, placeholder, opts = {}) {
+                    const settings = {
+                        closeOnSelect: true,
+                        ...opts
+                    };
+                    const $sel = $('#' + selectId);
+                    if (!$sel.length || $sel.data('ms-wired')) return;
+                    $sel.data('ms-wired', true);
+
+                    // Oculta el select nativo (seguirá sincronizado)
+                    $sel.addClass('ms-hidden');
+
+                    // Construcción UI
+                    const $wrap = $('<div class="ms"></div>');
+                    const $control = $(`
+      <div class="ms-control" tabindex="0">
+        <input class="ms-input" type="text" placeholder="${placeholder || 'Buscar…'}" aria-label="Buscar">
+      </div>
+    `);
+                    const $drop = $('<div class="ms-dropdown"></div>');
+                    $sel.after($wrap.append($control, $drop));
+
+                    const $input = $control.find('.ms-input');
+
+                    // --- Render / Sync helpers ------------------------------
+                    function renderDropdown() {
+                        const html = $sel.find('option').map(function() {
+                            const val = this.value,
+                                label = $(this).text();
+                            const checked = this.selected ? ' checked' : '';
+                            return `<div class="ms-option${checked}" data-value="${val}" data-label="${label.toLowerCase()}"><span>${label}</span></div>`;
+                        }).get().join('');
+                        $drop.html(html);
+                    }
+
+                    function syncChecksFromSelect() {
+                        $sel.find('option').each(function() {
+                            const row = $drop.find(
+                            `.ms-option[data-value="${CSS.escape(this.value)}"]`);
+                            row.toggleClass('checked', this.selected);
+                        });
+                    }
+
+                    function open() {
+                        $drop.addClass('show');
+                        $input.trigger('focus');
+                    }
+
+                    function close() {
+                        $drop.removeClass('show');
+                        $input.val('');
+                        filter('');
+                    }
+
+                    function filter(q = '') {
+                        const query = q.trim().toLowerCase();
+                        $drop.children('.ms-option').each(function() {
+                            const match = $(this).data('label').indexOf(query) !== -1;
+                            this.style.display = match ? '' : 'none';
+                        });
+                    }
+
+                    function rebuild() {
+                        const wasOpen = $drop.hasClass('show');
+                        const q = $input.val();
+                        renderDropdown();
+                        syncChecksFromSelect();
+                        if (q) filter(q);
+                        if (wasOpen) open();
+                        else close();
+                    }
+
+                    // Render inicial
+                    renderDropdown();
+
+                    // --- API pública para tu código (rebuild/open/close) ----
+                    $sel.data('msApi', {
+                        rebuild,
+                        open,
+                        close
+                    });
+                    $sel.on('ms:rebuild', rebuild); // permite $('#id').trigger('ms:rebuild')
+
+                    // --- Eventos UI -----------------------------------------
+                    $control.on('click', open);
+                    $(document).on('click', (e) => {
+                        if (!$.contains($wrap[0], e.target)) close();
+                    });
+                    $input.on('input', () => filter($input.value || $input.val()));
+
+                    // Selección / deselección → emite tus eventos select2:*
+                    $drop.on('click', '.ms-option', function() {
+                        const val = $(this).data('value') + '';
+                        const opt = $sel.find(`option[value="${CSS.escape(val)}"]`)[0];
+                        if (!opt) return;
+
+                        const was = !!opt.selected;
+                        opt.selected = !was;
+                        $(this).toggleClass('checked', opt.selected);
+
+                        if (opt.selected) {
+                            $sel.trigger({
+                                type: 'select2:select',
+                                params: {
+                                    data: {
+                                        id: val,
+                                        text: opt.text
+                                    }
+                                }
+                            });
+                            if (settings.closeOnSelect) close(); // <- CIERRA tras seleccionar
+                        } else {
+                            $sel.trigger({
+                                type: 'select2:unselect',
+                                params: {
+                                    data: {
+                                        id: val,
+                                        text: opt.text
+                                    }
+                                }
+                            });
+                        }
+                        $sel.trigger('change'); // por si alguien escucha
+                    });
+
+                    // Si tu lógica externa hace .val(...).trigger('change'), reflejamos checks
+                    $sel.on('change', syncChecksFromSelect);
+                }
+
+                // Auto-init (ajusta si van en modal)
+                $(function() {
+                    wireConfecamSelect('actividad_economica', 'Busca actividades…', {
+                        closeOnSelect: true
+                    });
+                    wireConfecamSelect('actividad_economica_mod', 'Busca actividades…', {
+                        closeOnSelect: true
+                    });
+                });
+
+                // En modales Bootstrap (por si el DOM nace allí)
+                $('#ModalEstablecimiento').on('shown.bs.modal', () =>
+                    wireConfecamSelect('actividad_economica', 'Busca actividades…', {
+                        closeOnSelect: true
+                    })
+                );
+                $('#ModalModificarEstablecimiento').on('shown.bs.modal', () =>
+                    wireConfecamSelect('actividad_economica_mod', 'Busca actividades…', {
+                        closeOnSelect: true
+                    })
+                );
+
+                // Exponer por si lo quieres llamar a mano
+                window.initConfecamSelect = (id, ph) => wireConfecamSelect(id, ph, {
+                    closeOnSelect: true
+                });
+            })();
+
+            /* =================== END BRIDGE ==================== */
+
+
+
+            /* Default values and States*/
 
             $('#camara').select2({
                 width: '100%',
@@ -1358,20 +1523,6 @@
                 const $sel = $('#actividad_economica');
                 const $list = $('#selectedList');
 
-                // Init Select2 (en modal)
-                try {
-                    if (!$sel.data('select2')) {
-                        $sel.select2({
-                            width: '100%',
-                            dropdownParent: $('#ModalSocio'),
-                            placeholder: 'Seleccione actividades...'
-                        });
-                        console.log('[select2 init] actividad_economica');
-                    }
-                } catch (e) {
-                    console.warn('[select2 init warning] Puede estar ya inicializado por la plantilla.', e);
-                }
-
                 // Desenlaza cualquier handler previo
                 $sel.off('.sociosAE');
                 $list.off('.sociosAE');
@@ -1467,6 +1618,10 @@
             // -----------------------
             $('#ModalSocio')
                 .on('shown.bs.modal', function() {
+                    if (typeof initConfecamSelect === 'function') {
+                        initConfecamSelect('actividad_economica',
+                        'Seleccione actividades…'); // closeOnSelect activo por defecto
+                    }
                     // Detecta "modo edición" por visibilidad del botón Actualizar (opcional)
                     const editMode = $('#btn_update_socio').is(':visible');
                     console.log('[ModalSocio shown] editMode =', editMode);
@@ -1481,6 +1636,9 @@
                 .on('hidden.bs.modal', function() {
                     resetSocioAE();
                 });
+
+            // (Opcional) refresca la UI del bridge por si cambiaste <option> o selección
+            $('#actividad_economica').trigger('ms:rebuild').val([]).trigger('change');
 
             // Si tu botón .cerrar-modal no cierra solo, fuerza el hide:
             $('.cerrar-modal').off('click.sociosAE').on('click.sociosAE', function() {

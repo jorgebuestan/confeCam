@@ -87,6 +87,10 @@
             /* box-shadow: var(--tw-ring-offset-shadow), var(--tw-ring-shadow), var(--tw-shadow); */
             border-color: transparent !important;
         }
+
+        .swal2-container {
+            z-index: 6000 !important;
+        }
     </style>
 
 
@@ -156,7 +160,8 @@
                                         </div>
 
                                         <label class="form-label">Socio</label>
-                                        <select id="socio" name="socio" class="form-control" data-plugin-selectTwo>
+                                        <select id="socio" name="socio" class="form-control mb-3"
+                                            data-plugin-selectTwo>
                                             @if ($puedeVerTodas)
                                                 <option value="-1">Seleccionar un socio</option>
                                                 <option value="all">Todos</option>
@@ -176,7 +181,7 @@
                         </div>
                         <div class="row">
                             <div class="col">
-                                <section class="card">
+                                <section class="card mt-3">
                                     <header class="card-header">
                                         <h2 class="card-title">Listado de Establecimientos Registrados por Socio</h2>
                                     </header>
@@ -458,8 +463,7 @@
                             </div>
                             <div class="row">
                                 <div class="col-md-12">
-                                    <select name="actividad_economica[]" id="actividad_economica" multiple
-                                        data-plugin-selectTwo>
+                                    <select name="actividad_economica[]" id="actividad_economica" multiple>
                                     </select>
                                     <input type="hidden" id="hiddenSelectedItems"
                                         name="actividad_economica_seleccionados">
@@ -488,7 +492,6 @@
                         </div>
                     </div>
                     <div class="modal-footer">
-                        <!-- <button type="button" class="btn btn-secondary" data-dismiss="modal">Cerrar</button> -->
                         <button type="button" class="btn btn-secondary cerrar-modal">Cerrar</button>&nbsp;
                         <button type="button" class="btn btn-primary" id="btn-register-establecimiento">Guardar</button>
                     </div>
@@ -808,8 +811,7 @@
                             </div>
                             <div class="row">
                                 <div class="col-md-12">
-                                    <select name="actividad_economica_mod" id="actividad_economica_mod" multiple
-                                        data-plugin-selectTwo>
+                                    <select name="actividad_economica_mod" id="actividad_economica_mod" multiple>
                                     </select>
                                     <input type="hidden" id="hiddenSelectedItemsMod"
                                         name="actividad_economica_seleccionados_mod">
@@ -870,6 +872,173 @@
 
     <script>
         $(document).ready(function() {
+            window.establecimientoSocioSelected = null;
+
+            /*=============================================
+                        BRIGDE PARA EL SELECTOR DE 
+                           ACTIVIDADES ECONOMICAS
+            ===============================================*/
+            (function() {
+                function wireConfecamSelect(selectId, placeholder, opts = {}) {
+                    const settings = {
+                        closeOnSelect: true,
+                        ...opts
+                    };
+                    const $sel = $('#' + selectId);
+                    if (!$sel.length || $sel.data('ms-wired')) return;
+                    $sel.data('ms-wired', true);
+
+                    // Oculta el select nativo (seguirá sincronizado)
+                    $sel.addClass('ms-hidden');
+
+                    // Construcción UI
+                    const $wrap = $('<div class="ms"></div>');
+                    const $control = $(`
+      <div class="ms-control" tabindex="0">
+        <input class="ms-input" type="text" placeholder="${placeholder || 'Buscar…'}" aria-label="Buscar">
+      </div>
+    `);
+                    const $drop = $('<div class="ms-dropdown"></div>');
+                    $sel.after($wrap.append($control, $drop));
+
+                    const $input = $control.find('.ms-input');
+
+                    // --- Render / Sync helpers ------------------------------
+                    function renderDropdown() {
+                        const html = $sel.find('option').map(function() {
+                            const val = this.value,
+                                label = $(this).text();
+                            const checked = this.selected ? ' checked' : '';
+                            return `<div class="ms-option${checked}" data-value="${val}" data-label="${label.toLowerCase()}"><span>${label}</span></div>`;
+                        }).get().join('');
+                        $drop.html(html);
+                    }
+
+                    function syncChecksFromSelect() {
+                        $sel.find('option').each(function() {
+                            const row = $drop.find(
+                                `.ms-option[data-value="${CSS.escape(this.value)}"]`);
+                            row.toggleClass('checked', this.selected);
+                        });
+                    }
+
+                    function open() {
+                        $drop.addClass('show');
+                        $input.trigger('focus');
+                    }
+
+                    function close() {
+                        $drop.removeClass('show');
+                        $input.val('');
+                        filter('');
+                    }
+
+                    function filter(q = '') {
+                        const query = q.trim().toLowerCase();
+                        $drop.children('.ms-option').each(function() {
+                            const match = $(this).data('label').indexOf(query) !== -1;
+                            this.style.display = match ? '' : 'none';
+                        });
+                    }
+
+                    function rebuild() {
+                        const wasOpen = $drop.hasClass('show');
+                        const q = $input.val();
+                        renderDropdown();
+                        syncChecksFromSelect();
+                        if (q) filter(q);
+                        if (wasOpen) open();
+                        else close();
+                    }
+
+                    // Render inicial
+                    renderDropdown();
+
+                    // --- API pública para tu código (rebuild/open/close) ----
+                    $sel.data('msApi', {
+                        rebuild,
+                        open,
+                        close
+                    });
+                    $sel.on('ms:rebuild', rebuild); // permite $('#id').trigger('ms:rebuild')
+
+                    // --- Eventos UI -----------------------------------------
+                    $control.on('click', open);
+                    $(document).on('click', (e) => {
+                        if (!$.contains($wrap[0], e.target)) close();
+                    });
+                    $input.on('input', () => filter($input.value || $input.val()));
+
+                    // Selección / deselección → emite tus eventos select2:*
+                    $drop.on('click', '.ms-option', function() {
+                        const val = $(this).data('value') + '';
+                        const opt = $sel.find(`option[value="${CSS.escape(val)}"]`)[0];
+                        if (!opt) return;
+
+                        const was = !!opt.selected;
+                        opt.selected = !was;
+                        $(this).toggleClass('checked', opt.selected);
+
+                        if (opt.selected) {
+                            $sel.trigger({
+                                type: 'select2:select',
+                                params: {
+                                    data: {
+                                        id: val,
+                                        text: opt.text
+                                    }
+                                }
+                            });
+                            if (settings.closeOnSelect) close(); // <- CIERRA tras seleccionar
+                        } else {
+                            $sel.trigger({
+                                type: 'select2:unselect',
+                                params: {
+                                    data: {
+                                        id: val,
+                                        text: opt.text
+                                    }
+                                }
+                            });
+                        }
+                        $sel.trigger('change'); // por si alguien escucha
+                    });
+
+                    // Si tu lógica externa hace .val(...).trigger('change'), reflejamos checks
+                    $sel.on('change', syncChecksFromSelect);
+                }
+
+                // Auto-init (ajusta si van en modal)
+                $(function() {
+                    wireConfecamSelect('actividad_economica', 'Busca actividades…', {
+                        closeOnSelect: true
+                    });
+                    wireConfecamSelect('actividad_economica_mod', 'Busca actividades…', {
+                        closeOnSelect: true
+                    });
+                });
+
+                // En modales Bootstrap (por si el DOM nace allí)
+                $('#ModalEstablecimiento').on('shown.bs.modal', () =>
+                    wireConfecamSelect('actividad_economica', 'Busca actividades…', {
+                        closeOnSelect: true
+                    })
+                );
+                $('#ModalModificarEstablecimiento').on('shown.bs.modal', () =>
+                    wireConfecamSelect('actividad_economica_mod', 'Busca actividades…', {
+                        closeOnSelect: true
+                    })
+                );
+
+                // Exponer por si lo quieres llamar a mano
+                window.initConfecamSelect = (id, ph) => wireConfecamSelect(id, ph, {
+                    closeOnSelect: true
+                });
+            })();
+
+            /* =================== END BRIDGE ==================== */
+
+
             var actividadesEconomicas = @json($actividadesEconomicas);
             let establecimientoSocioSelected = null;
             let actividadesDisponibles = null;
@@ -878,6 +1047,13 @@
             var FechaCeseActividades = $('#fecha_cese_actividades_mod');
             var FechaReinicioActividades = $('#fecha_reinicio_actividades_mod');
             var Estado = $('#estado_mod');
+
+            if (typeof initConfecamSelect === 'function') {
+                initConfecamSelect('actividad_economica',
+                    'Seleccione actividades…'); // closeOnSelect: true por defecto
+                initConfecamSelect('actividad_economica_mod', 'Seleccione actividades…');
+            }
+
 
             // Inicializa DataTable
             const hasCamaraSelector = $('#camara_id').length > 0;
@@ -1122,10 +1298,12 @@
                         $selMod.append(opt);
                     }
 
-                    // Rehabilita y refresca Select2 (sin disparar tu lógica de selección)
-                    $sel.prop('disabled', false).trigger('change.select2');
-                    $selMod.prop('disabled', false).trigger('change.select2');
+                    // Rehabilita y refresca UI (bridge)
+                    $sel.prop('disabled', false);
+                    $selMod.prop('disabled', false);
 
+                    $('#actividad_economica, #actividad_economica_mod').trigger('ms:rebuild').trigger(
+                        'change');
                     // Nota: NO sincronizamos los hidden aquí; eso ocurre cuando el usuario selecciona opciones
 
                 } catch (e) {
@@ -1139,13 +1317,6 @@
                 }
             });
 
-
-            // Inicializar Select2
-            $('#actividad_economica').select2({
-                placeholder: "Selecciona una o más opciones",
-                width: '100%',
-                allowClear: true
-            });
 
             function syncHiddenInput() {
                 $('#hiddenSelectedItems').val(selectedItems.join(',')); // Actualizar el campo oculto
@@ -1205,12 +1376,6 @@
                 ); // Depuración
 
                 syncHiddenInput(); // Sincronizar el campo oculto
-            });
-
-            $('#actividad_economica_mod').select2({
-                placeholder: "Selecciona una o más opciones",
-                width: '100%',
-                allowClear: true
             });
 
             function syncHiddenInputMod() {
@@ -1292,6 +1457,9 @@
             });
 
             $('#ModalEstablecimiento').on('hidden.bs.modal', function() {
+                if (typeof initConfecamSelect === 'function') {
+                    initConfecamSelect('actividad_economica', 'Seleccione actividades…');
+                }
                 selectedItems = [];
 
                 // Limpiar lista de badges y el campo oculto
@@ -1967,65 +2135,117 @@
             // Delegar el evento de clic al documento para asegurar que funcione con elementos dinámicos
             $(document).on('click', '.open-modal', function() {
                 console.log('Botón clicado...');
-                var button = $(this);
-                var establecimientoId = button.data('id');
-
+                const button = $(this);
+                const establecimientoId = button.data('id');
                 console.log('Cargo ID:', establecimientoId);
 
-                //$('#carga').show();
+                // Asegura que el bridge esté activo (no hace doble init)
+                if (typeof initConfecamSelect === 'function') {
+                    initConfecamSelect('actividad_economica', 'Seleccione actividades…');
+                    initConfecamSelect('actividad_economica_mod', 'Seleccione actividades…');
+                }
+
                 Swal.fire({
                     title: 'Cargando',
                     text: 'Por favor espere',
                     icon: 'info',
                     allowOutsideClick: false,
-                    didOpen: () => {
-                        Swal.showLoading()
-                    }
+                    didOpen: () => Swal.showLoading()
                 });
 
-                // **LIMPIAR EL SELECT Y EL INPUT HIDDEN ANTES DE CARGAR DATOS**
-                selectedItemsMod = []; // Vaciar el array de actividades económicas seleccionadas
-                //$('#selectedList_mod').empty(); // Vaciar la lista de badges visuales
-                $('#actividad_economica_mod').val(null).trigger(
-                    'change'); // Limpiar y deseleccionar el select2
-                $('#hiddenSelectedItemsMod').val(''); // Limpiar el input hidden
-
+                // Limpieza previa (estado de edición)
+                selectedItemsMod = [];
+                $('#selectedList_mod').empty();
+                $('#actividad_economica_mod').val([]).trigger('change'); // limpia selección
+                $('#hiddenSelectedItemsMod').val('');
 
                 $.ajax({
                     url: "{{ route('admin.detalle_establecimiento_socio', ':id') }}".replace(':id',
                         establecimientoId),
                     method: 'GET',
-                    success: function(response) {
-                        establecimientoSocioSelected = response;
+                    success: async function(response) {
+                        window.establecimientoSocioSelected = response; // <— clave
+                        console.log('[open-modal] set global:', window
+                            .establecimientoSocioSelected);
                         Swal.close();
                         console.log('Datos recibidos:', response);
-
-                        var establecimientoId = $('#establecimiento_id');
-
-                        var Pais = $('#pais_mod');
-                        var Secuencial = $('#secuencial_mod');
-                        var Provincia = $('#provincia_mod');
-                        var Canton = $('#canton_mod');
-                        var Parroquia = $('#parroquia_mod');
-                        var NombreComercial = $('#nombre_comercial_mod');
-                        var Calle = $('#calle_mod');
-                        var Manzana = $('#manzana_mod');
-                        var Numero = $('#numero_mod');
-                        var Interseccion = $('#interseccion_mod');
-                        var Referencia = $('#referencia_mod');
-                        var Correo = $('#correo_mod');
-                        var Telefono1 = $('#telefono1_mod');
-                        var Telefono2 = $('#telefono2_mod');
-                        var Telefono3 = $('#telefono3_mod');
-                        var NombresContacto = $('#nombres_contacto_mod');
-                        var ApellidosContacto = $('#apellidos_contacto_mod');
-                        var TelefonoContacto = $('#telefono_contacto_mod');
-                        var EmailContacto = $('#email_contacto_mod');
-                        var ActividadEconomica = $('#actividad_economica_mod');
-                        var HiddenSelectedItemsMod = $('#hiddenSelectedItemsMod');
+                        // (opcional) habilita el botón “más info” cuando ya hay data
+                        $('#btn-more-info').prop('disabled', false).removeClass('disabled');
 
 
-                        establecimientoId.val(response.id);
+                        // --- PATCH: hidrata AE cuando el filtro de Socio está en "Todos" ---
+                        const socioId = response.socio_id || response.socio?.id;
+                        const needHydrate = !Array.isArray(actividadesDisponibles) ||
+                            actividadesDisponibles.length === 0;
+
+                        if (needHydrate && socioId) {
+                            try {
+                                const respAE = await $.get(
+                                    "{{ route('funciones_generales.get_actividades_economicas_por_socio') }}", {
+                                        id_socio: socioId
+                                    }
+                                );
+                                const list = Array.isArray(respAE.actividades_economicas) ?
+                                    respAE.actividades_economicas : [];
+
+                                // Normaliza y guarda en la global
+                                actividadesDisponibles = list.map(a => ({
+                                    id: parseInt(a.id),
+                                    descripcion: a.descripcion
+                                }));
+
+                                // Repuebla selects (crear / editar)
+                                const $sel = $('#actividad_economica');
+                                const $selMod = $('#actividad_economica_mod');
+                                $sel.empty();
+                                $selMod.empty();
+
+                                actividadesDisponibles.forEach(a => {
+                                    const opt =
+                                        `<option value="${a.id}">${a.descripcion}</option>`;
+                                    $sel.append(opt);
+                                    $selMod.append(opt);
+                                });
+
+                                // Quita placeholder -1 si existe
+                                $sel.find('option[value="-1"]').remove();
+                                $selMod.find('option[value="-1"]').remove();
+
+                                // Refresca UI del bridge (sin borrar selección)
+                                $sel.trigger('ms:rebuild').trigger('change');
+                                $selMod.trigger('ms:rebuild').trigger('change');
+                            } catch (e) {
+                                console.error(
+                                    'No se pudieron hidratar AE para el socio del establecimiento',
+                                    e);
+                            }
+                        }
+                        // --- FIN PATCH ---
+
+                        // === Relleno de campos generales ===
+                        const establecimientoIdInput = $('#establecimiento_id');
+                        const Pais = $('#pais_mod');
+                        const Secuencial = $('#secuencial_mod');
+                        const Provincia = $('#provincia_mod');
+                        const Canton = $('#canton_mod');
+                        const Parroquia = $('#parroquia_mod');
+                        const NombreComercial = $('#nombre_comercial_mod');
+                        const Calle = $('#calle_mod');
+                        const Manzana = $('#manzana_mod');
+                        const Numero = $('#numero_mod');
+                        const Interseccion = $('#interseccion_mod');
+                        const Referencia = $('#referencia_mod');
+                        const Correo = $('#correo_mod');
+                        const Telefono1 = $('#telefono1_mod');
+                        const Telefono2 = $('#telefono2_mod');
+                        const Telefono3 = $('#telefono3_mod');
+                        const NombresContacto = $('#nombres_contacto_mod');
+                        const ApellidosContacto = $('#apellidos_contacto_mod');
+                        const TelefonoContacto = $('#telefono_contacto_mod');
+                        const EmailContacto = $('#email_contacto_mod');
+                        const Estado = $('#estado_mod');
+
+                        establecimientoIdInput.val(response.id);
                         Secuencial.val(response.secuencial);
                         FechaInicioActividades.val(convertirFecha(response
                             .fecha_inicio_actividades));
@@ -2045,31 +2265,15 @@
 
                         $('#nombresocioSeleccionadoMod').text(response.socio.razon_social);
 
-                        // Asignar país y disparar cambio para cargar provincias
+                        // Carga dependientes geográficos
                         $('#pais_mod').val(response.id_pais).trigger('change');
-
-                        // Cargar provincias y asignar provincia
-                        cargarProvincias(response.id_pais).then(() => {
-                            $('#provincia_mod').val(response.id_provincia).trigger(
-                                'change');
-
-                            // Cargar cantones y asignar cantón
-                            cargarCantones(response.id_pais, response.id_provincia)
-                                .then(() => {
-                                    $('#canton_mod').val(response.id_canton)
-                                        .trigger('change');
-
-                                    // Cargar parroquias y asignar parroquia
-                                    cargarParroquias(
-                                        response.id_pais,
-                                        response.id_provincia,
-                                        response.id_canton
-                                    ).then(() => {
-                                        $('#parroquia_mod').val(response
-                                            .id_parroquia);
-                                    });
-                                });
-                        });
+                        await cargarProvincias(response.id_pais);
+                        $('#provincia_mod').val(response.id_provincia).trigger('change');
+                        await cargarCantones(response.id_pais, response.id_provincia);
+                        $('#canton_mod').val(response.id_canton).trigger('change');
+                        await cargarParroquias(response.id_pais, response.id_provincia, response
+                            .id_canton);
+                        $('#parroquia_mod').val(response.id_parroquia);
 
                         NombreComercial.val(response.nombre_comercial);
                         Calle.val(response.calle);
@@ -2077,7 +2281,6 @@
                         Numero.val(response.numero);
                         Interseccion.val(response.interseccion);
                         Referencia.val(response.referencia);
-                        //Correo.val(response.correo);
                         Correo.val((response.correo ?? "").toLowerCase());
                         Telefono1.val(response.telefono1);
                         Telefono2.val(response.telefono2);
@@ -2087,82 +2290,73 @@
                         TelefonoContacto.val(response.telefono_contacto);
                         EmailContacto.val((response.email_contacto ?? "").toLowerCase());
 
-                        // Limpia la lista visual y el array
                         actualizarEstadoCampos();
+
+                        // === Pintar actividades seleccionadas del establecimiento ===
                         selectedItemsMod = [];
                         $('#selectedList_mod').empty();
 
-                        console.log('actJB:', response
-                            .actividades_economicas); // Muestra lo que realmente llega
-
-                        // Verifica si response.dato_tributario y response.dato_tributario.actividades_economicas tienen valores
-                        if (response.actividades_economicas) {
-                            // Decodifica el JSON si es necesario
-                            let actividadesEstablecimiento = response.actividades_economicas;
-
-                            // Verifica si es un string y necesita ser decodificado
-                            if (typeof actividadesEstablecimiento === 'string') {
-                                try {
-                                    actividadesEstablecimiento = JSON.parse(
-                                        actividadesEstablecimiento);
-                                } catch (error) {
-                                    console.error(
-                                        "Error al decodificar actividades_economicas:",
-                                        error);
-                                    actividadesEstablecimiento = [];
-                                }
+                        let actividadesEstablecimiento = response.actividades_economicas;
+                        if (typeof actividadesEstablecimiento === 'string') {
+                            try {
+                                actividadesEstablecimiento = JSON.parse(
+                                    actividadesEstablecimiento);
+                            } catch {
+                                actividadesEstablecimiento = [];
                             }
+                        }
+                        if (!Array.isArray(actividadesEstablecimiento))
+                            actividadesEstablecimiento = [];
 
-                            // Asegúrate de que ahora sea un array
-                            if (Array.isArray(actividadesEstablecimiento) &&
-                                actividadesEstablecimiento
-                                .length > 0) {
-
-                                actividadesEstablecimiento = actividadesEstablecimiento
-                                    .filter(id => actividadesDisponibles.some(actividad =>
-                                        parseInt(actividad.id) === parseInt(id)));
-                                actividadesEstablecimiento.forEach(function(id) {
-                                    id = parseInt(id);
-                                    // Obtener el texto de la opción seleccionada
-                                    var optionText = $(
-                                        `#actividad_economica_mod option[value=${id}]`
-                                    ).text();
-
-                                    // Añadir ID al array de elementos seleccionados
-                                    selectedItemsMod.push(id);
-
-                                    // Añadir el badge visualmente en la lista
-                                    $('#selectedList_mod').append(`
-                                            <span class="badge bg-primary me-2 selected-item" data-id=${id}>
-                                                ${optionText} <span class="remove-item" style="cursor: pointer;">&times;</span>
-                                            </span>
-                                        `);
-
-                                    // Marcar la opción como seleccionada
-                                    $(`#actividad_economica_mod option[value=${id}]`)
-                                        .prop('selected', true);
-                                });
-                                // Actualiza el input oculto para sincronizar
-                                syncHiddenInputMod();
-
-                                // Activa Select2 y muestra los valores seleccionados
-                                $('#actividad_economica_mod').val(null).trigger('change');
-                            } else {
-                                console.warn(
-                                    "No se recibieron actividades económicas o el array está vacío."
-                                );
-                            }
-                        } else {
-                            console.warn(
-                                "No se encontraron actividades económicas en dato_tributario."
-                            );
+                        // Filtra contra las disponibles si existen
+                        const allowSet = Array.isArray(actividadesDisponibles) &&
+                            actividadesDisponibles.length ?
+                            new Set(actividadesDisponibles.map(a => parseInt(a.id))) :
+                            null;
+                        if (allowSet) {
+                            actividadesEstablecimiento = actividadesEstablecimiento.filter(id =>
+                                allowSet.has(parseInt(id)));
                         }
 
+                        actividadesEstablecimiento.forEach(function(id) {
+                            id = parseInt(id);
+                            let $opt = $(
+                                `#actividad_economica_mod option[value="${id}"]`);
+                            let optionText = $opt.text();
 
-                        //$('#carga').hide();
+                            // Si no existe la opción (fallback), créala con texto genérico
+                            if (!$opt.length) {
+                                optionText = (typeof actividadesEconomicas ===
+                                        'object' && actividadesEconomicas[id]) ?
+                                    actividadesEconomicas[id] :
+                                    `Actividad ${id}`;
+                                $('#actividad_economica_mod').append(
+                                    `<option value="${id}">${optionText}</option>`);
+                                $opt = $(
+                                    `#actividad_economica_mod option[value="${id}"]`
+                                );
+                            }
+
+                            // Badge
+                            $('#selectedList_mod').append(`
+          <span class="badge bg-primary me-2 selected-item" data-id="${id}">
+            ${optionText} <span class="remove-item" style="cursor:pointer;">&times;</span>
+          </span>
+        `);
+
+                            // Marca seleccionada
+                            $opt.prop('selected', true);
+                            selectedItemsMod.push(id);
+                        });
+
+                        // Sincroniza hidden + refresca UI/checked del bridge
+                        syncHiddenInputMod();
+                        $('#actividad_economica_mod').trigger('ms:rebuild').trigger('change');
+
+                        // Mostrar modal
                         $('#ModalModificarEstablecimiento').modal('show');
                     },
-                    error: function(xhr, status, error) {
+                    error: function(xhr) {
                         console.error(xhr.responseText);
                         Swal.fire({
                             icon: 'error',
@@ -2174,6 +2368,7 @@
                     }
                 });
             });
+
 
             $('#btn-close').on('click', function() {
                 // Aquí puedes añadir la lógica para enviar el formulario modificado
@@ -2259,6 +2454,9 @@
 
 
             $('#btn-modificar-establecimiento').on('click', async function() {
+                if (typeof initConfecamSelect === 'function') {
+                    initConfecamSelect('actividad_economica_mod', 'Seleccione actividades…');
+                }
                 const modalEl = document.getElementById('ModalModificarEstablecimiento');
 
                 // Validación unificada (campos base)
@@ -2349,9 +2547,6 @@
                             allowOutsideClick: false
                         });
                     });
-
-                // (Opcional) cerrar modal tras enviar
-                // $('#ModalModificarEstablecimiento').modal('hide');
             });
 
             // Eliminar Establecimiento (DELETE)
@@ -2712,72 +2907,87 @@
                 }
             });
 
-            $('#btn-more-info').on('click', function() {
-                let establecimientoSocioLogInsert = establecimientoSocioSelected.insert;
-                let establecimientoSocioLogUpdate = establecimientoSocioSelected.update;
+            // === Más información del establecimiento (delegado) ===
+            $(document)
+                .off('click.confecamMoreInfo', '#btn-more-info')
+                .on('click.confecamMoreInfo', '#btn-more-info', function(e) {
+                    e.preventDefault();
+                    e.stopPropagation();
 
-                // Manejo del caso cuando establecimientoSocioLogUpdate es vacío
-                let lastItem = null;
-                if (Array.isArray(establecimientoSocioLogUpdate) && establecimientoSocioLogUpdate.length >
-                    0) {
-                    lastItem = establecimientoSocioLogUpdate[establecimientoSocioLogUpdate.length - 1];
-                } else {
-                    lastItem = {
-                        created_at: 'No hay modificaciones',
-                        user: {
-                            name: 'N/A'
-                        }
-                    };
-                }
+                    const data = window.establecimientoSocioSelected;
+                    console.log('[btn-more-info] data =', data);
 
-                // Función para formatear fechas
-                const formatDate = (dateString) => {
-                    if (dateString === 'No hay modificaciones') {
-                        return dateString;
+                    if (!data || typeof data !== 'object') {
+                        Swal.fire({
+                            icon: 'info',
+                            title: 'Sin datos',
+                            text: 'No hay información del establecimiento disponible todavía.',
+                            confirmButtonText: 'Cerrar',
+                            allowOutsideClick: false
+                        });
+                        return;
                     }
-                    const options = {
-                        year: 'numeric',
-                        month: 'long',
-                        day: 'numeric',
-                        hour: '2-digit',
-                        minute: '2-digit',
-                        second: '2-digit',
-                        hour12: false, // Para formato 24 horas
+
+                    const root = data.response || data;
+
+                    const establecimientoSocioLogInsert = root.insert || {};
+                    const establecimientoSocioLogUpdate = Array.isArray(root.update) ? root.update : [];
+
+                    const lastItem = establecimientoSocioLogUpdate.length ?
+                        establecimientoSocioLogUpdate[establecimientoSocioLogUpdate.length - 1] :
+                        {
+                            created_at: null,
+                            user: {
+                                name: 'N/A'
+                            }
+                        };
+
+                    const fmt = (d) => {
+                        if (!d) return 'No hay modificaciones';
+                        const dt = new Date(d);
+                        if (isNaN(dt.getTime())) return 'No hay modificaciones';
+                        return dt.toLocaleString('es-EC', {
+                            year: 'numeric',
+                            month: 'long',
+                            day: 'numeric',
+                            hour: '2-digit',
+                            minute: '2-digit',
+                            second: '2-digit',
+                            hour12: false
+                        });
                     };
-                    return new Date(dateString).toLocaleDateString('es-ES', options);
-                };
 
-                // Formatear las fechas
-                const formattedCreatedAt = formatDate(establecimientoSocioLogInsert.created_at);
-                const formattedUpdatedAt = formatDate(lastItem?.created_at);
+                    const createdBy = establecimientoSocioLogInsert?.user?.name || 'N/A';
+                    const createdAt = fmt(establecimientoSocioLogInsert?.created_at);
+                    const updatedBy = lastItem?.user?.name || 'N/A';
+                    const updatedAt = fmt(lastItem?.created_at);
 
-                // Mostrar el modal con SweetAlert2
-                const swalInfo = Swal.fire({
-                    target: document.getElementById('ModalModificarEstablecimiento'),
-                    title: 'Información adicional',
-                    html: `
-                    <div class="container">
-                        <div class="row">
-                            <div class="col-12">
-                                <h5><strong>Creación</strong></h5>
-                                <p><strong>Usuario:</strong> ${establecimientoSocioLogInsert.user.name}</p>
-                                <p><strong>Fecha de creación:</strong> ${formattedCreatedAt}</p>
-                            </div>
-                        </div>
-                        <div class="row">
-                            <div class="col-12">
-                                <h5><strong>Última modificación</strong></h5>
-                                <p><strong>Usuario:</strong> ${lastItem?.user?.name}</p>
-                                <p><strong>Fecha de modificación:</strong> ${formattedUpdatedAt}</p>
-                            </div>
-                        </div>
-                    </div>
-                    `,
-                    showCloseButton: true,
-                    showConfirmButton: true,
-                    allowOutsideClick: false,
+                    Swal.fire({
+                        title: 'Información adicional',
+                        html: `
+                                <div class="container">
+                                    <div class="row">
+                                        <div class="col-12">
+                                            <h5><strong>Creación</strong></h5>
+                                            <p><strong>Usuario:</strong> ${createdBy}</p>
+                                            <p><strong>Fecha de creación:</strong> ${createdAt}</p>
+                                        </div>
+                                    </div>
+                                    <div class="row mt-2">
+                                        <div class="col-12">
+                                            <h5><strong>Última modificación</strong></h5>
+                                            <p><strong>Usuario:</strong> ${updatedBy}</p>
+                                            <p><strong>Fecha de modificación:</strong> ${updatedAt}</p>
+                                        </div>
+                                    </div>
+                                </div>
+                                `,
+                        showCloseButton: true,
+                        showConfirmButton: true,
+                        confirmButtonText: 'Cerrar',
+                        allowOutsideClick: false
+                    });
                 });
-            });
 
         });
     </script>

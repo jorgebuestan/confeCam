@@ -525,6 +525,139 @@
         });
 
 
+        /*=============================================================
+           FUNCIONAMIENTO VISUAL Y OPERATIVO DEL SELECT2 
+           PARA LAS ACTIVIDADES ECONOMICAS
+           ============================================================*/
+
+        (function() {
+            function wireConfecamSelect(selectId, placeholder, opts = {}) {
+                const settings = {
+                    closeOnSelect: true,
+                    ...opts
+                };
+
+                const $sel = $('#' + selectId);
+                if (!$sel.length || $sel.data('ms-wired')) return;
+                $sel.data('ms-wired', true);
+
+                $sel.addClass('ms-hidden');
+
+                const $wrap = $('<div class="ms"></div>');
+                const $control = $(`
+      <div class="ms-control" tabindex="0">
+        <input class="ms-input" type="text" placeholder="${placeholder || 'Buscar…'}" aria-label="Buscar">
+      </div>
+    `);
+                const $drop = $('<div class="ms-dropdown"></div>');
+
+                $sel.after($wrap.append($control, $drop));
+                const $input = $control.find('.ms-input');
+
+                function renderDropdown() {
+                    const html = $sel.find('option').map(function() {
+                        const val = this.value;
+                        const label = $(this).text();
+                        const checked = this.selected ? ' checked' : '';
+                        return `
+          <div class="ms-option${checked}" data-value="${val}" data-label="${label.toLowerCase()}">
+            <span>${label}</span>
+          </div>`;
+                    }).get().join('');
+                    $drop.html(html);
+                }
+                renderDropdown();
+
+                $control.on('click', function() {
+                    $drop.addClass('show');
+                    $input.trigger('focus');
+                });
+                $(document).on('click', function(e) {
+                    if (!$.contains($wrap[0], e.target)) $drop.removeClass('show');
+                });
+
+                $input.on('input', function() {
+                    const q = this.value.trim().toLowerCase();
+                    $drop.children('.ms-option').each(function() {
+                        const match = $(this).data('label').indexOf(q) !== -1;
+                        this.style.display = match ? '' : 'none';
+                    });
+                });
+
+                $drop.on('click', '.ms-option', function() {
+                    const val = $(this).data('value') + '';
+                    const opt = $sel.find(`option[value="${CSS.escape(val)}"]`)[0];
+                    if (!opt) return;
+
+                    const wasSelected = !!opt.selected;
+                    opt.selected = !wasSelected;
+                    $(this).toggleClass('checked', opt.selected);
+
+                    if (opt.selected) {
+                        // Igual que esperaba tu código
+                        $sel.trigger({
+                            type: 'select2:select',
+                            params: {
+                                data: {
+                                    id: val,
+                                    text: opt.text
+                                }
+                            }
+                        });
+
+                        // Cerrar tras seleccionar (no al deseleccionar)
+                        if (settings.closeOnSelect) {
+                            $drop.removeClass('show');
+                            $input.val('');
+                            // blur opcional si quieres ocultar teclado en móvil:
+                            // $control.trigger('blur');
+                        }
+                    } else {
+                        $sel.trigger({
+                            type: 'select2:unselect',
+                            params: {
+                                data: {
+                                    id: val,
+                                    text: opt.text
+                                }
+                            }
+                        });
+                    }
+
+                    $sel.trigger('change');
+                });
+
+                $sel.on('change', function() {
+                    $sel.find('option').each(function() {
+                        const row = $drop.find(
+                            `.ms-option[data-value="${CSS.escape(this.value)}"]`);
+                        row.toggleClass('checked', this.selected);
+                    });
+                });
+            }
+
+            // Auto-init
+            $(function() {
+                wireConfecamSelect('actividad_economica', 'Busca actividades…', {
+                    closeOnSelect: true
+                });
+                wireConfecamSelect('actividad_economica_mod', 'Busca actividades…', {
+                    closeOnSelect: true
+                });
+            });
+
+            // En modales (por si el DOM se renderiza allí)
+            $('#ModalCrearCamara').on('shown.bs.modal', () =>
+                wireConfecamSelect('actividad_economica', 'Busca actividades…', {
+                    closeOnSelect: true
+                })
+            );
+            $('#ModalModificarCamara').on('shown.bs.modal', () =>
+                wireConfecamSelect('actividad_economica_mod', 'Busca actividades…', {
+                    closeOnSelect: true
+                })
+            );
+        })();
 
         console.log('configuracion_validaciones.js cargado... Contiene validaciones de campos.');
 

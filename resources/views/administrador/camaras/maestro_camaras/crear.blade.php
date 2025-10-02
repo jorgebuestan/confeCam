@@ -299,7 +299,7 @@
                                             <div class="row mb-2 mt-1">
                                                 <div class="col-md-12 gap-1">
                                                     <select name="actividad_economica[]" id="actividad_economica"
-                                                        multiple data-plugin-selectTwo>
+                                                        multiple>
                                                         @foreach ($actividadesEconomicas as $id => $descripcion)
                                                             <option value="{{ $id }}">{{ $descripcion }}
                                                             </option>

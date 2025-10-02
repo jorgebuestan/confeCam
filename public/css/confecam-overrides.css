@@ -251,6 +251,47 @@ html:not(.sidebar-left-collapsed) #sidebar-left details[open] > ul > li + li{
 
 
 
+/* ===== MultiSelect básico para las actividades economicas ===== */
+.ms { position:relative; font:inherit; }
+.ms-control{
+  display:flex; flex-wrap:wrap; align-items:center; gap:6px;
+  min-height:38px; padding:6px 8px; background:#fff;
+  border:1px solid #d1d5db; border-radius:8px; cursor:text;
+}
+.ms-chip{
+  display:inline-flex; align-items:center; gap:6px;
+  padding:2px 8px; border-radius:9999px;
+  background:#eef6ff; border:1px solid #93c5fd; color:#1e3a8a;
+  font-size:12px;
+}
+.ms-chip .x{ cursor:pointer; opacity:.75; }
+.ms-chip .x:hover{ opacity:1; }
+.ms-input{ flex:1 1 auto; min-width:100px; border:0; outline:0; background:transparent; font:inherit; }
+
+.ms-dropdown{
+  position:absolute; left:0; right:0; top:100%; margin-top:6px;
+  background:#fff; border:1px solid #e5e7eb; border-radius:10px;
+  box-shadow:0 12px 24px rgba(0,0,0,.12); max-height:280px; overflow:auto;
+  display:none; z-index:6000;
+}
+.ms-dropdown.show{ display:block; }
+
+.ms-option{ display:flex; align-items:center; gap:8px; padding:10px 12px; cursor:pointer; }
+.ms-option:hover{ background:rgba(2,132,199,.10); }
+.ms-option.checked::before{ content:"✓"; color:#16a34a; font-weight:700; }
+
+/* Oculta el select nativo pero mantiene el envío */
+select[multiple].ms-hidden{
+  position:absolute !important; left:-99999px !important; width:1px !important; height:1px !important;
+  opacity:0 !important; pointer-events:none !important;
+}
+
+/* Si lo usas dentro de modal, asegura stacking */
+.modal .ms-dropdown{ z-index:6000 !important; }
+
+
+
+
 /* =========================================================
    ==============    M Ó V I L  (< 900px)    ==============
    ========================================================= */

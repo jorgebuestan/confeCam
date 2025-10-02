@@ -155,10 +155,10 @@ class EstablecimientoCamaraObligacionController extends Controller
             $btns = '<div class="d-flex justify-content-center align-items-center gap-2">';
 
             if ($canEditar) {
-                $btns .= '<button class="btn btn-outline-warning mb-3 btn-sm rounded-pill edit-modal" title="Modificar" data-id="' . $row->id . '">&nbsp;<i class="fas fa-pen"></i></button>';
+                $btns .= '<button class="btn btn-outline-warning mb-3 btn-sm rounded-pill edit-modal" title="Modificar" data-id="' . $row->id . '"><i class="fas fa-pen"></i></button>';
             }
             if ($canEliminar) {
-                $btns .= '<button class="btn btn-outline-danger btn-sm rounded-pill mb-3 delete-obligacion" title="Eliminar" data-id="' . $row->id . '">&nbsp;<i class="fas fa-trash"></i></button>';
+                $btns .= '<button class="btn btn-outline-danger btn-sm rounded-pill mb-3 delete-obligacion" title="Eliminar" data-id="' . $row->id . '"><i class="fas fa-trash"></i></button>';
             }
             if (!$canEditar && !$canEliminar) {
                 $btns .= '<span class="text-muted">—</span>';

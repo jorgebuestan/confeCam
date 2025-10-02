@@ -99,8 +99,7 @@ class ObligacionesEntidadController extends Controller
                 if ($puedeEliminar) {
                     $btn = '<div class="flex items-center justify-center w-full">
                             <button class="btn btn-outline-danger btn-sm rounded-pill mb-3 delete-obligacion" title="Eliminar" data-id="' . $obligacion->register . '">
-                                &nbsp;<i class="fa fa-trash"></i>&nbsp;
-                            </button>
+                                &nbsp;<i class="fa fa-trash"></i></button>
                         </div>';
                 } else {
                     // sin permiso => no mostramos botón (o podrías poner un texto gris si prefieres)

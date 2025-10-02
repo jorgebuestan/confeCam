@@ -87,6 +87,10 @@
             /* box-shadow: var(--tw-ring-offset-shadow), var(--tw-ring-shadow), var(--tw-shadow); */
             border-color: transparent !important;
         }
+
+        .swal2-container {
+            z-index: 12000 !important;
+        }
     </style>
 
 
@@ -460,8 +464,7 @@
                             </div>
                             <div class="row">
                                 <div class="col-md-12">
-                                    <select name="actividad_economica[]" id="actividad_economica" multiple
-                                        data-plugin-selectTwo>
+                                    <select name="actividad_economica[]" id="actividad_economica" multiple>
                                     </select>
                                     <input type="hidden" id="hiddenSelectedItems"
                                         name="actividad_economica_seleccionados">
@@ -506,7 +509,8 @@
             <div class="modal-dialog modal-xl">
                 <div class="modal-content">
                     <div class="modal-header">
-                        <h5 class="modal-title" id="ModalModificarEstablecimientoLabel"><b>Modificar Establecimiento</b></h5>
+                        <h5 class="modal-title" id="ModalModificarEstablecimientoLabel"><b>Modificar Establecimiento</b>
+                        </h5>
                         <button type="button" class="btn btn-warning" id="btn-more-info">
                             <i class="fas fa-info"></i>
                         </button>
@@ -815,8 +819,7 @@
                             </div>
                             <div class="row">
                                 <div class="col-md-12">
-                                    <select name="actividad_economica_mod" id="actividad_economica_mod" multiple
-                                        data-plugin-selectTwo>
+                                    <select name="actividad_economica_mod" id="actividad_economica_mod" multiple>
                                     </select>
                                     <input type="hidden" id="hiddenSelectedItemsMod"
                                         name="actividad_economica_seleccionados_mod">
@@ -870,6 +873,172 @@
 
     <script>
         $(document).ready(function() {
+
+            /*=====================================================
+                 BRIDGE PARA EL FLUJO DE ACTIVIDADES ECONOMICAS
+                        DE ESTA VISTA
+            =======================================================*/
+
+            (function() {
+                function wireConfecamSelect(selectId, placeholder, opts = {}) {
+                    const settings = {
+                        closeOnSelect: true,
+                        ...opts
+                    };
+                    const $sel = $('#' + selectId);
+                    if (!$sel.length || $sel.data('ms-wired')) return;
+                    $sel.data('ms-wired', true);
+
+                    // Oculta el select nativo (seguirá sincronizado)
+                    $sel.addClass('ms-hidden');
+
+                    // Construcción UI
+                    const $wrap = $('<div class="ms"></div>');
+                    const $control = $(`
+      <div class="ms-control" tabindex="0">
+        <input class="ms-input" type="text" placeholder="${placeholder || 'Buscar…'}" aria-label="Buscar">
+      </div>
+    `);
+                    const $drop = $('<div class="ms-dropdown"></div>');
+                    $sel.after($wrap.append($control, $drop));
+
+                    const $input = $control.find('.ms-input');
+
+                    // --- Render / Sync helpers ------------------------------
+                    function renderDropdown() {
+                        const html = $sel.find('option').map(function() {
+                            const val = this.value,
+                                label = $(this).text();
+                            const checked = this.selected ? ' checked' : '';
+                            return `<div class="ms-option${checked}" data-value="${val}" data-label="${label.toLowerCase()}"><span>${label}</span></div>`;
+                        }).get().join('');
+                        $drop.html(html);
+                    }
+
+                    function syncChecksFromSelect() {
+                        $sel.find('option').each(function() {
+                            const row = $drop.find(
+                                `.ms-option[data-value="${CSS.escape(this.value)}"]`);
+                            row.toggleClass('checked', this.selected);
+                        });
+                    }
+
+                    function open() {
+                        $drop.addClass('show');
+                        $input.trigger('focus');
+                    }
+
+                    function close() {
+                        $drop.removeClass('show');
+                        $input.val('');
+                        filter('');
+                    }
+
+                    function filter(q = '') {
+                        const query = q.trim().toLowerCase();
+                        $drop.children('.ms-option').each(function() {
+                            const match = $(this).data('label').indexOf(query) !== -1;
+                            this.style.display = match ? '' : 'none';
+                        });
+                    }
+
+                    function rebuild() {
+                        const wasOpen = $drop.hasClass('show');
+                        const q = $input.val();
+                        renderDropdown();
+                        syncChecksFromSelect();
+                        if (q) filter(q);
+                        if (wasOpen) open();
+                        else close();
+                    }
+
+                    // Render inicial
+                    renderDropdown();
+
+                    // --- API pública para tu código (rebuild/open/close) ----
+                    $sel.data('msApi', {
+                        rebuild,
+                        open,
+                        close
+                    });
+                    $sel.on('ms:rebuild', rebuild); // permite $('#id').trigger('ms:rebuild')
+
+                    // --- Eventos UI -----------------------------------------
+                    $control.on('click', open);
+                    $(document).on('click', (e) => {
+                        if (!$.contains($wrap[0], e.target)) close();
+                    });
+                    $input.on('input', () => filter($input.value || $input.val()));
+
+                    // Selección / deselección → emite tus eventos select2:*
+                    $drop.on('click', '.ms-option', function() {
+                        const val = $(this).data('value') + '';
+                        const opt = $sel.find(`option[value="${CSS.escape(val)}"]`)[0];
+                        if (!opt) return;
+
+                        const was = !!opt.selected;
+                        opt.selected = !was;
+                        $(this).toggleClass('checked', opt.selected);
+
+                        if (opt.selected) {
+                            $sel.trigger({
+                                type: 'select2:select',
+                                params: {
+                                    data: {
+                                        id: val,
+                                        text: opt.text
+                                    }
+                                }
+                            });
+                            if (settings.closeOnSelect) close(); // <- CIERRA tras seleccionar
+                        } else {
+                            $sel.trigger({
+                                type: 'select2:unselect',
+                                params: {
+                                    data: {
+                                        id: val,
+                                        text: opt.text
+                                    }
+                                }
+                            });
+                        }
+                        $sel.trigger('change'); // por si alguien escucha
+                    });
+
+                    // Si tu lógica externa hace .val(...).trigger('change'), reflejamos checks
+                    $sel.on('change', syncChecksFromSelect);
+                }
+
+                // Auto-init (ajusta si van en modal)
+                $(function() {
+                    wireConfecamSelect('actividad_economica', 'Busca actividades…', {
+                        closeOnSelect: true
+                    });
+                    wireConfecamSelect('actividad_economica_mod', 'Busca actividades…', {
+                        closeOnSelect: true
+                    });
+                });
+
+                // En modales Bootstrap (por si el DOM nace allí)
+                $('#ModalEstablecimiento').on('shown.bs.modal', () =>
+                    wireConfecamSelect('actividad_economica', 'Busca actividades…', {
+                        closeOnSelect: true
+                    })
+                );
+                $('#ModalModificarEstablecimiento').on('shown.bs.modal', () =>
+                    wireConfecamSelect('actividad_economica_mod', 'Busca actividades…', {
+                        closeOnSelect: true
+                    })
+                );
+
+                // Exponer por si lo quieres llamar a mano
+                window.initConfecamSelect = (id, ph) => wireConfecamSelect(id, ph, {
+                    closeOnSelect: true
+                });
+            })();
+
+            /*====================== FIN DEL BRIGDE ==================================*/
+
 
             var FechaInicioActividades = $('#fecha_inicio_actividades_mod');
             var FechaCeseActividades = $('#fecha_cese_actividades_mod');
@@ -925,6 +1094,8 @@
                 // refresca select2
                 $('#actividad_economica').val(null).trigger('change');
                 $('#actividad_economica_mod').val(null).trigger('change');
+                $('#actividad_economica, #actividad_economica_mod').trigger('ms:rebuild').val(null).trigger(
+                    'change');
             }
 
             Swal.fire({
@@ -1016,7 +1187,7 @@
                         allowOutsideClick: false
                     });
                 } else {
-                    // 👇 NUEVO: hidrata actividades para la cámara efectiva (aunque el select esté bloqueado)
+                    // NUEVO: hidrata actividades para la cámara efectiva (aunque el select esté bloqueado)
                     hydrateActividadesDisponibles(camaraSeleccionada);
 
                     // Mostrar el nombre de la cámara seleccionada en el modal
@@ -1090,16 +1261,10 @@
                         `<option value=${actividad.id}>${actividad.descripcion}</option>`
                     );
                 });
+                $('#actividad_economica, #actividad_economica_mod').trigger('ms:rebuild').val(null).trigger(
+                    'change');
             });
 
-            // Inicializar Select2 con búsqueda habilitada
-            // Inicializar Select2
-            // Inicializar Select2
-            $('#actividad_economica').select2({
-                placeholder: "Selecciona una o más opciones",
-                width: '100%',
-                allowClear: true
-            });
 
             function syncHiddenInput() {
                 $('#hiddenSelectedItems').val(selectedItems.join(',')); // Actualizar el campo oculto
@@ -1111,7 +1276,7 @@
             $('#actividad_economica').on('select2:select', function(e) {
                 const selectedId = parseInt(e.params.data.id); // Convertir a cadena
                 const selectedText = e.params.data.text;
-                if (selectedItems.length >= 6) {
+                /*if (selectedItems.length >= 6) {
                     Swal.fire({
                         target: document.getElementById('ModalEstablecimiento'),
                         icon: 'error',
@@ -1120,7 +1285,7 @@
                     });
                     $(this).val(null).trigger('change'); // Resetear el dropdown
                     return;
-                }
+                }*/
                 if (!selectedItems.includes(selectedId)) {
                     selectedItems.push(selectedId); // Agregar al array como cadena
                     $('#selectedList').append(`
@@ -1165,12 +1330,6 @@
                 syncHiddenInput(); // Sincronizar el campo oculto
             });
 
-            $('#actividad_economica_mod').select2({
-                placeholder: "Selecciona una o más opciones",
-                width: '100%',
-                allowClear: true
-            });
-
             function syncHiddenInputMod() {
                 $('#hiddenSelectedItemsMod').val(selectedItemsMod.join(',')); // Actualizar el campo oculto
             }
@@ -1181,7 +1340,7 @@
             $('#actividad_economica_mod').on('select2:select', function(e) {
                 const selectedId = parseInt(e.params.data.id); // Convertir a cadena
                 const selectedText = e.params.data.text;
-                if (selectedItemsMod.length >= 6) {
+                /*if (selectedItemsMod.length >= 6) {
                     Swal.fire({
                         target: document.getElementById('ModalModificarEstablecimiento'),
                         icon: 'error',
@@ -1190,14 +1349,14 @@
                     });
                     $(this).val(null).trigger('change'); // Resetear el dropdown
                     return;
-                }
+                }*/
                 if (!selectedItemsMod.includes(selectedId)) {
                     selectedItemsMod.push(selectedId); // Agregar el ID al array
                     $('#selectedList_mod').append(`
-                <span class="badge bg-primary me-2 selected-item" data-id="${selectedId}">
-                    ${selectedText} <span class="remove-item" style="cursor: pointer;">&times;</span>
-                </span>
-            `);
+                            <span class="badge bg-primary me-2 selected-item" data-id="${selectedId}">
+                                ${selectedText} <span class="remove-item" style="cursor: pointer;">&times;</span>
+                            </span>
+                            `);
 
                     syncHiddenInputMod(); // Sincronizar el campo oculto
                 }
@@ -2231,10 +2390,6 @@
                                 actividadesEstablecimiento = actividadesEstablecimiento
                                     .filter(id => actividadesDisponibles.some(actividad =>
                                         parseInt(actividad.id) === parseInt(id)));
-                                // const disponiblesIds = (actividadesDisponibles || []).map(a =>
-                                //     parseInt(a.id));
-                                // actividadesEstablecimiento = (actividadesEstablecimiento || [])
-                                //     .filter(id => disponiblesIds.includes(parseInt(id)));
                                 actividadesEstablecimiento.forEach(function(id) {
                                     id = parseInt(id);
                                     // Obtener el texto de la opción seleccionada
@@ -2678,9 +2833,6 @@
                     }
                 }
 
-                //alert($('#fecha_cese_actividades_mod').val()); return;
-
-                //$('#carga').show();
                 Swal.fire({
                     target: document.getElementById('ModalModificarEstablecimiento'),
                     title: 'Enviando datos para modificación de Establecimiento',
@@ -2692,119 +2844,62 @@
                     }
                 });
 
-                // Aquí puedes añadir la lógica para enviar el formulario modificado
+                // Lógica para enviar el formulario modificado
                 var formData = new FormData(document.getElementById("ModalModificarEstablecimiento"));
+
                 $.ajax({
                     url: "{{ route('admin.modificar_establecimiento') }}",
                     type: "post",
-                    dataType: "html",
+                    dataType: "json",
                     data: formData,
                     cache: false,
                     contentType: false,
                     processData: false
                 }).done(function(res) {
-                    msg = JSON.parse(res).response.msg
-                    //alert(msg);
-                    //location.reload();
+                    const msg = (res && res.response && res.response.msg) ? res.response.msg :
+                        'Cambios guardados.';
 
-                    //alert(res.success); // Mostrar el mensaje de éxito en un alert
                     Swal.fire({
-                        icon: 'success', // Cambiado a 'success' para mostrar un mensaje positivo
+                        icon: 'success',
                         title: 'Éxito',
                         text: msg,
                         confirmButtonText: 'Aceptar',
-                        allowOutsideClick: false
+                        allowOutsideClick: false,
+                        allowEscapeKey: false // <- evita cerrar con Esc
+                    }).then((result) => {
+                        if (result.isConfirmed) {
+                            $('#ModalModificarEstablecimiento').modal(
+                                'hide'); // cierra el modal
+                            location.reload(); // recarga después del clic
+                        }
                     });
-                    location.reload();
-                    $('#ModalModificarEstablecimiento').modal(
-                        'hide'); // Cerrar el modal después de guardar
-                    //$('#carga').hide();
+
                 }).fail(function(res) {
+                    // Intenta leer el mensaje de error de forma segura
+                    let errMsg = 'Hubo un problema al modificar el Establecimiento';
+                    try {
+                        const j = typeof res.responseJSON === 'object' ? res.responseJSON : JSON
+                            .parse(res.responseText || '{}');
+                        errMsg = j?.error || j?.message || errMsg;
+                    } catch (e) {}
+
                     Swal.fire({
                         target: document.getElementById(
                             'ModalModificarEstablecimiento'),
                         icon: 'error',
                         title: 'Error',
-                        text: res.responseText.error ||
-                            'Hubo un problema al modificar el Establecimiento',
+                        text: errMsg,
                         confirmButtonText: 'Aceptar',
                         allowOutsideClick: false,
-                        showConfirmButton: true,
-                    }).then((result) => {
-                        if (result.isConfirmed) {
-                            console.error(res.responseText.error ||
-                                'Hubo un problema al modificar el Establecimiento');
-                        }
+                        allowEscapeKey: false,
+                        showConfirmButton: true
+                    }).then(() => {
+                        console.error(errMsg);
                     });
-                    return;
                 });
-                //$('#carga').hide();
+
             });
 
-            // $(document).on('click', '.delete-establecimiento', async function() {
-            //     var button = $(this);
-            //     var establecimientoId = button.data('id');
-
-
-            //     const result = await Swal.fire({
-            //         title: '¿Está seguro de que desea eliminar este registro?',
-            //         text: "Esta acción no se puede deshacer.",
-            //         icon: 'warning',
-            //         showCancelButton: true,
-            //         confirmButtonColor: '#d33',
-            //         cancelButtonColor: '#3085d6',
-            //         confirmButtonText: 'Aceptar',
-            //         cancelButtonText: 'Cancelar',
-            //         allowOutsideClick: false,
-            //     });
-            //     console.log(result); // Verifica que se haya confirmado la eliminación
-
-
-            //     if (result.isConfirmed) {
-            //         Swal.fire({
-            //             title: 'Cargando',
-            //             text: 'Por favor espere',
-            //             icon: 'info',
-            //             allowOutsideClick: false,
-            //             didOpen: () => {
-            //                 Swal.showLoading()
-            //             }
-            //         });
-            //         //alert('Eliminar');
-            //         $.ajax({
-            //             url: "{{ route('admin.eliminar_establecimiento', ':id') }}".replace(
-            //                 ':id', establecimientoId),
-            //             method: 'POST',
-            //             data: {
-            //                 _token: '{{ csrf_token() }}'
-            //             },
-            //             success: function(response) {
-            //                 Swal.close();
-            //                 Swal.fire({
-            //                     icon: 'success',
-            //                     title: 'Éxito',
-            //                     text: 'Registro eliminado correctamente.',
-            //                     confirmButtonText: 'Aceptar',
-            //                     allowOutsideClick: false
-            //                 });
-            //                 location.reload();
-            //             },
-            //             error: function(xhr, status, error) {
-            //                 console.error(xhr.responseText);
-            //                 Swal.fire({
-            //                     icon: 'error',
-            //                     title: 'Error',
-            //                     text: 'Hubo un problema al eliminar el Registro.',
-            //                     confirmButtonText: 'Aceptar',
-            //                     allowOutsideClick: false
-            //                 });
-            //             }
-            //         });
-            //     } else {
-            //         // El usuario canceló la eliminación
-            //         console.log('Eliminación cancelada por el usuario.');
-            //     }
-            // });
 
             const deleteUrlTmpl = "{{ route('admin.eliminar_establecimiento', ['id' => '__ID__']) }}";
 
