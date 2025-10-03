@@ -6,7 +6,7 @@
     <!-- Basic -->
     <meta charset="UTF-8">
 
-    <title>Cámara de Comercio</title>
+    <title>@yield('pagename', 'Cámara de Comercio')</title>
     <meta name="keywords" content="HTML5 Admin Template" />
     <meta name="description" content="Porto Admin - Responsive HTML5 Template">
     <meta name="author" content="okler.net">
@@ -41,9 +41,6 @@
             <!-- Main Content -->
             <section role="main" id="content-body"
                 class="content-body !flex-grow !flex !flex-col !w-screen !px-0 !pt-0 md:!ml-64 ml-0 !overflow-y-auto !h-[calc(100vh-60px)]">
-                {{-- <header class="py-3 px-4 flex items-center gap-4 content-header text-white">
-                    <h4 class="font-bold">@yield('pagename', 'Dashboard')</h4>
-                </header> --}}
                 <main class="p-2 w-full !max-w-full">
                     @hasSection('content')
                         @yield('content')
@@ -52,14 +49,24 @@
                             <div class="row">
                                 <div class="col-md-12">
                                     <div class="card">
-                                        <div class="card-header">
-                                            <h3>Bienvenido al Dashboard</h3>
-                                        </div>
-                                        <div class="card-body">
-                                            <p>Esta es la página principal del sistema de la Cámara de Comercio. Utilice
-                                                el
-                                                menú de la izquierda para navegar por las diferentes secciones.</p>
-                                        </div>
+                                        {{-- Texto explicativo existente --}}
+                                        <hr class="my-4">
+                                        <p>Has iniciado sesión correctamente en la plataforma de gestión de la
+                                            <strong>Cámara de
+                                                Comercio</strong>.</p>
+                                        <p>Desde el menú lateral izquierdo puedes acceder a los diferentes módulos del
+                                            sistema:</p>
+                                        <ul>
+                                            <li>📋 <strong>Usuarios:</strong> gestión de cuentas y roles.</li>
+                                            <li>🏢 <strong>Establecimientos:</strong> administración de empresas
+                                                registradas.</li>
+                                            <li>📷 <strong>Cámaras:</strong> asignación y mantenimiento.</li>
+                                            <li>📊 <strong>Reportes:</strong> estadísticas por cámara, socio y
+                                                obligaciones.</li>
+                                        </ul>
+                                        <p>Utiliza las funciones según tu nivel de permisos asignado. Si tienes dudas,
+                                            contacta con un
+                                            administrador del sistema.</p>
                                     </div>
                                 </div>
                             </div>

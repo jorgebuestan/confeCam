@@ -29,6 +29,7 @@ use App\Http\Controllers\RolPermisoController;
 use App\Http\Middleware\SetCurrentCamaraContext;
 use App\Http\Controllers\SolicitudSocioController;
 use App\Http\Controllers\SolicitudSocioArchivoController;
+use App\Http\Controllers\DashboardController;
 
 
 
@@ -47,9 +48,26 @@ Route::get('/', function () {
     return view('auth.login');
 });
 
-Route::get('/dashboard', function () {
-    return view('dashboard');
-})->middleware(['auth', 'verified', 'password.change'])->name('dashboard');
+/*======================================================
+
+    RUTAS UTILIZADAS EN LA VISUALIZACION DEL DASHBOARD
+
+========================================================*/
+
+Route::get('/dashboard', [DashboardController::class, 'index'])
+    ->middleware(['auth', 'verified', 'password.change'])
+    ->name('dashboard');
+
+Route::get('/dashboard/socios-by-camara', [DashboardController::class, 'sociosByCamara'])
+    ->middleware(['auth'])
+    ->name('dashboard.socios.byCamara');
+
+// Endpoints de datos para los gráficos dependientes:
+Route::get('/dashboard/data/camaras-registradas', [DashboardController::class, 'dataCamarasRegistradas'])
+    ->middleware(['auth'])->name('dashboard.data.camaras_reg');
+
+Route::get('/dashboard/data/socios-registrados', [DashboardController::class, 'dataSociosRegistrados'])
+    ->middleware(['auth'])->name('dashboard.data.socios_reg');
 
 
 Route::middleware('auth')->group(function () {

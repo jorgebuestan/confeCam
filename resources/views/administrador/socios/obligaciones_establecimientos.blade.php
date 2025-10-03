@@ -1,4 +1,5 @@
-@extends('dashboard')
+@extends('layouts.app')
+
 
 @section('pagename')
     Obligaciones por Socio
