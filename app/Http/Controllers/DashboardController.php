@@ -373,7 +373,7 @@ class DashboardController extends Controller
 
     public function dataCamarasRegistradas(Request $request)
     {
-         /** @var \App\Models\User|\Spatie\Permission\Traits\HasRoles $u */
+        /** @var \App\Models\User|\Spatie\Permission\Traits\HasRoles $u */
         $u  = auth()->user();
         $pr = app(PermissionRegistrar::class);
 
@@ -418,7 +418,7 @@ class DashboardController extends Controller
 
     public function dataSociosRegistrados(Request $request)
     {
-         /** @var \App\Models\User|\Spatie\Permission\Traits\HasRoles $u */
+        /** @var \App\Models\User|\Spatie\Permission\Traits\HasRoles $u */
         $u  = auth()->user();
         $pr = app(PermissionRegistrar::class);
 
@@ -459,5 +459,323 @@ class DashboardController extends Controller
             'labels' => $labelsES,
             'values' => $values,
         ]);
+    }
+
+
+    // =========================================
+    // 
+    //       Helpers de períodos/fechas
+    //
+    // ==========================================
+
+    private function monthsByTipo(?string $tipo): int
+    {
+        return match (mb_strtolower($tipo ?? '')) {
+            'mensual'   => 1,
+            'bimensual' => 2,
+            'trimestral' => 3,
+            'semestral' => 6,
+            'anual'     => 12,
+            default     => 0,
+        };
+    }
+
+    private function periodKeyUnique(string $fechaPresentacion): string
+    {
+        return 'U:' . Carbon::parse($fechaPresentacion)->format('Y-m-d');
+    }
+
+    private function periodKeyMonthly(Carbon $date): string
+    {
+        return 'M:' . $date->format('Y-m');
+    }
+
+    private function periodKeyBimensual(Carbon $date): string
+    {
+        // normalizamos al mes de inicio del bimestre: 1-2->01, 3-4->03, ...
+        $m = (int)$date->format('n');
+        $start = $m % 2 === 0 ? $m - 1 : $m;
+        return 'B2:' . $date->format('Y-') . str_pad((string)$start, 2, '0', STR_PAD_LEFT);
+    }
+
+    private function periodKeyTrimestral(Carbon $date): string
+    {
+        $q = (int)ceil($date->format('n') / 3);
+        return 'Q:' . $date->format('Y-') . 'Q' . $q;
+    }
+
+    private function periodKeySemestral(Carbon $date): string
+    {
+        $s = (int)ceil($date->format('n') / 6);
+        return 'S:' . $date->format('Y-') . 'S' . $s;
+    }
+
+    private function periodKeyAnual(Carbon $date): string
+    {
+        return 'A:' . $date->format('Y');
+    }
+
+    /**
+     * Devuelve la "clave de periodo" para una fecha y tipo de presentación.
+     */
+    private function periodKeyForTipo(?string $tipo, Carbon $date): string
+    {
+        return match (mb_strtolower($tipo ?? '')) {
+            'mensual'    => $this->periodKeyMonthly($date),
+            'bimensual'  => $this->periodKeyBimensual($date),
+            'trimestral' => $this->periodKeyTrimestral($date),
+            'semestral'  => $this->periodKeySemestral($date),
+            'anual'      => $this->periodKeyAnual($date),
+            default      => $this->periodKeyMonthly($date), // fallback
+        };
+    }
+
+    /**
+     * Calcula la próxima fecha de presentación (>= hoy) para una obligación.
+     * - Única vez: fecha_presentacion
+     * - Consecutiva: avanza en 'step' meses desde fecha_inicio hasta >= hoy
+     */
+    private function nextDueDate(?string $tiempo, ?string $tipo, ?string $fechaInicio, ?string $fechaPresentacion, Carbon $today): ?Carbon
+    {
+        $tiempo = mb_strtolower($tiempo ?? '');
+
+        if ($tiempo === 'unica vez') {
+            return $fechaPresentacion ? Carbon::parse($fechaPresentacion)->startOfDay() : null;
+        }
+
+        if ($tiempo === 'consecutiva') {
+            if (!$fechaInicio) return null;
+            $due  = Carbon::parse($fechaInicio)->startOfDay();
+            $step = $this->monthsByTipo($tipo);
+            if ($step <= 0) return null;
+
+            while ($due->lt($today)) {
+                $due->addMonthsNoOverflow($step);
+                if ($due->diffInYears($today) > 50) break; // safety
+            }
+            return $due;
+        }
+
+        return null;
+    }
+
+    /**
+     * Genera todas las "claves de periodo" esperadas entre fecha_inicio y hoy (solo para consecutivas).
+     */
+    private function expectedPeriodKeysUntilToday(?string $tipo, ?string $fechaInicio, Carbon $today): array
+    {
+        if (!$fechaInicio) return [];
+        $step = $this->monthsByTipo($tipo);
+        if ($step <= 0) return [];
+
+        $keys = [];
+        $cursor = Carbon::parse($fechaInicio)->startOfDay();
+        while ($cursor->lte($today)) {
+            $keys[] = $this->periodKeyForTipo($tipo, $cursor);
+            $cursor->addMonthsNoOverflow($step);
+            if (count($keys) > 1000) break; // safety limit
+        }
+        return $keys;
+    }
+
+    // === Datos desde BD ===
+
+    /**
+     * Trae obligaciones de camaras_obligaciones y socios_obligaciones (scoped).
+     */
+    private function fetchObligacionesRaw(Request $request, bool $isGlobal, ?int $teamId)
+    {
+        // (A) camaras_obligaciones
+        $qCam = DB::table('camaras_obligaciones as co')
+            ->join('obligaciones as o', 'o.id', '=', 'co.id_obligacion')
+            ->join('tiempo_presentacion as tp', 'tp.id', '=', 'o.id_tiempo_presentacion')
+            ->join('tipo_presentacion as tpr', 'tpr.id', '=', 'o.id_tipo_presentacion')
+            ->leftJoin('establecimientos as e', 'e.id', '=', 'co.id_establecimiento')
+            ->selectRaw("
+            'camara' as origen,
+            co.id   as asign_id,
+            co.id_camara,
+            NULL    as id_socio,
+            co.id_establecimiento,
+            o.id    as obligacion_id,
+            o.obligacion as obligacion_nombre,
+            tp.descripcion  as tiempo_desc,
+            tpr.descripcion as tipo_desc,
+            co.fecha_inicio,
+            co.fecha_presentacion
+        ")
+            ->where('co.estado', 1);
+
+        if ($isGlobal && $request->filled('camara_id')) {
+            $qCam->where('co.id_camara', (int)$request->input('camara_id'));
+        } elseif (!$isGlobal) {
+            $qCam->where('co.id_camara', $teamId);
+        }
+
+        // (B) socios_obligaciones
+        $qSoc = DB::table('socios_obligaciones as so')
+            ->join('obligaciones as o', 'o.id', '=', 'so.id_obligacion')
+            ->join('tiempo_presentacion as tp', 'tp.id', '=', 'o.id_tiempo_presentacion')
+            ->join('tipo_presentacion as tpr', 'tpr.id', '=', 'o.id_tipo_presentacion')
+            ->leftJoin('establecimientos as e', 'e.id', '=', 'so.id_establecimiento')
+            ->leftJoin('camaras_socios as cs', 'cs.id_socio', '=', 'so.id_socio')
+            ->selectRaw("
+            'socio' as origen,
+            so.id   as asign_id,
+            COALESCE(cs.id_camara, e.id_camara) as id_camara,
+            so.id_socio,
+            so.id_establecimiento,
+            o.id    as obligacion_id,
+            o.obligacion as obligacion_nombre,
+            tp.descripcion  as tiempo_desc,
+            tpr.descripcion as tipo_desc,
+            so.fecha_inicio,
+            so.fecha_presentacion
+        ")
+            ->where('so.estado', 1);
+
+        if ($isGlobal && $request->filled('camara_id')) {
+            $cid = (int)$request->input('camara_id');
+            $qSoc->where(function ($w) use ($cid) {
+                $w->where('cs.id_camara', $cid)
+                    ->orWhere('e.id_camara', $cid);
+            });
+        } elseif (!$isGlobal) {
+            $qSoc->where(function ($w) use ($teamId) {
+                $w->where('cs.id_camara', $teamId)
+                    ->orWhere('e.id_camara', $teamId);
+            });
+        }
+
+        // Rango opcional (para ventana de trabajo)
+        if ($request->filled('date_from')) {
+            $from = Carbon::parse($request->input('date_from'))->startOfDay();
+            $qCam->where(function ($w) use ($from) {
+                $w->whereDate('co.fecha_presentacion', '>=', $from)
+                    ->orWhereDate('co.fecha_inicio', '>=', $from);
+            });
+            $qSoc->where(function ($w) use ($from) {
+                $w->whereDate('so.fecha_presentacion', '>=', $from)
+                    ->orWhereDate('so.fecha_inicio', '>=', $from);
+            });
+        }
+        if ($request->filled('date_to')) {
+            $to = Carbon::parse($request->input('date_to'))->endOfDay();
+            $qCam->where(function ($w) use ($to) {
+                $w->whereDate('co.fecha_presentacion', '<=', $to)
+                    ->orWhereDate('co.fecha_inicio', '<=', $to);
+            });
+            $qSoc->where(function ($w) use ($to) {
+                $w->whereDate('so.fecha_presentacion', '<=', $to)
+                    ->orWhereDate('so.fecha_inicio', '<=', $to);
+            });
+        }
+
+        return $qCam->unionAll($qSoc)->get(); // Collection stdClass
+    }
+
+    /**
+     * Devuelve un map de cumplimientos por (origen+asign_id) => set(periodo => true)
+     */
+    private function fetchCumplimientosMap(array $keys): array
+    {
+        if (empty($keys)) return [];
+
+        // keys: array de ['origen'=>'camara|socio','asign_id'=>int]
+        // Traemos todos y los agrupamos
+        $query = DB::table('obligaciones_cumplimientos')
+            ->where(function ($q) use ($keys) {
+                foreach ($keys as $i => $k) {
+                    $q->orWhere(function ($w) use ($k) {
+                        $w->where('origen', $k['origen'])
+                            ->where('asign_id', $k['asign_id']);
+                    });
+                }
+            })
+            ->select('origen', 'asign_id', 'periodo')
+            ->get();
+
+        $map = [];
+        foreach ($query as $row) {
+            $key = $row->origen . ':' . $row->asign_id;
+            $map[$key][$row->periodo] = true;
+        }
+        return $map; // ['camara:12' => ['M:2024-01'=>true, ...], ...]
+    }
+
+    /**
+     * Construye KPIs: vencida / próxima (≤30d) / al_dia / cumplida
+     * usando los cumplimientos reales por periodo.
+     */
+    private function buildObligacionesResumenConCumplimientos($rows): array
+    {
+        $today   = Carbon::today();
+        $soonEnd = Carbon::today()->addDays(30);
+
+        $resumen = ['vencida' => 0, 'proxima' => 0, 'al_dia' => 0, 'cumplida' => 0];
+        $topVencidas = [];
+
+        // Prepara llaves para buscar cumplimientos
+        $keys = [];
+        foreach ($rows as $r) {
+            $keys[] = ['origen' => $r->origen, 'asign_id' => $r->asign_id];
+        }
+        $cumplidos = $this->fetchCumplimientosMap($keys);
+
+        foreach ($rows as $r) {
+            $key = $r->origen . ':' . $r->asign_id;
+
+            // Única vez
+            if (mb_strtolower($r->tiempo_desc) === 'unica vez') {
+                if (!$r->fecha_presentacion) continue;
+                $due = Carbon::parse($r->fecha_presentacion)->startOfDay();
+                $pKey = $this->periodKeyUnique($r->fecha_presentacion);
+
+                $estaCumplida = !empty($cumplidos[$key][$pKey]);
+
+                if ($estaCumplida) {
+                    $resumen['cumplida']++;
+                    continue;
+                }
+
+                if ($due->lt($today)) {
+                    $resumen['vencida']++;
+                    $topVencidas[$r->obligacion_nombre] = ($topVencidas[$r->obligacion_nombre] ?? 0) + 1;
+                } elseif ($due->lte($soonEnd)) {
+                    $resumen['proxima']++;
+                } else {
+                    $resumen['al_dia']++;
+                }
+                continue;
+            }
+
+            // Consecutiva
+            $expected = $this->expectedPeriodKeysUntilToday($r->tipo_desc, $r->fecha_inicio, $today);
+            $hayVencida = false;
+
+            foreach ($expected as $pKey) {
+                // si algún periodo pasado no está cumplido, ya está vencida
+                if (empty($cumplidos[$key][$pKey])) {
+                    $hayVencida = true;
+                    break;
+                }
+            }
+
+            if ($hayVencida) {
+                $resumen['vencida']++;
+                $topVencidas[$r->obligacion_nombre] = ($topVencidas[$r->obligacion_nombre] ?? 0) + 1;
+                continue;
+            }
+
+            // Si no hay vencidas hasta hoy, vemos la próxima fecha para clasificar proxima / al_dia
+            $nextDue = $this->nextDueDate($r->tiempo_desc, $r->tipo_desc, $r->fecha_inicio, null, $today);
+            if ($nextDue && $nextDue->lte($soonEnd)) $resumen['proxima']++;
+            else $resumen['al_dia']++;
+        }
+
+        arsort($topVencidas);
+        $topVencidas = array_slice($topVencidas, 0, 5, true);
+
+        return ['resumen' => $resumen, 'topVencidas' => $topVencidas];
     }
 }
