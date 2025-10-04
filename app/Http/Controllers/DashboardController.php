@@ -289,6 +289,18 @@ class DashboardController extends Controller
         $ultimosSocios = $ultSociosQ->select('s.id', 's.razon_social', 's.created_at')->get();
 
 
+        // =================
+        //    OBLIGACIONES
+        // =================
+        $obRows  = $this->fetchObligacionesRaw($request, $isGlobal, $teamId);      // mezcla camara+socio
+        $obBuilt = $this->buildObligacionesResumenConCumplimientos($obRows);       // usa tabla nueva
+
+        // --- construiste $obBuilt con los helpers ---
+        $obligacionesResumen     = $obBuilt['resumen'];      // ['vencida'=>x,'proxima'=>y,'al_dia'=>z,'cumplida'=>w]
+        $topObligacionesVencidas = $obBuilt['topVencidas'];  // ['Licencia'=>10, ...]
+        $proximasObligaciones    = $obBuilt['proximas'] ?? []; // si también las usas (lista opcional)
+
+
         return view('dashboard.index', compact(
             'camaraNombre',
             'isGlobal',
@@ -328,6 +340,7 @@ class DashboardController extends Controller
             'selectedSocioEstCount',
             'selectedSocioAdhCount',
             'usuariosPorRol',
+
         ));
     }
 
