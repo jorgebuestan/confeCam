@@ -292,8 +292,17 @@ class DashboardController extends Controller
         // =================
         //    OBLIGACIONES
         // =================
-        $obRows  = $this->fetchObligacionesRaw($request, $isGlobal, $teamId);      // mezcla camara+socio
-        $obBuilt = $this->buildObligacionesResumenConCumplimientos($obRows);       // usa tabla nueva
+        // 1) OBLIGACIONES (con cumplimientos reales por periodo)
+        $obRows  = $this->fetchObligacionesRaw($request, $isGlobal, $teamId);      // mezcla camara + socio (scoped)
+        $obBuilt = $this->buildObligacionesResumenConCumplimientos($obRows);       // clasifica vencida/proxima/al_dia/cumplida + top
+
+        // 2) Asigna a variables para compact()
+        $obligacionesResumen     = $obBuilt['resumen'];     // ['vencida'=>x,'proxima'=>y,'al_dia'=>z,'cumplida'=>w]
+        $topObligacionesVencidas = $obBuilt['topVencidas']; // ['Nombre obligacion'=>total, ...]
+
+        // (Opcional: si luego quieres listar próximas a 30 días, puedes extender build... para devolver `proximas`)
+        // $proximasObligaciones = $obBuilt['proximas'] ?? [];
+
 
         // --- construiste $obBuilt con los helpers ---
         $obligacionesResumen     = $obBuilt['resumen'];      // ['vencida'=>x,'proxima'=>y,'al_dia'=>z,'cumplida'=>w]
@@ -340,6 +349,10 @@ class DashboardController extends Controller
             'selectedSocioEstCount',
             'selectedSocioAdhCount',
             'usuariosPorRol',
+
+            'obligacionesResumen',
+            'topObligacionesVencidas'
+            // ,'proximasObligaciones' // si la usas
 
         ));
     }
@@ -433,7 +446,7 @@ class DashboardController extends Controller
     {
         /** @var \App\Models\User|\Spatie\Permission\Traits\HasRoles $u */
         $u  = auth()->user();
-        $pr = app(PermissionRegistrar::class);
+        $pr = app(\Spatie\Permission\PermissionRegistrar::class);
 
         $teamId   = $pr->getPermissionsTeamId(); // null => global
         $isGlobal = $u->hasRole('Superadministrador')
@@ -443,36 +456,72 @@ class DashboardController extends Controller
         $year     = (int)($request->input('year') ?: date('Y'));
         $camaraId = (int)$request->input('camara_id');
 
-        // Seguridad: si no es global, forza su cámara
+        // Si no es global, fuerza su cámara
         if (!$isGlobal) {
             $camaraId = (int)$teamId;
         }
-        if (!$camaraId) {
-            return response()->json(['labels' => [], 'values' => []]);
-        }
 
-        // Conteo por mes (Ene..Dic) de socios registrados en esa cámara y año
-        // Usamos pivot camaras_socios (id_camara, id_socio) + socios.created_at
-        $base = DB::table('socios as s')
+        // Base query (con filtros de soft-delete de la relación pivot)
+        $q = DB::table('socios as s')
             ->join('camaras_socios as cs', 'cs.id_socio', '=', 's.id')
-            ->where('cs.id_camara', $camaraId)
+            ->join('camaras as c', 'c.id', '=', 'cs.id_camara')
             ->whereYear('s.created_at', $year)
-            ->select(DB::raw('MONTH(s.created_at) as m'), DB::raw('COUNT(s.id) as total'))
-            ->groupBy(DB::raw('MONTH(s.created_at)'))
-            ->pluck('total', 'm'); // [mes => total]
+            ->where('cs.estado', 1);   // <-- pivot activo solamente
 
-        // Normalizamos a 12 meses
-        $labelsES = ['Ene', 'Feb', 'Mar', 'Abr', 'May', 'Jun', 'Jul', 'Ago', 'Sep', 'Oct', 'Nov', 'Dic'];
-        $values   = [];
-        for ($i = 1; $i <= 12; $i++) {
-            $values[] = (int)($base[$i] ?? 0);
+        // Si tienes columna estado en socios, activa también:
+        // ->where('s.estado', 1);
+
+        // Caso 1: hay camaraId (o no-global) => una sola serie
+        if ($camaraId) {
+            $base = (clone $q)
+                ->where('cs.id_camara', $camaraId)
+                ->selectRaw('MONTH(s.created_at) as m, COUNT(DISTINCT s.id) as total')
+                ->groupBy(DB::raw('MONTH(s.created_at)'))
+                ->pluck('total', 'm'); // [mes => total]
+
+            $labelsES = ['Ene', 'Feb', 'Mar', 'Abr', 'May', 'Jun', 'Jul', 'Ago', 'Sep', 'Oct', 'Nov', 'Dic'];
+            $values   = [];
+            for ($i = 1; $i <= 12; $i++) {
+                $values[] = (int)($base[$i] ?? 0);
+            }
+
+            return response()->json([
+                'labels' => $labelsES,
+                'values' => $values,
+            ]);
         }
+
+        // Caso 2: GLOBAL y SIN camara_id => series por cámara (para barras apiladas)
+        $rows = (clone $q)
+            ->selectRaw('cs.id_camara as camara_id, c.razon_social as camara, MONTH(s.created_at) as m, COUNT(DISTINCT s.id) as total')
+            ->groupBy('cs.id_camara', 'c.razon_social', DB::raw('MONTH(s.created_at)'))
+            ->orderBy('c.razon_social')
+            ->get();
+
+        // Normalizar a series 12-meses por cámara
+        $labelsES = ['Ene', 'Feb', 'Mar', 'Abr', 'May', 'Jun', 'Jul', 'Ago', 'Sep', 'Oct', 'Nov', 'Dic'];
+        $map = []; // camara_id => ['label'=>..., 'values'=>[12]]
+        foreach ($rows as $r) {
+            $cid = (int)$r->camara_id;
+            if (!isset($map[$cid])) {
+                $map[$cid] = [
+                    'label'  => (string)$r->camara,
+                    'values' => array_fill(0, 12, 0),
+                ];
+            }
+            $mes = max(1, min(12, (int)$r->m));
+            $map[$cid]['values'][$mes - 1] = (int)$r->total;
+        }
+
+        // Ordenar por nombre de cámara
+        $series = array_values($map);
 
         return response()->json([
             'labels' => $labelsES,
-            'values' => $values,
+            'series' => $series, // <- para barras apiladas en el front
         ]);
     }
+
 
 
     // =========================================

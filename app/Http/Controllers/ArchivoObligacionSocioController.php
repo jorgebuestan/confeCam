@@ -292,6 +292,16 @@ class ArchivoObligacionSocioController extends Controller
         $archivo->estado       = 1;
         $archivo->save();
 
+        // === Alimentar obligaciones_cumplimientos (origen: socio) ===
+        app(\App\Services\ObligacionesCumplimientoService::class)
+            ->alimentarDesdeArchivoSocio(
+                (int)$data['id_socio'],
+                (int)$data['id_establecimiento'], // OJO: es establecimientos_socios.id
+                (int)$data['id_entidad'],
+                (int)$data['id_obligacion'],
+                $archivo->ruta_archivo // opcional para observación
+            );
+
         return response()->json(['message' => 'Archivo subido correctamente.']);
     }
 

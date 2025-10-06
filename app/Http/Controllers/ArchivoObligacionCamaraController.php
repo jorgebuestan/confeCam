@@ -309,6 +309,16 @@ class ArchivoObligacionCamaraController extends Controller
         $aoc->estado       = 1;                   // SUBIDA/REEMPLAZO => activo
         $aoc->save();
 
+        // === Alimentar obligaciones_cumplimientos automáticamente (origen: camara) ===
+        app(\App\Services\ObligacionesCumplimientoService::class)
+            ->alimentarDesdeArchivoCamara(
+                (int)$validated['id_camara'],
+                (int)$validated['id_establecimiento'],
+                (int)$validated['id_entidad'],
+                (int)$validated['id_obligacion'],
+                $aoc->ruta_archivo // opcional, para guardarlo en observación
+            );
+
         return response()->json([
             'ok'         => true,
             'message'    => 'Archivo guardado correctamente.',

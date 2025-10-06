@@ -1,5 +1,7 @@
 @extends('layouts.app')
 
+@extends('layouts.app')
+
 @section('content')
     <div class="container mt-4">
         <div class="row">
@@ -15,9 +17,7 @@
 
                     <div class="card-body">
 
-                        {{-- =======================
-               SECCIÓN: CÁMARAS (filtros superiores)
-          ======================== --}}
+                        {{-- ===================== FILTROS GENERALES ===================== --}}
                         <form method="GET" class="row g-2 align-items-end mb-3">
                             @if (!empty($isGlobal))
                                 <div class="col-lg-4 col-md-6">
@@ -30,18 +30,6 @@
                                                 {{ $c->razon_social }}
                                             </option>
                                         @endforeach
-                                    </select>
-                                </div>
-                                <div class="col-lg-2 col-md-3">
-                                    <label class="form-label">Año</label>
-                                    @php $anioActual = (int)date('Y'); @endphp
-                                    <select name="year" id="filter-year" class="form-select">
-                                        @for ($y = $anioActual; $y >= $anioActual - 5; $y--)
-                                            <option value="{{ $y }}"
-                                                {{ (string) request('year', $anioActual) === (string) $y ? 'selected' : '' }}>
-                                                {{ $y }}
-                                            </option>
-                                        @endfor
                                     </select>
                                 </div>
                                 <div class="col-lg-2 col-md-3">
@@ -66,38 +54,41 @@
                             </div>
                         </form>
 
-                        {{-- =======================
-               KPIs (compactos)
-          ======================== --}}
+                        {{-- ===================== KPIs ===================== --}}
                         <div class="row g-3 mb-2">
                             <div class="col-6 col-lg-3">
-                                <div class="card text-center border-0 shadow-sm">
-                                    <div class="card-body py-3">
+                                <div class="card kpi kpi--primary border-0 shadow-sm">
+                                    <div class="card-body text-center">
                                         <div class="small text-muted">Socios Activos</div>
                                         <div class="h3 text-primary mb-0">{{ number_format($totalSociosActivos ?? 0) }}
                                         </div>
                                     </div>
                                 </div>
                             </div>
-                            <div class="col-6 col-lg-3">
-                                <div class="card text-center border-0 shadow-sm">
-                                    <div class="card-body py-3">
-                                        <div class="small text-muted">Cámaras Visibles</div>
-                                        <div class="h3 text-dark mb-0">{{ number_format($cantidadCamarasVisibles ?? 0) }}
+
+                            @if (!empty($isGlobal))
+                                <div class="col-6 col-lg-3">
+                                    <div class="card kpi kpi--dark text-center border-0 shadow-sm">
+                                        <div class="card-body py-3">
+                                            <div class="small text-muted">Cámaras Visibles</div>
+                                            <div class="h3 text-dark mb-0">
+                                                {{ number_format($cantidadCamarasVisibles ?? 0) }}</div>
                                         </div>
                                     </div>
                                 </div>
-                            </div>
+                            @endif
+
                             <div class="col-6 col-lg-3">
-                                <div class="card text-center border-0 shadow-sm">
+                                <div class="card kpi kpi--success text-center border-0 shadow-sm">
                                     <div class="card-body py-3">
                                         <div class="small text-muted">Adherentes</div>
                                         <div class="h3 text-success mb-0">{{ number_format($totalAdherentes ?? 0) }}</div>
                                     </div>
                                 </div>
                             </div>
+
                             <div class="col-6 col-lg-3">
-                                <div class="card text-center border-0 shadow-sm">
+                                <div class="card kpi kpi--info text-center border-0 shadow-sm">
                                     <div class="card-body py-3">
                                         <div class="small text-muted">Usuarios Visibles</div>
                                         <div class="h3 text-info mb-0">{{ number_format($usuariosVisibles ?? 0) }}</div>
@@ -106,15 +97,13 @@
                             </div>
                         </div>
 
-                        {{-- =======================
-               Rejilla de gráficos (más pequeños)
-          ======================== --}}
+                        {{-- ===================== REJILLA DE GRÁFICOS ===================== --}}
                         <div class="row g-3">
 
-                            {{-- Socios por Cámara / KPI alterno --}}
+                            {{-- Socios x Cámara / KPI --}}
                             @if (!empty($isGlobal) && empty(request('camara_id')))
                                 <div class="col-lg-6">
-                                    <div class="card border-0 shadow-sm h-100">
+                                    <div class="card card-surface border-0 shadow-sm h-100">
                                         <div class="card-body">
                                             <h6 class="text-muted mb-2">Socios por Cámara</h6>
                                             <canvas id="chartSociosPorCamara" height="110"></canvas>
@@ -123,7 +112,7 @@
                                 </div>
                             @else
                                 <div class="col-lg-6">
-                                    <div class="card border-0 shadow-sm h-100">
+                                    <div class="card kpi kpi--primary border-0 shadow-sm h-100">
                                         <div class="card-body d-flex flex-column justify-content-center">
                                             <h6 class="text-muted mb-1">Socios (mi cámara)</h6>
                                             <div class="display-6 mb-0">{{ number_format($totalSociosCamaraActual ?? 0) }}
@@ -133,10 +122,10 @@
                                 </div>
                             @endif
 
-                            {{-- Establecimientos por Cámara / KPI --}}
+                            {{-- Establecimientos x Cámara / KPI --}}
                             @if (!empty($isGlobal) && empty(request('camara_id')))
                                 <div class="col-lg-6">
-                                    <div class="card border-0 shadow-sm h-100">
+                                    <div class="card card-surface border-0 shadow-sm h-100">
                                         <div class="card-body">
                                             <h6 class="text-muted mb-2">Establecimientos por Cámara</h6>
                                             <canvas id="chartEstPorCamara" height="110"></canvas>
@@ -145,7 +134,7 @@
                                 </div>
                             @else
                                 <div class="col-lg-6">
-                                    <div class="card border-0 shadow-sm h-100">
+                                    <div class="card kpi kpi--info border-0 shadow-sm h-100">
                                         <div class="card-body d-flex flex-column justify-content-center">
                                             <h6 class="text-muted mb-1">Establecimientos (mi cámara)</h6>
                                             <div class="display-6 mb-0">
@@ -155,51 +144,115 @@
                                 </div>
                             @endif
 
-                            {{-- NUEVO A: Cámaras por MES (solo GLOBAL) --}}
+                            {{-- Cámaras por mes + Año (solo GLOBAL) --}}
                             @if (!empty($isGlobal))
                                 <div class="col-lg-6">
-                                    <div class="card border-0 shadow-sm h-100">
+                                    <div class="card card-surface border-0 shadow-sm h-100">
                                         <div class="card-body">
-                                            <h6 class="text-muted mb-2">
-                                                Cámaras registradas por mes (<span id="title-year"></span>)
-                                            </h6>
+                                            <div class="d-flex justify-content-between align-items-center mb-2">
+                                                <h6 class="text-muted mb-0">Cámaras registradas por mes</h6>
+                                                <div class="ms-3" style="min-width:140px">
+                                                    @php $anioActual = (int)date('Y'); @endphp
+                                                    <select id="filter-year-camaras" class="form-select form-select-sm">
+                                                        @for ($y = $anioActual; $y >= $anioActual - 5; $y--)
+                                                            <option value="{{ $y }}"
+                                                                {{ (string) request('year', $anioActual) === (string) $y ? 'selected' : '' }}>
+                                                                {{ $y }}
+                                                            </option>
+                                                        @endfor
+                                                    </select>
+                                                </div>
+                                            </div>
                                             <canvas id="chartCamarasPorMes" height="110"></canvas>
-                                            <small class="text-muted">Click en un mes para actualizar “Socios por
-                                                mes”.</small>
                                         </div>
                                     </div>
                                 </div>
                             @endif
 
-                            {{-- NUEVO B: Socios por MES (dependiente del gráfico anterior) --}}
+                            {{-- Socios por mes + selector de cámara (global) o año (no-global) --}}
                             <div class="col-lg-6">
-                                <div class="card border-0 shadow-sm h-100">
+                                <div class="card card-surface border-0 shadow-sm h-100">
                                     <div class="card-body">
-                                        <h6 class="text-muted mb-2">
-                                            Socios registrados por mes — <span id="title-camara"></span><span
-                                                id="sep-cam" class="d-none"> · </span><span id="title-year-2"></span>
-                                        </h6>
+                                        <div class="d-flex justify-content-between align-items-center mb-2">
+                                            <div>
+                                                <h6 class="text-muted mb-0">
+                                                    Socios registrados por mes — <span id="title-camara"></span><span
+                                                        id="sep-cam" class="d-none"> · </span><span
+                                                        id="title-year-2"></span>
+                                                </h6>
+                                            </div>
+                                            <div class="d-flex gap-2">
+                                                @if (!empty($isGlobal))
+                                                    <div style="min-width:220px">
+                                                        <select id="filter-camara-socios"
+                                                            class="form-select form-select-sm">
+                                                            <option value="">(Todas)</option>
+                                                            @foreach ($camarasVisibles ?? collect() as $c)
+                                                                <option value="{{ $c->id }}"
+                                                                    {{ request('camara_id') == $c->id ? 'selected' : '' }}>
+                                                                    {{ $c->razon_social }}
+                                                                </option>
+                                                            @endforeach
+                                                        </select>
+                                                    </div>
+                                                @else
+                                                    @php $anioActual2 = (int)date('Y'); @endphp
+                                                    <div style="min-width:140px">
+                                                        <select id="filter-year-socios"
+                                                            class="form-select form-select-sm">
+                                                            @for ($y = $anioActual2; $y >= $anioActual2 - 5; $y--)
+                                                                <option value="{{ $y }}">{{ $y }}
+                                                                </option>
+                                                            @endfor
+                                                        </select>
+                                                    </div>
+                                                @endif
+                                            </div>
+                                        </div>
                                         <canvas id="chartSociosRegistradosMes" height="110"></canvas>
                                     </div>
                                 </div>
                             </div>
 
-                            {{-- Solicitudes por Estado --}}
+                            {{-- Donuts pequeños --}}
                             <div class="col-lg-6">
-                                <div class="card border-0 shadow-sm h-100">
+                                <div class="card card-surface border-0 shadow-sm h-100">
                                     <div class="card-body">
                                         <h6 class="text-muted mb-2">Solicitudes de Socios por Estado</h6>
-                                        <canvas id="chartSolicitudesEstado" height="110"></canvas>
+                                        <div style="height:130px;position:relative">
+                                            <canvas id="chartSolicitudesEstado"></canvas>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                            <div class="col-lg-6">
+                                <div class="card card-surface border-0 shadow-sm h-100">
+                                    <div class="card-body">
+                                        <h6 class="text-muted mb-2">Usuarios por Rol</h6>
+                                        <div style="height:130px;position:relative">
+                                            <canvas id="chartUsuariosPorRol"></canvas>
+                                        </div>
                                     </div>
                                 </div>
                             </div>
 
-                            {{-- Usuarios por Rol --}}
+                            {{-- OBLIGACIONES (CÁMARAS) --}}
                             <div class="col-lg-6">
-                                <div class="card border-0 shadow-sm h-100">
+                                <div class="card card-surface border-0 shadow-sm h-100">
                                     <div class="card-body">
-                                        <h6 class="text-muted mb-2">Usuarios por Rol</h6>
-                                        <canvas id="chartUsuariosPorRol" height="110"></canvas>
+                                        <h6 class="text-muted mb-2">Obligaciones (cámaras): vencidas / próximas / al día /
+                                            cumplidas</h6>
+                                        <div style="height:130px;position:relative">
+                                            <canvas id="chartObligacionesEstado"></canvas>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                            <div class="col-lg-6">
+                                <div class="card card-surface border-0 shadow-sm h-100">
+                                    <div class="card-body">
+                                        <h6 class="text-muted mb-2">Top obligaciones vencidas (cámaras)</h6>
+                                        <canvas id="chartTopObVencidas" height="110"></canvas>
                                     </div>
                                 </div>
                             </div>
@@ -208,17 +261,12 @@
 
                         <hr class="my-4">
 
-                        {{-- =======================
-               SECCIÓN: SOCIOS (filtros y KPIs del socio)
-          ======================== --}}
+                        {{-- ===================== SECCIÓN SOCIOS ===================== --}}
                         <h5 class="mb-2">Sección de Socios</h5>
                         <form method="GET" class="row g-2 align-items-end mb-3">
-                            {{-- mantener filtros superiores al cambiar socio --}}
                             <input type="hidden" name="camara_id" value="{{ request('camara_id') }}">
                             <input type="hidden" name="date_from" value="{{ request('date_from') }}">
                             <input type="hidden" name="date_to" value="{{ request('date_to') }}">
-                            <input type="hidden" name="year" value="{{ request('year') }}">
-
                             <div class="col-lg-6">
                                 <label class="form-label">Socio</label>
                                 <select name="socio_id" id="filter-socio" class="form-select select2-ajax"
@@ -238,7 +286,7 @@
                         @if (request('socio_id'))
                             <div class="row g-3">
                                 <div class="col-lg-6">
-                                    <div class="card text-center border-0 shadow-sm h-100">
+                                    <div class="card kpi kpi--primary text-center border-0 shadow-sm h-100">
                                         <div class="card-body">
                                             <div class="small text-muted">Establecimientos del socio</div>
                                             <div class="display-6 text-primary mb-0">
@@ -247,7 +295,7 @@
                                     </div>
                                 </div>
                                 <div class="col-lg-6">
-                                    <div class="card text-center border-0 shadow-sm h-100">
+                                    <div class="card kpi kpi--success text-center border-0 shadow-sm h-100">
                                         <div class="card-body">
                                             <div class="small text-muted">Adherentes del socio</div>
                                             <div class="display-6 text-success mb-0">
@@ -255,28 +303,38 @@
                                         </div>
                                     </div>
                                 </div>
+
+                                {{-- OBLIGACIONES (SOCIO) --}}
                                 <div class="col-lg-6">
-                                    <div class="card border-0 shadow-sm h-100">
+                                    <div class="card card-surface border-0 shadow-sm h-100">
+                                        <div class="card-body">
+                                            <h6 class="text-muted mb-2">Obligaciones del socio: vencidas / próximas / al
+                                                día / cumplidas</h6>
+                                            <div style="height:130px;position:relative"><canvas
+                                                    id="chartObligacionesSocioEstado"></canvas></div>
+                                        </div>
+                                    </div>
+                                </div>
+                                <div class="col-lg-6">
+                                    <div class="card card-surface border-0 shadow-sm h-100">
+                                        <div class="card-body">
+                                            <h6 class="text-muted mb-2">Top obligaciones vencidas del socio</h6>
+                                            <canvas id="chartTopObVencidasSocio" height="110"></canvas>
+                                        </div>
+                                    </div>
+                                </div>
+
+                                <div class="col-lg-6">
+                                    <div class="card card-surface border-0 shadow-sm h-100">
                                         <div class="card-body">
                                             <h6 class="text-muted mb-2">Distribución del socio seleccionado</h6>
-                                            <canvas id="chartSocioDistribucion" height="110"></canvas>
+                                            <div style="height:130px;position:relative"><canvas
+                                                    id="chartSocioDistribucion"></canvas></div>
                                         </div>
                                     </div>
                                 </div>
                             </div>
                         @endif
-
-                        {{-- Top 10 Socios --}}
-                        <div class="row g-3 mt-2">
-                            <div class="col-12">
-                                <div class="card border-0 shadow-sm">
-                                    <div class="card-body">
-                                        <h6 class="text-muted mb-2">Top 10 Socios con más Establecimientos</h6>
-                                        <canvas id="chartTopSocios" height="120"></canvas>
-                                    </div>
-                                </div>
-                            </div>
-                        </div>
 
                     </div> {{-- card-body --}}
                 </div> {{-- card --}}
@@ -289,99 +347,177 @@
 @push('styles')
     <link href="https://cdn.jsdelivr.net/npm/select2@4.1.0-rc.0/dist/css/select2.min.css" rel="stylesheet" />
     <style>
+        /* Paleta */
+        :root {
+            --kpi-primary: hsl(211 100% 96%);
+            /* azul muy claro */
+            --kpi-info: hsl(191 100% 96%);
+            /* cian muy claro */
+            --kpi-success: hsl(144 70% 95%);
+            /* verde muy claro */
+            --kpi-dark: hsl(0 0% 94%);
+            /* gris claro */
+            --surface: hsl(240 7% 97%);
+            /* fondo para cards de gráficos */
+        }
+
+        /* Forzamos fondo en el BODY de la card (theme.css lo pisa) */
+        .card.kpi.kpi--primary>.card-body {
+            background-color: var(--kpi-primary) !important;
+        }
+
+        .card.kpi.kpi--info>.card-body {
+            background-color: var(--kpi-info) !important;
+        }
+
+        .card.kpi.kpi--success>.card-body {
+            background-color: var(--kpi-success) !important;
+        }
+
+        .card.kpi.kpi--dark>.card-body {
+            background-color: var(--kpi-dark) !important;
+        }
+
+        /* Cards de gráficos */
+        .card.card-surface>.card-body {
+            background-color: var(--surface) !important;
+        }
+
+        /* (Opcional) quita cualquier sombra interna rara del theme */
+        .card.kpi>.card-body,
+        .card-surface>.card-body {
+            box-shadow: none !important;
+        }
+
+        /* Compactar KPIs (tu regla, pero sin que la pise utilidades) */
+        .card.kpi>.card-body {
+            padding-top: .9rem !important;
+            padding-bottom: .9rem !important;
+        }
+
+        /* Select2 alturas */
         .select2-container--default .select2-selection--single {
-            height: 38px;
+            height: 38px
         }
 
         .select2-container .select2-selection--single .select2-selection__rendered {
-            line-height: 36px;
+            line-height: 36px
         }
 
         .select2-container .select2-selection--single .select2-selection__arrow {
-            height: 36px;
+            height: 36px
         }
     </style>
 @endpush
 
 @push('scripts')
-    <script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.5.0/chart.umd.min.js"
-        integrity="sha512-Y51n9mtKTVBh3Jbx5pZSJNDDMyY+yGe77DGtBPzRlgsf/YLCh13kSZ3JmfHGzYFCmOndraf0sQgfM654b7dJ3w=="
-        crossorigin="anonymous" referrerpolicy="no-referrer"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.5.0/chart.umd.min.js" crossorigin="anonymous"></script>
     <script src="https://cdn.jsdelivr.net/npm/select2@4.1.0-rc.0/dist/js/select2.full.min.js"></script>
 
-    {{-- JS compacto / actualizado --}}
+    @php $__obResDefault = ['vencida'=>0,'proxima'=>0,'al_dia'=>0,'cumplida'=>0]; @endphp
     <script>
+        /* ---------------- Helpers / Datos del servidor ---------------- */
         const MONTHS_ES = ['Enero', 'Febrero', 'Marzo', 'Abril', 'Mayo', 'Junio', 'Julio', 'Agosto', 'Septiembre',
             'Octubre', 'Noviembre', 'Diciembre'
         ];
 
-        function genColors(n) {
-            const c = [];
+        function genColorSets(n) {
+            const fill = [],
+                stroke = [],
+                hover = [];
             for (let i = 0; i < Math.max(n, 1); i++) {
-                const h = Math.floor((360 / Math.max(n, 1)) * i);
-                c.push(`hsl(${h}deg 65% 55%)`);
+                const h = Math.floor(360 / Math.max(n, 1) * i);
+                fill.push(`hsl(${h}deg 65% 55% / 0.35)`);
+                stroke.push(`hsl(${h}deg 50% 40% / 0.9)`);
+                hover.push(`hsl(${h}deg 65% 55% / 0.55)`);
             }
-            return c;
+            return {
+                fill,
+                stroke,
+                hover
+            };
         }
 
         const estPorCamara = @json($estPorCamara ?? []);
         const sociosPorCamara = @json($sociosPorCamara ?? []);
-        const topSocios = @json($establecimientosPorSocioTop ?? []);
         const solPorEstado = @json($solicitudesPorEstado ?? []);
         const usuariosPorRol = @json($usuariosPorRol ?? []);
         const selectedSocioId = @json($selectedSocioId ?? null);
         const selectedSocioEst = Number(@json($selectedSocioEstCount ?? 0));
         const selectedSocioAdh = Number(@json($selectedSocioAdhCount ?? 0));
 
-        (function initSelect2() {
-            if (window.jQuery) {
-                jQuery('.select2').select2({
-                    width: '100%'
-                });
-            }
-            const $socio = window.jQuery ? jQuery('#filter-socio') : null,
-                $cam = window.jQuery ? jQuery('#filter-camara') : null;
-            if ($socio && $socio.length) {
-                const ajaxUrl = $socio.data('url');
+        const obResumen = @json($obligacionesResumen ?? $__obResDefault);
+        const topObV = @json($topObligacionesVencidas ?? []);
+        const obResumenSoc = @json($obligacionesResumenSocio ?? $__obResDefault);
+        const topObVSoc = @json($topObligacionesVencidasSocio ?? []);
+
+        /* ---------------- Select2 ---------------- */
+        (function() {
+            if (!window.jQuery) return;
+            jQuery('.select2').select2({
+                width: '100%'
+            });
+            const $socio = jQuery('#filter-socio'),
+                $cam = jQuery('#filter-camara');
+            if ($socio.length) {
                 $socio.select2({
                     width: '100%',
-                    placeholder: $socio.data('placeholder') || 'Buscar socio...',
                     allowClear: true,
+                    placeholder: $socio.data('placeholder') || 'Buscar socio...',
                     ajax: {
-                        url: ajaxUrl,
+                        url: $socio.data('url'),
                         delay: 250,
                         dataType: 'json',
-                        data: params => ({
-                            q: params.term || '',
-                            camara_id: ($cam && $cam.length) ? ($cam.val() || '') : ($socio.data(
-                                'camara') || '')
+                        data: p => ({
+                            q: p.term || '',
+                            camara_id: ($cam.length ? ($cam.val() || '') : ($socio.data('camara') ||
+                                ''))
                         }),
-                        processResults: data => data
+                        processResults: d => d
                     }
                 });
-                $cam && $cam.on('change', function() {
-                    const id = jQuery(this).val() || '';
+                $cam.on('change', function() {
                     $socio.val(null).trigger('change');
-                    $socio.attr('data-camara', id);
+                    $socio.attr('data-camara', this.value || '');
                 });
             }
         })();
 
-        // Charts base (más pequeños)
+        /* ---------------- Opciones donuts pequeños ---------------- */
+        const donutSmall = {
+            responsive: true,
+            maintainAspectRatio: false,
+            plugins: {
+                legend: {
+                    position: 'bottom',
+                    labels: {
+                        boxWidth: 10,
+                        font: {
+                            size: 11
+                        }
+                    }
+                }
+            },
+            cutout: '65%',
+            radius: '85%'
+        };
+
+        /* ---------------- Charts base ---------------- */
         let chSociosCam = null,
             chEstCam = null,
-            chTopSoc = null,
             chSolEst = null,
             chUsrRol = null,
-            chSocioDist = null;
+            chSocioDist = null,
+            chCamMes = null,
+            chSocMes = null;
 
         function drawSociosPorCamara() {
             const el = document.getElementById('chartSociosPorCamara');
             if (!el) return;
             const labels = sociosPorCamara.map(r => r.razon_social),
-                vals = sociosPorCamara.map(r => +r.total),
-                col = genColors(vals.length);
+                vals = sociosPorCamara.map(r => +r.total);
             if (!labels.length) return;
+            const c = genColorSets(vals.length);
             chSociosCam && chSociosCam.destroy();
             chSociosCam = new Chart(el, {
                 type: 'bar',
@@ -390,8 +526,10 @@
                     datasets: [{
                         label: 'Socios',
                         data: vals,
-                        backgroundColor: col,
-                        borderColor: col
+                        backgroundColor: c.fill,
+                        borderColor: c.stroke,
+                        hoverBackgroundColor: c.hover,
+                        borderWidth: 1
                     }]
                 },
                 options: {
@@ -414,9 +552,9 @@
             const el = document.getElementById('chartEstPorCamara');
             if (!el) return;
             const labels = estPorCamara.map(r => r.razon_social),
-                vals = estPorCamara.map(r => +r.total),
-                col = genColors(vals.length);
+                vals = estPorCamara.map(r => +r.total);
             if (!labels.length) return;
+            const c = genColorSets(vals.length);
             chEstCam && chEstCam.destroy();
             chEstCam = new Chart(el, {
                 type: 'bar',
@@ -425,8 +563,10 @@
                     datasets: [{
                         label: 'Establecimientos',
                         data: vals,
-                        backgroundColor: col,
-                        borderColor: col
+                        backgroundColor: c.fill,
+                        borderColor: c.stroke,
+                        hoverBackgroundColor: c.hover,
+                        borderWidth: 1
                     }]
                 },
                 options: {
@@ -438,39 +578,6 @@
                     },
                     scales: {
                         y: {
-                            beginAtZero: true
-                        }
-                    }
-                }
-            });
-        }
-
-        function drawTopSocios() {
-            const el = document.getElementById('chartTopSocios');
-            if (!el) return;
-            const labels = topSocios.map(r => r.razon_social),
-                vals = topSocios.map(r => +r.total);
-            if (!labels.length) return;
-            chTopSoc && chTopSoc.destroy();
-            chTopSoc = new Chart(el, {
-                type: 'bar',
-                data: {
-                    labels,
-                    datasets: [{
-                        label: 'Establecimientos',
-                        data: vals
-                    }]
-                },
-                options: {
-                    indexAxis: 'y',
-                    responsive: true,
-                    plugins: {
-                        legend: {
-                            display: false
-                        }
-                    },
-                    scales: {
-                        x: {
                             beginAtZero: true
                         }
                     }
@@ -493,9 +600,7 @@
                         data: vals
                     }]
                 },
-                options: {
-                    responsive: true
-                }
+                options: donutSmall
             });
         }
 
@@ -514,9 +619,7 @@
                         data: vals
                     }]
                 },
-                options: {
-                    responsive: true
-                }
+                options: donutSmall
             });
         }
 
@@ -533,24 +636,126 @@
                         data: [selectedSocioEst, selectedSocioAdh]
                     }]
                 },
-                options: {
-                    responsive: true
-                }
+                options: donutSmall
             });
         }
 
-        // ===== NUEVOS: Cámaras por MES (A) → Socios por MES (B) =====
-        let chCamMes = null,
-            chSocMes = null;
+        /* ---------------- Obligaciones (cámaras) ---------------- */
+        (function() {
+            const elD = document.getElementById('chartObligacionesEstado');
+            if (elD) {
+                const v = [+obResumen.vencida || 0, +obResumen.proxima || 0, +obResumen.al_dia || 0, +obResumen
+                    .cumplida || 0
+                ];
+                new Chart(elD, {
+                    type: 'doughnut',
+                    data: {
+                        labels: ['Vencida', 'Próxima (≤30d)', 'Al día', 'Cumplida'],
+                        datasets: [{
+                            data: v
+                        }]
+                    },
+                    options: donutSmall
+                });
+            }
+            const elT = document.getElementById('chartTopObVencidas');
+            if (elT) {
+                const labels = Object.keys(topObV || []);
+                if (!labels.length) return;
+                const vals = labels.map(k => +topObV[k] || 0),
+                    c = genColorSets(vals.length);
+                new Chart(elT, {
+                    type: 'bar',
+                    data: {
+                        labels,
+                        datasets: [{
+                            label: 'Vencidas',
+                            data: vals,
+                            backgroundColor: c.fill,
+                            borderColor: c.stroke,
+                            hoverBackgroundColor: c.hover,
+                            borderWidth: 1
+                        }]
+                    },
+                    options: {
+                        indexAxis: 'y',
+                        responsive: true,
+                        plugins: {
+                            legend: {
+                                display: false
+                            }
+                        },
+                        scales: {
+                            x: {
+                                beginAtZero: true
+                            }
+                        }
+                    }
+                });
+            }
+        })();
 
-        // A: solicitar series por MES (12 barras). El endpoint existente `data.camaras_reg` antes pedía mes.
-        // Para no tocar backend ahora, haremos 12 peticiones (mes 1..12) y agregamos totales por mes.
-        // Si luego prefieres, hacemos un endpoint único que devuelva todo el año.
+        /* ---------------- Obligaciones (socio) ---------------- */
+        (function() {
+            const elD = document.getElementById('chartObligacionesSocioEstado');
+            if (elD) {
+                const v = [+obResumenSoc.vencida || 0, +obResumenSoc.proxima || 0, +obResumenSoc.al_dia || 0, +
+                    obResumenSoc.cumplida || 0
+                ];
+                new Chart(elD, {
+                    type: 'doughnut',
+                    data: {
+                        labels: ['Vencida', 'Próxima (≤30d)', 'Al día', 'Cumplida'],
+                        datasets: [{
+                            data: v
+                        }]
+                    },
+                    options: donutSmall
+                });
+            }
+            const elT = document.getElementById('chartTopObVencidasSocio');
+            if (elT) {
+                const labels = Object.keys(topObVSoc || []);
+                if (!labels.length) return;
+                const vals = labels.map(k => +topObVSoc[k] || 0),
+                    c = genColorSets(vals.length);
+                new Chart(elT, {
+                    type: 'bar',
+                    data: {
+                        labels,
+                        datasets: [{
+                            label: 'Vencidas',
+                            data: vals,
+                            backgroundColor: c.fill,
+                            borderColor: c.stroke,
+                            hoverBackgroundColor: c.hover,
+                            borderWidth: 1
+                        }]
+                    },
+                    options: {
+                        indexAxis: 'y',
+                        responsive: true,
+                        plugins: {
+                            legend: {
+                                display: false
+                            }
+                        },
+                        scales: {
+                            x: {
+                                beginAtZero: true
+                            }
+                        }
+                    }
+                });
+            }
+        })();
+
+        /* ---------------- Cámaras por mes + Socios por mes ---------------- */
         async function fetchCamarasYear(year) {
-            const base = "{{ route('dashboard.data.camaras_reg') }}";
-            const headers = {
-                'X-Requested-With': 'XMLHttpRequest'
-            };
+            const base = "{{ route('dashboard.data.camaras_reg') }}",
+                headers = {
+                    'X-Requested-With': 'XMLHttpRequest'
+                };
             const totals = Array(12).fill(0);
             for (let m = 1; m <= 12; m++) {
                 const url = new URL(base, window.location.origin);
@@ -559,36 +764,44 @@
                 const res = await fetch(url.toString(), {
                     headers
                 });
-                const data = await res.json(); // {labels, values, camaraIds} para ese mes
-                const sum = (data.values || []).reduce((a, b) => a + (+b || 0), 0);
-                totals[m - 1] = sum;
+                const data = await res.json();
+                totals[m - 1] = (data.values || []).reduce((a, b) => a + (+b || 0), 0);
             }
             return totals;
         }
 
+        function getYearForSocios() {
+            const yCam = document.getElementById('filter-year-camaras');
+            const ySoc = document.getElementById('filter-year-socios');
+            return ySoc ? ySoc.value : (yCam ? yCam.value : new Date().getFullYear());
+        }
         async function loadCamarasPorMes() {
             const canvas = document.getElementById('chartCamarasPorMes');
-            const year = document.getElementById('filter-year')?.value || new Date().getFullYear();
-            document.getElementById('title-year') && (document.getElementById('title-year').textContent = year);
+            const ySel = document.getElementById('filter-year-camaras');
+            const year = ySel ? ySel.value : (new Date().getFullYear());
 
-            if (!canvas) {
-                // NO global → pintar B directamente (para su cámara en backend)
-                document.getElementById('title-year-2') && (document.getElementById('title-year-2').textContent = year);
+            if (!canvas) { // usuario no-global
+                const y = getYearForSocios();
+                document.getElementById('title-year-2')?.replaceChildren(document.createTextNode(y));
                 document.getElementById('sep-cam')?.classList.add('d-none');
-                await loadSociosPorMes(year); // sin camara_id → backend usa la cámara del usuario
+                await loadSociosPorMes(y);
                 return;
             }
 
-            const totals = await fetchCamarasYear(year); // 12 valores
-            const ctx = canvas.getContext('2d');
+            const totals = await fetchCamarasYear(year);
+            const c = genColorSets(totals.length);
             chCamMes && chCamMes.destroy();
-            chCamMes = new Chart(ctx, {
+            chCamMes = new Chart(canvas.getContext('2d'), {
                 type: 'bar',
                 data: {
                     labels: MONTHS_ES,
                     datasets: [{
                         label: 'Cámaras registradas',
-                        data: totals
+                        data: totals,
+                        backgroundColor: c.fill,
+                        borderColor: c.stroke,
+                        hoverBackgroundColor: c.hover,
+                        borderWidth: 1
                     }]
                 },
                 options: {
@@ -602,29 +815,19 @@
                         y: {
                             beginAtZero: true
                         }
-                    },
-                    onClick: async (e, els) => {
-                        if (!els?.length) return;
-                        const idx = els[0].index; // mes (0..11) – lo usamos solo para resaltar el subtítulo
-                        const titleYear2 = document.getElementById('title-year-2');
-                        const sep = document.getElementById('sep-cam');
-                        titleYear2 && (titleYear2.textContent = year);
-                        sep && sep.classList.add('d-none'); // (no hay cámara específica aquí)
-                        await loadSociosPorMes(
-                            year); // gráfico B: socios por mes (global/cámara seleccionada arriba)
                     }
                 }
             });
 
-            // Precarga B con el año actual
-            const titleYear2 = document.getElementById('title-year-2');
-            titleYear2 && (titleYear2.textContent = year);
+            document.getElementById('title-year-2')?.replaceChildren(document.createTextNode(year));
             document.getElementById('sep-cam')?.classList.add('d-none');
             await loadSociosPorMes(year);
         }
 
-        // B: socios por mes (12 barras). Si hay cámara seleccionada por filtro (superadmin), la pasamos.
-        // Si no hay cámara seleccionada y el usuario NO es global, backend usa su cámara automáticamente.
+        /* Socios por mes:
+           - Si (GLOBAL && camara_id vacío) => el endpoint debe devolver {labels, series: [{label:'Cam A', values:[..]}, ...]}
+             y pintamos barras apiladas (stacked).
+           - Si hay camara_id o usuario no-global => {labels, values} normal. */
         async function loadSociosPorMes(year) {
             const el = document.getElementById('chartSociosRegistradosMes');
             if (!el) return;
@@ -632,51 +835,82 @@
             const url = new URL(base, window.location.origin);
             url.searchParams.set('year', year);
 
-            const camSelect = document.getElementById('filter-camara');
-            const camId = camSelect ? (camSelect.value || '') : '';
-            const titleCam = document.getElementById('title-camara');
-            const sep = document.getElementById('sep-cam');
-
-            if (camId) {
-                url.searchParams.set('camara_id', camId);
-            }
+            const camSel = document.getElementById('filter-camara-socios');
+            const camId = camSel ? (camSel.value || '') : '';
+            if (camId) url.searchParams.set('camara_id', camId);
 
             const res = await fetch(url.toString(), {
                 headers: {
                     'X-Requested-With': 'XMLHttpRequest'
                 }
             });
-            const data = await res.json(); // {labels:['Ene'..'Dic'], values:[...]}
+            const data = await res.json(); // {labels, values} || {labels, series:[{label,values}]}
 
-            if (titleCam) {
-                if (camId) {
-                    titleCam.textContent = camSelect.options[camSelect.selectedIndex].text;
-                    sep?.classList.remove('d-none');
-                } else {
+            const titleCam = document.getElementById('title-camara');
+            const sep = document.getElementById('sep-cam');
+            const titleYear2 = document.getElementById('title-year-2');
+            titleYear2 && (titleYear2.textContent = year);
+
+            let chartData, stacked = false;
+            if (Array.isArray(data.series) && data.series.length) { // "Todas" (global): stacked
+                stacked = true;
+                const colors = genColorSets(data.series.length);
+                chartData = {
+                    labels: data.labels || MONTHS_ES,
+                    datasets: data.series.map((s, idx) => ({
+                        label: s.label,
+                        data: (s.values || []),
+                        backgroundColor: colors.fill[idx],
+                        borderColor: colors.stroke[idx],
+                        hoverBackgroundColor: colors.hover[idx],
+                        borderWidth: 1
+                    }))
+                };
+                if (titleCam) {
                     titleCam.textContent = 'Todas las cámaras';
                     sep?.classList.remove('d-none');
+                }
+            } else { // serie única
+                const colors = genColorSets((data.values || []).length);
+                chartData = {
+                    labels: data.labels || MONTHS_ES,
+                    datasets: [{
+                        label: 'Socios registrados',
+                        data: (data.values || []),
+                        backgroundColor: colors.fill,
+                        borderColor: colors.stroke,
+                        hoverBackgroundColor: colors.hover,
+                        borderWidth: 1
+                    }]
+                };
+                if (titleCam) {
+                    if (camSel && camSel.value) {
+                        titleCam.textContent = camSel.options[camSel.selectedIndex].text;
+                        sep?.classList.remove('d-none');
+                    } else {
+                        titleCam.textContent = @json(!empty($isGlobal)) ? 'Todas las cámaras' : 'Mi cámara';
+                        sep?.classList.remove('d-none');
+                    }
                 }
             }
 
             chSocMes && chSocMes.destroy();
             chSocMes = new Chart(el.getContext('2d'), {
                 type: 'bar',
-                data: {
-                    labels: data.labels || MONTHS_ES,
-                    datasets: [{
-                        label: 'Socios registrados',
-                        data: data.values || []
-                    }]
-                },
+                data: chartData,
                 options: {
                     responsive: true,
                     plugins: {
                         legend: {
-                            display: false
+                            display: stacked
                         }
                     },
                     scales: {
+                        x: {
+                            stacked: stacked
+                        },
                         y: {
+                            stacked: stacked,
                             beginAtZero: true
                         }
                     }
@@ -684,21 +918,21 @@
             });
         }
 
-        // init + listeners
+        /* ---------------- INIT + Listeners ---------------- */
         document.addEventListener('DOMContentLoaded', () => {
             drawSociosPorCamara();
             drawEstPorCamara();
-            drawTopSocios();
             drawSolicitudesPorEstado();
             drawUsuariosPorRol();
             drawSocioDistribucion();
             loadCamarasPorMes();
         });
-
-        document.getElementById('filter-year')?.addEventListener('change', loadCamarasPorMes);
-        document.getElementById('filter-camara')?.addEventListener('change', async () => {
-            const y = document.getElementById('filter-year')?.value || new Date().getFullYear();
-            await loadSociosPorMes(y); // cambiar cámara → solo recarga B
+        document.getElementById('filter-year-camaras')?.addEventListener('change', loadCamarasPorMes);
+        document.getElementById('filter-year-socios')?.addEventListener('change', async () => {
+            await loadSociosPorMes(getYearForSocios());
+        });
+        document.getElementById('filter-camara-socios')?.addEventListener('change', async () => {
+            await loadSociosPorMes(getYearForSocios());
         });
     </script>
 @endpush
