@@ -70,6 +70,14 @@ Route::get('/dashboard/data/socios-registrados', [DashboardController::class, 'd
     ->middleware(['auth'])->name('dashboard.data.socios_reg');
 
 
+Route::get('/dashboard/obligaciones/list', [DashboardController::class, 'obligacionesListado'])
+    ->middleware(['auth'])->name('dashboard.obligaciones.list');
+
+Route::get('/dashboard/obligaciones/periodos', [DashboardController::class, 'obligacionPeriodos'])
+    ->middleware(['auth'])->name('dashboard.obligaciones.periodos');
+
+
+
 Route::middleware('auth')->group(function () {
     Route::get('/profile', [ProfileController::class, 'edit'])->name('profile.edit');
     Route::patch('/profile', [ProfileController::class, 'update'])->name('profile.update');

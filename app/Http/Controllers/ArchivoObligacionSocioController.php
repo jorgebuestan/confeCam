@@ -9,6 +9,7 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Facades\Validator;
+use Illuminate\Support\Facades\Log;
 
 class ArchivoObligacionSocioController extends Controller
 {
@@ -292,15 +293,22 @@ class ArchivoObligacionSocioController extends Controller
         $archivo->estado       = 1;
         $archivo->save();
 
-        // === Alimentar obligaciones_cumplimientos (origen: socio) ===
-        app(\App\Services\ObligacionesCumplimientoService::class)
-            ->alimentarDesdeArchivoSocio(
-                (int)$data['id_socio'],
-                (int)$data['id_establecimiento'], // OJO: es establecimientos_socios.id
-                (int)$data['id_entidad'],
-                (int)$data['id_obligacion'],
-                $archivo->ruta_archivo // opcional para observación
-            );
+        // === Registrar cumplimiento (origen: socio) al subir/reemplazar archivo ===
+        try {
+            // fecha real de carga (luego de guardar, updated_at refleja esta operación)
+
+            app(\App\Services\ObligacionesCumplimientoService::class)
+                ->alimentarDesdeArchivoSocio(
+                    (int)$data['id_socio'],
+                    (int)$data['id_establecimiento'], // OJO: establecimientos_socios.id
+                    (int)$data['id_entidad'],
+                    (int)$data['id_obligacion'],
+                    $archivo->ruta_archivo ?: null,
+                );
+        } catch (\Throwable $e) {
+            Log::warning('No se pudo alimentar cumplimiento (socio): ' . $e->getMessage());
+        }
+
 
         return response()->json(['message' => 'Archivo subido correctamente.']);
     }

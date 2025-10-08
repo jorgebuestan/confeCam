@@ -309,15 +309,21 @@ class ArchivoObligacionCamaraController extends Controller
         $aoc->estado       = 1;                   // SUBIDA/REEMPLAZO => activo
         $aoc->save();
 
-        // === Alimentar obligaciones_cumplimientos automáticamente (origen: camara) ===
-        app(\App\Services\ObligacionesCumplimientoService::class)
-            ->alimentarDesdeArchivoCamara(
-                (int)$validated['id_camara'],
-                (int)$validated['id_establecimiento'],
-                (int)$validated['id_entidad'],
-                (int)$validated['id_obligacion'],
-                $aoc->ruta_archivo // opcional, para guardarlo en observación
-            );
+        // === Registrar cumplimiento (origen: camara) al subir/reemplazar archivo ===
+        try {
+            // fecha real de carga del archivo (después de save())
+
+            app(\App\Services\ObligacionesCumplimientoService::class)
+                ->alimentarDesdeArchivoCamara(
+                    (int)$validated['id_camara'],
+                    (int)$validated['id_establecimiento'],
+                    (int)$idEntidad,                      // <- ya lo obtuviste arriba
+                    (int)$validated['id_obligacion'],
+                    $aoc->ruta_archivo ?: null,            // <- la ruta que acabas de guardar
+                );
+        } catch (\Throwable $e) {
+            Log::warning('No se pudo alimentar cumplimiento (cámara): ' . $e->getMessage());
+        }
 
         return response()->json([
             'ok'         => true,

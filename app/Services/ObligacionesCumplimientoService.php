@@ -4,209 +4,525 @@ namespace App\Services;
 
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
-use App\Models\ObligacionesCumplimiento;
 
 class ObligacionesCumplimientoService
 {
-    // ===== Utilidades de período =====
-    private function monthsByTipo(?string $tipo): int
-    {
-        return match (mb_strtolower($tipo ?? '')) {
-            'mensual'   => 1,
-            'bimensual' => 2,
-            'trimestral' => 3,
-            'semestral' => 6,
-            'anual'     => 12,
-            default     => 0,
-        };
-    }
+    /* ============================================================
+     *          META (sin cambios de firma)
+     * ============================================================ */
 
-    private function periodKeyUnique(string $fechaPresentacion): string
-    {
-        return 'U:' . Carbon::parse($fechaPresentacion)->format('Y-m-d');
-    }
-    private function periodKeyMonthly(Carbon $date): string
-    {
-        return 'M:'  . $date->format('Y-m');
-    }
-    private function periodKeyBimensual(Carbon $date): string
-    {
-        $m = (int)$date->format('n');
-        $start = $m % 2 === 0 ? $m - 1 : $m;
-        return 'B2:' . $date->format('Y-') . str_pad((string)$start, 2, '0', STR_PAD_LEFT);
-    }
-    private function periodKeyTrimestral(Carbon $date): string
-    {
-        $q = (int)ceil($date->format('n') / 3);
-        return 'Q:' . $date->format('Y-') . 'Q' . $q;
-    }
-    private function periodKeySemestral(Carbon $date): string
-    {
-        $s = (int)ceil($date->format('n') / 6);
-        return 'S:' . $date->format('Y-') . 'S' . $s;
-    }
-    private function periodKeyAnual(Carbon $date): string
-    {
-        return 'A:'  . $date->format('Y');
-    }
-
-    private function periodKeyForTipo(?string $tipo, Carbon $date): string
-    {
-        return match (mb_strtolower($tipo ?? '')) {
-            'mensual'    => $this->periodKeyMonthly($date),
-            'bimensual'  => $this->periodKeyBimensual($date),
-            'trimestral' => $this->periodKeyTrimestral($date),
-            'semestral'  => $this->periodKeySemestral($date),
-            'anual'      => $this->periodKeyAnual($date),
-            default      => $this->periodKeyMonthly($date),
-        };
-    }
-
-    /**
-     * Devuelve la meta para origen
-     */
-    // ====== META: CAMARA (ahora considerando id_entidad) ======
+    // CAMARA
     public function getMetaCamara(int $idCamara, int $idEstablecimiento, int $idEntidad, int $idObligacion): ?array
     {
         $row = DB::table('camaras_obligaciones as co')
             ->join('obligaciones as o', 'o.id', '=', 'co.id_obligacion')
             ->join('tiempo_presentacion as tp', 'tp.id', '=', 'o.id_tiempo_presentacion')
             ->join('tipo_presentacion as tpr', 'tpr.id', '=', 'o.id_tipo_presentacion')
-            ->where('co.estado', 1)
+            ->where('co.estado', 1) // solo activas
             ->where('co.id_camara', $idCamara)
             ->where('co.id_establecimiento', $idEstablecimiento)
             ->where('co.id_entidad', $idEntidad)
             ->where('co.id_obligacion', $idObligacion)
             ->selectRaw("
-              co.id as asign_id,
-              tp.descripcion  as tiempo_desc,
-              tpr.descripcion as tipo_desc,
-              co.fecha_inicio,
-              co.fecha_presentacion
+                co.id as asign_id,
+                tp.descripcion  as tiempo_desc,
+                tpr.descripcion as tipo_desc,
+                co.fecha_inicio,
+                co.fecha_presentacion
             ")->first();
 
         if (!$row) return null;
 
         return [
-            'asign_id'           => (int)$row->asign_id,
-            'tiempo_desc'        => (string)$row->tiempo_desc,
-            'tipo_desc'          => (string)$row->tipo_desc,
+            'asign_id'           => (int) $row->asign_id,
+            'tiempo_desc'        => (string) $row->tiempo_desc,   // Consecutiva | Única vez
+            'tipo_desc'          => (string) $row->tipo_desc,     // Mensual | Bimensual | ...
             'fecha_inicio'       => $row->fecha_inicio,
-            'fecha_presentacion' => $row->fecha_presentacion,
+            'fecha_presentacion' => $row->fecha_presentacion,     // solo aplica Única vez
         ];
     }
 
-    // ====== META: SOCIO (usa socios_obligaciones, con id_entidad) ======
+    // SOCIO
     public function getMetaSocio(int $idSocio, int $idEstablecimientoSocio, int $idEntidad, int $idObligacion): ?array
     {
         $row = DB::table('socios_obligaciones as so')
             ->join('obligaciones as o', 'o.id', '=', 'so.id_obligacion')
             ->join('tiempo_presentacion as tp', 'tp.id', '=', 'o.id_tiempo_presentacion')
             ->join('tipo_presentacion as tpr', 'tpr.id', '=', 'o.id_tipo_presentacion')
-            ->where('so.estado', 1)
+            ->where('so.estado', 1) // solo activas
             ->where('so.id_socio', $idSocio)
-            ->where('so.id_establecimiento', $idEstablecimientoSocio) // OJO: es establecimientos_socios.id
+            ->where('so.id_establecimiento', $idEstablecimientoSocio) // establecimientos_socios.id
             ->where('so.id_entidad', $idEntidad)
             ->where('so.id_obligacion', $idObligacion)
             ->selectRaw("
-              so.id as asign_id,
-              tp.descripcion  as tiempo_desc,
-              tpr.descripcion as tipo_desc,
-              so.fecha_inicio,
-              so.fecha_presentacion
+                so.id as asign_id,
+                tp.descripcion  as tiempo_desc,
+                tpr.descripcion as tipo_desc,
+                so.fecha_inicio,
+                so.fecha_presentacion
             ")->first();
 
         if (!$row) return null;
 
         return [
-            'asign_id'           => (int)$row->asign_id,
-            'tiempo_desc'        => (string)$row->tiempo_desc,
-            'tipo_desc'          => (string)$row->tipo_desc,
+            'asign_id'           => (int) $row->asign_id,
+            'tiempo_desc'        => (string) $row->tiempo_desc,
+            'tipo_desc'          => (string) $row->tipo_desc,
             'fecha_inicio'       => $row->fecha_inicio,
             'fecha_presentacion' => $row->fecha_presentacion,
         ];
     }
 
-    /**
-     * Devuelve el periodo que MARCAREMOS como cumplido automáticamente,
-     * sin pedirlo al usuario:
-     * - Única vez: U:YYYY-MM-DD (fecha_presentacion)
-     * - Consecutiva: el ÚLTIMO periodo pendiente <= hoy (si todos están cumplidos, marca el periodo "actual").
-     */
-    private function pickAutoPeriodKey(string $tiempoDesc, ?string $tipoDesc, ?string $fechaInicio, ?string $fechaPresentacion, string $origen, int $asignId): ?string
-    {
-        $tiempo = mb_strtolower($tiempoDesc);
-        $hoy    = Carbon::today();
+    /* ============================================================
+     * Cálculo de período DESDE la fecha de subida (uploadedAt)
+     * Devuelve: [periodKey, periodTipo, pIni, pFin]
+     * ============================================================ */
+    public function periodFromUpload(
+        string $tiempoDesc,     // "Consecutiva" | "Única vez"
+        ?string $tipoDesc,      // "Mensual", "Bimensual", "Trimestral", "Semestral", "Anual"
+        ?string $fechaInicio,   // referencia de asignación (para Única vez si no hay presentacion)
+        ?string $fechaPresent,  // solo para "Única vez"
+        Carbon $uploadedAt
+    ): ?array {
+        $tiempo = mb_strtolower(trim($tiempoDesc));
+        $tipo   = mb_strtolower(trim((string) $tipoDesc));
 
-        if ($tiempo === 'unica vez') {
-            return $fechaPresentacion ? $this->periodKeyUnique($fechaPresentacion) : null;
+        // ÚNICA VEZ → un solo período
+        if ($tiempo === 'única vez' || $tiempo === 'unica vez') {
+            $pIni = $fechaPresent
+                ? Carbon::parse($fechaPresent)
+                : ($fechaInicio ? Carbon::parse($fechaInicio) : $uploadedAt->copy());
+            $pFin = $pIni->copy();
+            return ['U:UNICA', 'UNI', $pIni, $pFin];
         }
 
-        $step = $this->monthsByTipo($tipoDesc);
-        if ($step <= 0 || !$fechaInicio) {
-            return $this->periodKeyForTipo($tipoDesc, $hoy);
+        // CONSECUtIVA → el período se decide con la FECHA DE SUBIDA
+        $y = (int) $uploadedAt->year;
+        $m = (int) $uploadedAt->month;
+
+        switch ($tipo) {
+            case 'mensual':
+                $pIni = Carbon::create($y, $m, 1, 0, 0, 0);
+                $pFin = $pIni->copy()->endOfMonth();
+                return ['M:' . $pIni->format('Y-m'), 'MEN', $pIni, $pFin];
+
+            case 'bimensual':
+                $slot   = (int) ceil($m / 2);                // 1..6
+                $sMonth = ($slot - 1) * 2 + 1;               // 1,3,5,7,9,11
+                $pIni   = Carbon::create($y, $sMonth, 1, 0, 0, 0);
+                $pFin   = $pIni->copy()->addMonths(1)->endOfMonth();
+                return ['B:' . $y . '-' . $slot, 'BIM', $pIni, $pFin];
+
+            case 'trimestral':
+                $q      = (int) ceil($m / 3);                // 1..4
+                $sMonth = ($q - 1) * 3 + 1;                  // 1,4,7,10
+                $pIni   = Carbon::create($y, $sMonth, 1, 0, 0, 0);
+                $pFin   = $pIni->copy()->addMonths(2)->endOfMonth();
+                return ['T:' . $y . '-Q' . $q, 'TRI', $pIni, $pFin];
+
+            case 'semestral':
+                $h      = ($m <= 6) ? 1 : 2;
+                $sMonth = ($h === 1) ? 1 : 7;
+                $pIni   = Carbon::create($y, $sMonth, 1, 0, 0, 0);
+                $pFin   = $pIni->copy()->addMonths(5)->endOfMonth();
+                return ['S:' . $y . '-H' . $h, 'SEM', $pIni, $pFin];
+
+            case 'anual':
+                $pIni = Carbon::create($y, 1, 1, 0, 0, 0);
+                $pFin = $pIni->copy()->endOfYear();
+                return ['A:' . $y, 'ANU', $pIni, $pFin];
         }
 
-        $cumplidos = DB::table('obligaciones_cumplimientos')
-            ->where('origen', $origen)
-            ->where('asign_id', $asignId)
-            ->pluck('periodo')->all();
-        $cumplidosSet = array_fill_keys($cumplidos, true);
-
-        $cursor = Carbon::parse($fechaInicio)->startOfMonth();
-        $ultimoPend = null;
-        while ($cursor->lte($hoy)) {
-            $key = $this->periodKeyForTipo($tipoDesc, $cursor);
-            if (empty($cumplidosSet[$key])) {
-                $ultimoPend = $key;
-            }
-            $cursor->addMonthsNoOverflow($step);
-            if ($cursor->diffInYears($hoy) > 50) break;
-        }
-
-        return $ultimoPend ?: $this->periodKeyForTipo($tipoDesc, $hoy);
+        // Por defecto, mensual
+        $pIni = Carbon::create($y, $m, 1, 0, 0, 0);
+        $pFin = $pIni->copy()->endOfMonth();
+        return ['M:' . $pIni->format('Y-m'), 'MEN', $pIni, $pFin];
     }
 
-    /**
-     * Registra (upsert) el cumplimiento.
-     */
-    public function registrarCumplimiento(string $origen, int $asignId, string $periodo, ?string $observacion = null, ?string $fechaCumplimiento = null): void
-    {
-        ObligacionesCumplimiento::updateOrCreate(
-            ['origen' => $origen, 'asign_id' => $asignId, 'periodo' => $periodo],
+    /* ============================================================
+     * Upsert en obligaciones_cumplimientos (única fuente de verdad)
+     * ============================================================ */
+    public function registrarCumplimiento(
+        string $origen,            // 'camara' | 'socio'
+        int $idAsignacion,         // camaras_obligaciones.id | socios_obligaciones.id
+        string $periodKey,         // p.ej. M:2025-10, S:2025-H1, U:UNICA
+        string $periodTipo,        // MEN|BIM|TRI|SEM|ANU|UNI
+        ?Carbon $pIni,
+        ?Carbon $pFin,
+        ?Carbon $fechaCumplimiento = null,
+        ?string $evidenciaPath = null,
+        ?string $fuente = null
+    ): void {
+        $now = Carbon::now();
+
+        DB::table('obligaciones_cumplimientos')->updateOrInsert(
             [
-                'fecha_cumplimiento' => $fechaCumplimiento ?: Carbon::today()->format('Y-m-d'),
-                'observacion'        => $observacion,
+                'origen'        => $origen,
+                'id_asignacion' => $idAsignacion,
+                'periodo_key'   => $periodKey,
+            ],
+            [
+                'periodo_tipo'       => $periodTipo,
+                'periodo_inicio'     => $pIni?->toDateString(),
+                'periodo_fin'        => $pFin?->toDateString(),
+                'fecha_cumplimiento' => $fechaCumplimiento?->toDateTimeString(), // <-- columna real
+                'evidencia_path'     => $evidenciaPath,
+                'fuente'             => $fuente, // 'archivo_camara' | 'archivo_socio' | 'manual'
+                'estado_calc'        => $fechaCumplimiento
+                    ? 'cumplida'
+                    : DB::raw("CASE WHEN periodo_fin < CURDATE() THEN 'vencida' ELSE COALESCE(estado_calc,'al_dia') END"),
+                'updated_at'         => $now,
+                'created_at'         => DB::raw('COALESCE(created_at, "' . $now . '")'),
             ]
         );
     }
 
-    /**
-     * Flujo completo para origen: camara. (Se usa en tu método guardar())
-     */
-    // ====== Alimentar desde archivo (CAMARA) — con id_entidad ======
-    public function alimentarDesdeArchivoCamara(int $idCamara, int $idEstablecimiento, int $idEntidad, int $idObligacion, ?string $rutaArchivo = null): bool
-    {
+    /* ============================================================
+     * Entradas públicas para CAMARA y SOCIO (se llaman desde controllers)
+     * ============================================================ */
+
+    // CAMARA
+    public function alimentarDesdeArchivoCamara(
+        int $idCamara,
+        int $idEstablecimiento,
+        int $idEntidad,
+        int $idObligacion,
+        ?string $rutaArchivo = null,
+        ?Carbon $uploadedAt = null // opcional: pasa $modeloArchivo->updated_at si quieres exactitud
+    ): bool {
+        // Validar asignación activa
+        $ok = DB::table('camaras_obligaciones')->where([
+            'id_camara'          => $idCamara,
+            'id_establecimiento' => $idEstablecimiento,
+            'id_entidad'         => $idEntidad,
+            'id_obligacion'      => $idObligacion,
+            'estado'             => 1,
+        ])->exists();
+
+        if (!$ok) return false;
+
         $meta = $this->getMetaCamara($idCamara, $idEstablecimiento, $idEntidad, $idObligacion);
         if (!$meta) return false;
 
-        $periodo = $this->pickAutoPeriodKey($meta['tiempo_desc'], $meta['tipo_desc'], $meta['fecha_inicio'], $meta['fecha_presentacion'], 'camara', (int)$meta['asign_id']);
-        if (!$periodo) return false;
+        $uploadedAt = $uploadedAt ?: Carbon::now();
 
-        $this->registrarCumplimiento('camara', (int)$meta['asign_id'], $periodo, $rutaArchivo ? ('Archivo: ' . $rutaArchivo) : null);
+        [$key, $tipo, $pIni, $pFin] = $this->periodFromUpload(
+            $meta['tiempo_desc'],
+            $meta['tipo_desc'],
+            $meta['fecha_inicio'],
+            $meta['fecha_presentacion'],
+            $uploadedAt
+        ) ?? [null, null, null, null];
+
+        if (!$key) return false;
+
+        $this->registrarCumplimiento(
+            'camara',
+            (int) $meta['asign_id'],
+            $key,
+            $tipo,
+            $pIni,
+            $pFin,
+            $uploadedAt,
+            $rutaArchivo,
+            'archivo_camara',
+            $rutaArchivo ? ('Archivo: ' . $rutaArchivo) : null
+        );
+
         return true;
     }
 
-    // ====== Alimentar desde archivo (SOCIO) ======
-    public function alimentarDesdeArchivoSocio(int $idSocio, int $idEstablecimientoSocio, int $idEntidad, int $idObligacion, ?string $rutaArchivo = null): bool
-    {
+    // SOCIO
+    public function alimentarDesdeArchivoSocio(
+        int $idSocio,
+        int $idEstablecimientoSocio,
+        int $idEntidad,
+        int $idObligacion,
+        ?string $rutaArchivo = null,
+        ?Carbon $uploadedAt = null
+    ): bool {
+        // Validar asignación activa
+        $ok = DB::table('socios_obligaciones')->where([
+            'id_socio'           => $idSocio,
+            'id_establecimiento' => $idEstablecimientoSocio, // establecimientos_socios.id
+            'id_entidad'         => $idEntidad,
+            'id_obligacion'      => $idObligacion,
+            'estado'             => 1,
+        ])->exists();
+
+        if (!$ok) return false;
+
         $meta = $this->getMetaSocio($idSocio, $idEstablecimientoSocio, $idEntidad, $idObligacion);
         if (!$meta) return false;
 
-        $periodo = $this->pickAutoPeriodKey($meta['tiempo_desc'], $meta['tipo_desc'], $meta['fecha_inicio'], $meta['fecha_presentacion'], 'socio', (int)$meta['asign_id']);
-        if (!$periodo) return false;
+        $uploadedAt = $uploadedAt ?: Carbon::now();
 
-        $this->registrarCumplimiento('socio', (int)$meta['asign_id'], $periodo, $rutaArchivo ? ('Archivo: ' . $rutaArchivo) : null);
+        [$key, $tipo, $pIni, $pFin] = $this->periodFromUpload(
+            $meta['tiempo_desc'],
+            $meta['tipo_desc'],
+            $meta['fecha_inicio'],
+            $meta['fecha_presentacion'],
+            $uploadedAt
+        ) ?? [null, null, null, null];
+
+        if (!$key) return false;
+
+        $this->registrarCumplimiento(
+            'socio',
+            (int) $meta['asign_id'],
+            $key,
+            $tipo,
+            $pIni,
+            $pFin,
+            $uploadedAt,
+            $rutaArchivo,
+            'archivo_socio',
+            $rutaArchivo ? ('Archivo: ' . $rutaArchivo) : null
+        );
+
         return true;
+    }
+
+    /* =========================================
+            Helpers para iterar períodos 
+       ========================================== */
+
+    private function stepMonths(?string $tipoDesc): int
+    {
+        return match (mb_strtolower($tipoDesc ?? '')) {
+            'mensual'   => 1,
+            'bimensual' => 2,
+            'trimestral' => 3,
+            'semestral' => 6,
+            'anual'     => 12,
+            default     => 1,
+        };
+    }
+
+    /** Alinea un cursor al inicio “natural” del período (bimestre, trimestre, etc.). */
+    private function alignCursorStart(string $tipoDesc, Carbon $cursor): Carbon
+    {
+        $m = (int)$cursor->month;
+        $y = (int)$cursor->year;
+
+        return match (mb_strtolower($tipoDesc)) {
+            'bimensual' => Carbon::create($y, ($m % 2 === 0 ? $m - 1 : $m), 1),
+            'trimestral' => Carbon::create($y, (int)(floor(($m - 1) / 3) * 3 + 1), 1),
+            'semestral' => Carbon::create($y, $m <= 6 ? 1 : 7, 1),
+            'anual'     => Carbon::create($y, 1, 1),
+            default     => Carbon::create($y, $m, 1),
+        };
+    }
+
+    /** A partir de un cursor alineado, calcula key/tipo/ini/fin del período. */
+    private function periodFromCursor(string $tipoDesc, Carbon $cursor): array
+    {
+        $tipo = match (mb_strtolower($tipoDesc)) {
+            'mensual'   => 'MEN',
+            'bimensual' => 'BIM',
+            'trimestral' => 'TRI',
+            'semestral' => 'SEM',
+            'anual'     => 'ANU',
+            default     => 'MEN',
+        };
+
+        $start = $this->alignCursorStart($tipoDesc, $cursor->copy());
+        $key = match ($tipo) {
+            'MEN' => 'M:' . $start->format('Y-m'),
+            'BIM' => 'B:' . $start->format('Y-') . (int)ceil($start->month / 2),
+            'TRI' => 'T:' . $start->format('Y-') . 'Q' . (int)ceil($start->month / 3),
+            'SEM' => 'S:' . $start->format('Y-') . 'H' . ($start->month <= 6 ? 1 : 2),
+            'ANU' => 'A:' . $start->format('Y'),
+            default => 'M:' . $start->format('Y-m'),
+        };
+
+        $fin = match ($tipo) {
+            'MEN' => $start->copy()->endOfMonth(),
+            'BIM' => $start->copy()->addMonths(1)->endOfMonth(),
+            'TRI' => $start->copy()->addMonths(2)->endOfMonth(),
+            'SEM' => $start->copy()->addMonths(5)->endOfMonth(),
+            'ANU' => $start->copy()->endOfYear(),
+            default => $start->copy()->endOfMonth(),
+        };
+
+        return [$key, $tipo, $start, $fin];
+    }
+
+    /** Genera todas las keys esperadas desde fecha_inicio hasta hoy (inclusive). */
+    private function expectedPeriodsSinceStart(?string $tipoDesc, ?string $fechaInicio, Carbon $today): array
+    {
+        if (!$fechaInicio) return [];
+        $step = $this->stepMonths($tipoDesc);
+        $cursor = Carbon::parse($fechaInicio)->startOfMonth();
+        $cursor = $this->alignCursorStart($tipoDesc ?? 'mensual', $cursor);
+
+        $out = [];
+        $limit = 1000; // safety
+        while ($cursor->lte($today) && $limit-- > 0) {
+            [$key, $tipo, $ini, $fin] = $this->periodFromCursor($tipoDesc ?? 'mensual', $cursor);
+            $out[] = [$key, $tipo, $ini, $fin];
+            $cursor->addMonthsNoOverflow($step);
+        }
+        return $out;
+    }
+
+    /**
+     * Sincroniza `obligaciones_cumplimientos` cuando cambia `fecha_inicio` de la asignación.
+     *
+     * Regla:
+     *  - Se crean filas faltantes desde nueva fecha_inicio hasta hoy.
+     *  - Se marcan con estado_calc:
+     *      * 'vencida' si hoy > periodo_fin y no hay cumplimiento
+     *      * 'al_dia'  si hoy <= periodo_fin y no hay cumplimiento
+     *  - Se eliminan filas que queden “fuera” del nuevo rango SÓLO si no están cumplidas (sin fecha_cumplimiento).
+     *  - Las que ya están cumplidas se conservan.
+     */
+    public function syncPorCambioFechaInicio(string $origen, int $idAsignacion): int
+    {
+        // 1) Traer meta
+        if ($origen === 'camara') {
+            $row = DB::table('camaras_obligaciones as a')
+                ->join('obligaciones as o', 'o.id', '=', 'a.id_obligacion')
+                ->join('tiempo_presentacion as tp', 'tp.id', '=', 'o.id_tiempo_presentacion')
+                ->join('tipo_presentacion as tpr', 'tpr.id', '=', 'o.id_tipo_presentacion')
+                ->where('a.id', $idAsignacion)
+                ->selectRaw("
+                tp.descripcion  as tiempo_desc,
+                tpr.descripcion as tipo_desc,
+                a.fecha_inicio,
+                a.fecha_presentacion
+            ")->first();
+        } else {
+            $row = DB::table('socios_obligaciones as a')
+                ->join('obligaciones as o', 'o.id', '=', 'a.id_obligacion')
+                ->join('tiempo_presentacion as tp', 'tp.id', '=', 'o.id_tiempo_presentacion')
+                ->join('tipo_presentacion as tpr', 'tpr.id', '=', 'o.id_tipo_presentacion')
+                ->where('a.id', $idAsignacion)
+                ->selectRaw("
+                tp.descripcion  as tiempo_desc,
+                tpr.descripcion as tipo_desc,
+                a.fecha_inicio,
+                a.fecha_presentacion
+            ")->first();
+        }
+        if (!$row) return 0;
+
+        $tiempo = mb_strtolower($row->tiempo_desc ?? '');
+        $tipo   = (string) $row->tipo_desc;
+        $today  = Carbon::today();
+
+        // ========= ÚNICA VEZ =========
+        if ($tiempo === 'unica vez' || $tiempo === 'única vez') {
+            $pIni = $row->fecha_presentacion
+                ? Carbon::parse($row->fecha_presentacion)
+                : ($row->fecha_inicio ? Carbon::parse($row->fecha_inicio) : $today->copy());
+            $pFin = $pIni->copy();
+            $key  = 'U:UNICA';
+
+            // ¿Existe?
+            $exists = DB::table('obligaciones_cumplimientos')
+                ->where('origen', $origen)
+                ->where('id_asignacion', $idAsignacion)
+                ->where('periodo_key', $key)
+                ->exists();
+
+            if ($exists) {
+                // UPDATE sin tocar fecha_cumplimiento
+                DB::table('obligaciones_cumplimientos')
+                    ->where('origen', $origen)
+                    ->where('id_asignacion', $idAsignacion)
+                    ->where('periodo_key', $key)
+                    ->update([
+                        'periodo_tipo'   => 'UNI',
+                        'periodo_inicio' => $pIni->toDateString(),
+                        'periodo_fin'    => $pFin->toDateString(),
+                        'estado_calc'    => DB::raw("CASE WHEN fecha_cumplimiento IS NOT NULL THEN 'cumplida' ELSE 'al_dia' END"),
+                        'updated_at'     => now(),
+                    ]);
+            } else {
+                // INSERT con fecha_cumplimiento = NULL
+                DB::table('obligaciones_cumplimientos')->insert([
+                    'origen'            => $origen,
+                    'id_asignacion'     => $idAsignacion,
+                    'periodo_key'       => $key,
+                    'periodo_tipo'      => 'UNI',
+                    'periodo_inicio'    => $pIni->toDateString(),
+                    'periodo_fin'       => $pFin->toDateString(),
+                    'fecha_cumplimiento' => null,
+                    'estado_calc'       => 'al_dia',
+                    'fuente'            => 'manual',
+                    'created_at'        => now(),
+                    'updated_at'        => now(),
+                ]);
+            }
+
+            // Borra “excedentes” sin cumplimiento
+            DB::table('obligaciones_cumplimientos')
+                ->where('origen', $origen)
+                ->where('id_asignacion', $idAsignacion)
+                ->where('periodo_key', '<>', $key)
+                ->whereNull('fecha_cumplimiento')
+                ->delete();
+
+            return 1;
+        }
+
+        // ========= CONSECUTIVAS =========
+        $expected = $this->expectedPeriodsSinceStart($tipo, $row->fecha_inicio, $today); // [[key,tipo,ini,fin],...]
+
+        // Cargar existentes
+        $exist = DB::table('obligaciones_cumplimientos')
+            ->where('origen', $origen)
+            ->where('id_asignacion', $idAsignacion)
+            ->get()
+            ->keyBy('periodo_key');
+
+        $inserted = 0;
+
+        foreach ($expected as [$key, $tipoCode, $ini, $fin]) {
+            $estadoBase = $today->gt($fin) ? 'vencida' : 'al_dia';
+
+            if (isset($exist[$key])) {
+                // UPDATE (no tocamos fecha_cumplimiento)
+                DB::table('obligaciones_cumplimientos')
+                    ->where('origen', $origen)
+                    ->where('id_asignacion', $idAsignacion)
+                    ->where('periodo_key', $key)
+                    ->update([
+                        'periodo_tipo'   => $tipoCode,
+                        'periodo_inicio' => $ini->toDateString(),
+                        'periodo_fin'    => $fin->toDateString(),
+                        'estado_calc'    => DB::raw("CASE WHEN fecha_cumplimiento IS NOT NULL THEN 'cumplida' ELSE '{$estadoBase}' END"),
+                        'updated_at'     => now(),
+                    ]);
+            } else {
+                // INSERT nuevo (fecha_cumplimiento = NULL)
+                DB::table('obligaciones_cumplimientos')->insert([
+                    'origen'            => $origen,
+                    'id_asignacion'     => $idAsignacion,
+                    'periodo_key'       => $key,
+                    'periodo_tipo'      => $tipoCode,
+                    'periodo_inicio'    => $ini->toDateString(),
+                    'periodo_fin'       => $fin->toDateString(),
+                    'fecha_cumplimiento' => null,
+                    'estado_calc'       => $estadoBase,
+                    'fuente'            => 'manual',
+                    'created_at'        => now(),
+                    'updated_at'        => now(),
+                ]);
+                $inserted++;
+            }
+        }
+
+        // Eliminar periodos que sobran (sin cumplimiento)
+        $expectedKeys = array_map(fn($x) => $x[0], $expected);
+        DB::table('obligaciones_cumplimientos')
+            ->where('origen', $origen)
+            ->where('id_asignacion', $idAsignacion)
+            ->whereNotIn('periodo_key', $expectedKeys)
+            ->whereNull('fecha_cumplimiento')
+            ->delete();
+
+        return $inserted;
     }
 }

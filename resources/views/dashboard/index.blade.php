@@ -1,7 +1,5 @@
 @extends('layouts.app')
 
-@extends('layouts.app')
-
 @section('content')
     <div class="container mt-4">
         <div class="row">
@@ -259,6 +257,77 @@
 
                         </div>
 
+
+                        {{-- ===================== OBLIGACIONES – LISTA + MODAL ===================== --}}
+                        <div class="card card-surface border-0 shadow-sm mt-3">
+                            <div class="card-body">
+                                <div class="d-flex justify-content-between align-items-center mb-2">
+                                    <h6 class="text-muted mb-0">Obligaciones (lista)</h6>
+
+                                    @if (!empty($isGlobal))
+                                        <div style="min-width:260px">
+                                            <select id="flt-camara-ob" class="form-select form-select-sm">
+                                                <option value="">(Todas)</option>
+                                                @foreach ($camarasVisibles ?? collect() as $c)
+                                                    <option value="{{ $c->id }}"
+                                                        {{ request('camara_id') == $c->id ? 'selected' : '' }}>
+                                                        {{ $c->razon_social }}
+                                                    </option>
+                                                @endforeach
+                                            </select>
+                                        </div>
+                                    @endif
+                                </div>
+
+                                <table id="tbl-obligaciones" class="table table-sm table-hover align-middle w-100">
+                                    <thead>
+                                        <tr>
+                                            <th style="width:55%">Obligación</th>
+                                            <th style="width:45%">Establecimiento</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody></tbody>
+                                </table>
+                                <small class="text-muted">Haz clic en una fila para ver sus períodos.</small>
+                            </div>
+                        </div>
+
+                        {{-- Modal de períodos --}}
+                        <div class="modal fade" id="modalPeriodos" tabindex="-1" aria-hidden="true">
+                            <div class="modal-dialog modal-lg modal-dialog-scrollable">
+                                <div class="modal-content">
+                                    <div class="modal-header">
+                                        <div class="me-3">
+                                            <h6 class="modal-title mb-0">Períodos de la obligación</h6>
+                                            <small id="modal-ob-subtitle" class="text-muted"></small>
+                                        </div>
+                                        <div class="ms-auto" style="min-width:140px">
+                                            @php $anioActualP = (int)date('Y'); @endphp
+                                            <select id="flt-year-periodos" class="form-select form-select-sm">
+                                                @for ($y = $anioActualP; $y >= $anioActualP - 5; $y--)
+                                                    <option value="{{ $y }}">{{ $y }}</option>
+                                                @endfor
+                                            </select>
+                                        </div>
+                                        <button type="button" class="btn-close ms-2" data-bs-dismiss="modal"></button>
+                                    </div>
+                                    <div class="modal-body">
+                                        <table id="tbl-periodos" class="table table-sm table-striped w-100">
+                                            <thead>
+                                                <tr>
+                                                    <th style="width:40%">Periodo</th>
+                                                    <th style="width:30%">Fin</th>
+                                                    <th style="width:30%">Estado</th>
+                                                </tr>
+                                            </thead>
+                                            <tbody></tbody>
+                                        </table>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+
+
                         <hr class="my-4">
 
                         {{-- ===================== SECCIÓN SOCIOS ===================== --}}
@@ -346,6 +415,7 @@
 
 @push('styles')
     <link href="https://cdn.jsdelivr.net/npm/select2@4.1.0-rc.0/dist/css/select2.min.css" rel="stylesheet" />
+    <link href="https://cdn.datatables.net/v/bs5/dt-2.0.2/datatables.min.css" rel="stylesheet" />
     <style>
         /* Paleta */
         :root {
@@ -413,13 +483,14 @@
 @push('scripts')
     <script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.5.0/chart.umd.min.js" crossorigin="anonymous"></script>
     <script src="https://cdn.jsdelivr.net/npm/select2@4.1.0-rc.0/dist/js/select2.full.min.js"></script>
+    <script src="https://cdn.datatables.net/v/bs5/dt-2.0.2/datatables.min.js"></script>
 
     @php $__obResDefault = ['vencida'=>0,'proxima'=>0,'al_dia'=>0,'cumplida'=>0]; @endphp
     <script>
         /* ---------------- Helpers / Datos del servidor ---------------- */
         const MONTHS_ES = ['Enero', 'Febrero', 'Marzo', 'Abril', 'Mayo', 'Junio', 'Julio', 'Agosto', 'Septiembre',
             'Octubre', 'Noviembre', 'Diciembre'
-        ];
+        ]
 
         function genColorSets(n) {
             const fill = [],
@@ -918,6 +989,145 @@
             });
         }
 
+
+        /* ---------------- Obligaciones: tabla y modal ---------------- */
+        const API_OB_LIST = "{{ route('dashboard.obligaciones.list') }}";
+        const API_OB_PERIOD = "{{ route('dashboard.obligaciones.periodos') }}";
+
+        let dtObligaciones = null;
+        let dtPeriodos = null;
+        let currentObRow = null;
+
+        function badgeEstado(est) {
+            const map = {
+                cumplida: 'success',
+                al_dia: 'warning',
+                vencida: 'danger'
+            };
+            const txt = (est || '—').toUpperCase();
+            return `<span class="badge bg-${map[est]||'secondary'}">${txt}</span>`;
+        }
+
+        async function fetchObligacionesListado() {
+            const camSel = document.getElementById('flt-camara-ob');
+            const url = new URL(API_OB_LIST, window.location.origin);
+            if (camSel && camSel.value) url.searchParams.set('camara_id', camSel.value);
+
+            const res = await fetch(url.toString(), {
+                headers: {
+                    'X-Requested-With': 'XMLHttpRequest'
+                }
+            });
+            return await res.json(); // [{origen,id_asignacion,obligacion,establecimiento},...]
+        }
+
+        async function renderObligacionesTable() {
+            const rows = await fetchObligacionesListado();
+
+            if (!dtObligaciones) {
+                dtObligaciones = new DataTable('#tbl-obligaciones', {
+                    data: rows,
+                    columns: [{
+                            data: 'obligacion'
+                        },
+                        {
+                            data: 'establecimiento'
+                        }
+                    ],
+                    paging: true,
+                    pageLength: 6,
+                    lengthChange: false,
+                    info: false,
+                    language: {
+                        url: 'https://cdn.datatables.net/plug-ins/2.0.2/i18n/es-ES.json'
+                    }
+                });
+
+                // click row -> modal
+                document.querySelector('#tbl-obligaciones tbody')
+                    .addEventListener('click', async (ev) => {
+                        const tr = ev.target.closest('tr');
+                        if (!tr) return;
+                        const row = dtObligaciones.row(tr).data();
+                        if (!row) return;
+                        await openPeriodosModal(row);
+                    });
+
+            } else {
+                dtObligaciones.clear();
+                dtObligaciones.rows.add(rows).draw();
+            }
+        }
+
+        async function fetchPeriodos(origen, idAsignacion, year) {
+            const url = new URL(API_OB_PERIOD, window.location.origin);
+            url.searchParams.set('origen', origen);
+            url.searchParams.set('id_asignacion', idAsignacion);
+            url.searchParams.set('year', year);
+            const res = await fetch(url.toString(), {
+                headers: {
+                    'X-Requested-With': 'XMLHttpRequest'
+                }
+            });
+            return await res.json(); // [{periodo_key, periodo_fin, fecha_cumplimiento, estado},...]
+        }
+
+        async function openPeriodosModal(row) {
+            currentObRow = row;
+            const yearSel = document.getElementById('flt-year-periodos');
+            const subtitle = document.getElementById('modal-ob-subtitle');
+            subtitle.textContent = `${row.obligacion} · ${row.establecimiento}`;
+
+            await renderPeriodosTable(yearSel.value);
+
+            const modal = new bootstrap.Modal(document.getElementById('modalPeriodos'));
+            modal.show();
+        }
+
+        async function renderPeriodosTable(year) {
+            const rows = await fetchPeriodos(currentObRow.origen, currentObRow.id_asignacion, year);
+
+            const mapped = rows.map(r => ({
+                periodo: r.periodo_key || '',
+                fin: r.periodo_fin || '',
+                estado: r.estado || (r.fecha_cumplimiento ? 'cumplida' : '')
+            }));
+
+            if (!dtPeriodos) {
+                dtPeriodos = new DataTable('#tbl-periodos', {
+                    data: mapped,
+                    columns: [{
+                            data: 'periodo'
+                        },
+                        {
+                            data: 'fin'
+                        },
+                        {
+                            data: 'estado',
+                            render: (d) => badgeEstado(d)
+                        }
+                    ],
+                    paging: false,
+                    searching: false,
+                    info: false,
+                    ordering: false,
+                    language: {
+                        url: 'https://cdn.datatables.net/plug-ins/2.0.2/i18n/es-ES.json'
+                    }
+                });
+            } else {
+                dtPeriodos.clear();
+                dtPeriodos.rows.add(mapped).draw();
+            }
+        }
+
+        // listeners de filtros locales
+        document.getElementById('flt-camara-ob')?.addEventListener('change', renderObligacionesTable);
+        document.getElementById('flt-year-periodos')?.addEventListener('change', async (e) => {
+            if (currentObRow) await renderPeriodosTable(e.target.value);
+        });
+
+
         /* ---------------- INIT + Listeners ---------------- */
         document.addEventListener('DOMContentLoaded', () => {
             drawSociosPorCamara();
@@ -926,6 +1136,7 @@
             drawUsuariosPorRol();
             drawSocioDistribucion();
             loadCamarasPorMes();
+            renderObligacionesTable(); // <- carga la tabla de obligaciones
         });
         document.getElementById('filter-year-camaras')?.addEventListener('change', loadCamarasPorMes);
         document.getElementById('filter-year-socios')?.addEventListener('change', async () => {
