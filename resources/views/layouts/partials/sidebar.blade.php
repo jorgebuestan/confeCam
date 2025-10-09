@@ -16,6 +16,12 @@
                     <span class="block hover:text-white" style="font-family: Poppins;"> Inicio</span>
                 </a>
             </li>
+            <li>
+                                    <a href="{{ route('usuarios.index') }}"
+                                        class="flex items-center text-gray-300 hover:text-white">
+                                        👦/👧 Usuarios
+                                    </a>
+                                </li>
 
             @can('Administrar Usuarios - Modulo - Ver')
                 <li>
