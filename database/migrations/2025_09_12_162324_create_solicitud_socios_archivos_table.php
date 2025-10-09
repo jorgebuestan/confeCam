@@ -19,7 +19,6 @@ return new class extends Migration
             $table->string('mime')->nullable();
             $table->unsignedBigInteger('size')->nullable();
             $table->timestamps();
-            $table->foreign('solicitud_id')->references('id')->on('solicitudes_de_socios')->onDelete('cascade');
         });
     }
 

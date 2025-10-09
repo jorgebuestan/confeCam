@@ -189,16 +189,15 @@ class EstablecimientoCamaraObligacionController extends Controller
         /** @var \App\Models\User $user */
         $user = $request->user();
 
-        // ¿Puede ver/operar sobre cualquier cámara?
         $canVerTodas = $user->hasRole('Superadministrador') || $user->can('Camaras - Modulo - Ver Todas');
 
-        // 1) Validación base (FKs existen + formato de fechas)
+        // 1) Validación
         $validator = Validator::make($request->all(), [
-            'id_camara'         => ['required', 'integer', 'exists:camaras,id'],
+            'id_camara'          => ['required', 'integer', 'exists:camaras,id'],
             'id_establecimiento' => ['required', 'integer', 'exists:establecimientos,id'],
-            'id_entidad'        => ['required', 'integer', 'exists:entidades,id'],
-            'id_obligacion'     => ['required', 'integer', 'exists:obligaciones,id'],
-            'fecha_inicio'      => ['sometimes', 'nullable', 'date_format:d/m/Y'],
+            'id_entidad'         => ['required', 'integer', 'exists:entidades,id'],
+            'id_obligacion'      => ['required', 'integer', 'exists:obligaciones,id'],
+            'fecha_inicio'       => ['sometimes', 'nullable', 'date_format:d/m/Y'],
             'fecha_presentacion' => ['sometimes', 'nullable', 'date_format:d/m/Y'],
         ], [], [
             'id_camara'          => 'cámara',
@@ -214,43 +213,35 @@ class EstablecimientoCamaraObligacionController extends Controller
 
         $data = $validator->validated();
 
-        // 2) Resolver cámara efectiva según alcance del usuario
-        $requestedCamaraId = (int) $data['id_camara'];
-        $camaraId = $canVerTodas ? $requestedCamaraId : (int) ($user->camara_id ?? 0);
-
+        // 2) Resolver cámara efectiva
+        $requestedCamaraId = (int)$data['id_camara'];
+        $camaraId = $canVerTodas ? $requestedCamaraId : (int)($user->camara_id ?? 0);
         if (!$camaraId) {
-            return response()->json([
-                'message' => 'Su usuario no está asociado a una cámara.'
-            ], 403);
+            return response()->json(['message' => 'Su usuario no está asociado a una cámara.'], 403);
         }
-
-        // Si no puede ver todas pero envió una cámara distinta, forzar a la suya
         if (!$canVerTodas) {
             $data['id_camara'] = $camaraId;
         }
 
-        // 3) Policy: permiso de crear + alcance por cámara
-        // (en tu CamaraObligacionPolicy define create(User $u, int $camaraId))
+        // 3) Policy (alcance por cámara)
         $this->authorize('create', [CamaraObligacion::class, $camaraId]);
 
-        // 4) El establecimiento debe pertenecer a la misma cámara
+        // 4) El establecimiento debe pertenecer a la cámara
         $establecimientoPertenece = Establecimiento::where('id', $data['id_establecimiento'])
             ->where('id_camara', $camaraId)
             ->exists();
 
         if (!$establecimientoPertenece) {
-            return response()->json([
-                'message' => 'El establecimiento no pertenece a la cámara seleccionada.'
-            ], 422);
+            return response()->json(['message' => 'El establecimiento no pertenece a la cámara seleccionada.'], 422);
         }
 
         // 5) Normalizar fechas
         $data['fecha_inicio'] = !empty($data['fecha_inicio'])
-            ? \Carbon\Carbon::createFromFormat('d/m/Y', $data['fecha_inicio'])->format('Y-m-d')
+            ? Carbon::createFromFormat('d/m/Y', $data['fecha_inicio'])->format('Y-m-d')
             : null;
 
         $data['fecha_presentacion'] = !empty($data['fecha_presentacion'])
-            ? \Carbon\Carbon::createFromFormat('d/m/Y', $data['fecha_presentacion'])->format('Y-m-d')
+            ? Carbon::createFromFormat('d/m/Y', $data['fecha_presentacion'])->format('Y-m-d')
             : null;
 
         $data['estado'] = 1;
@@ -258,85 +249,97 @@ class EstablecimientoCamaraObligacionController extends Controller
         try {
             DB::beginTransaction();
 
-            // 6) ¿Ya existe la obligación para (cámara, establecimiento, entidad, obligación)?
-            $existe = CamaraObligacion::where([
+            // 6) Crear o reactivar asignación (idempotente)
+            $co = CamaraObligacion::where([
                 'id_camara'          => $camaraId,
                 'id_establecimiento' => $data['id_establecimiento'],
                 'id_entidad'         => $data['id_entidad'],
                 'id_obligacion'      => $data['id_obligacion'],
             ])->first();
 
-            if ($existe) {
-                // Idempotente: reactivar/actualizar la obligación (NO tocar archivos aquí)
-                $existe->fecha_inicio       = $data['fecha_inicio'];
-                $existe->fecha_presentacion = $data['fecha_presentacion'];
-                $existe->estado             = 1;
-                $existe->save();
-
-                // Placeholder de archivo: crea si no existe, INACTIVO (estado = 0)
-                $archivo = ArchivoObligacionCamara::where([
+            if ($co) {
+                // actualizar fechas/estado
+                $co->update([
+                    'fecha_inicio'       => $data['fecha_inicio'],
+                    'fecha_presentacion' => $data['fecha_presentacion'],
+                    'estado'             => 1,
+                ]);
+            } else {
+                $co = CamaraObligacion::create([
                     'id_camara'          => $camaraId,
                     'id_establecimiento' => $data['id_establecimiento'],
                     'id_entidad'         => $data['id_entidad'],
                     'id_obligacion'      => $data['id_obligacion'],
-                ])->first();
-
-                if (!$archivo) {
-                    ArchivoObligacionCamara::create([
-                        'id_camara'          => $camaraId,
-                        'id_establecimiento' => $data['id_establecimiento'],
-                        'id_entidad'         => $data['id_entidad'],
-                        'id_obligacion'      => $data['id_obligacion'],
-                        'ruta_archivo'       => '',   // o null si tu columna es nullable
-                        'validado'           => 0,
-                        'subido_por'         => null,
-                        'estado'             => 0,   // <— INACTIVO hasta que se suba archivo real
-                    ]);
-                } else {
-                    // (Opcional) Normaliza si quedó mal activado sin archivo
-                    if (empty($archivo->ruta_archivo) && (int)$archivo->estado === 1) {
-                        $archivo->estado     = 0;
-                        $archivo->subido_por = null;
-                        $archivo->save();
-                    }
-                    // Si ya tiene archivo real, NO tocar.
-                }
-
-                DB::commit();
-                return response()->json(['message' => 'Obligación registrada con éxito'], 200);
+                    'fecha_inicio'       => $data['fecha_inicio'],
+                    'fecha_presentacion' => $data['fecha_presentacion'],
+                    'estado'             => 1,
+                ]);
             }
 
-            // 7) Crear obligación + (solo) placeholder de archivo inactivo
-            $camaraObligacion = CamaraObligacion::create([
-                'id_camara'          => $camaraId,
-                'id_establecimiento' => $data['id_establecimiento'],
-                'id_entidad'         => $data['id_entidad'],
-                'id_obligacion'      => $data['id_obligacion'],
-                'fecha_inicio'       => $data['fecha_inicio'],
-                'fecha_presentacion' => $data['fecha_presentacion'],
-                'estado'             => 1,
-            ]);
+            // === 7) Sincronizar períodos en obligaciones_cumplimientos ===
+            app(\App\Services\ObligacionesCumplimientoService::class)
+                ->syncPorCambioFechaInicio('camara', (int)$co->id);
 
-            ArchivoObligacionCamara::create([
-                'id_camara'          => $camaraObligacion->id_camara,
-                'id_establecimiento' => $camaraObligacion->id_establecimiento,
-                'id_entidad'         => $camaraObligacion->id_entidad,
-                'id_obligacion'      => $camaraObligacion->id_obligacion,
-                'ruta_archivo'       => '',   // o null
-                'validado'           => 0,
-                'subido_por'         => null,
-                'estado'             => 0,   // <— INACTIVO
-            ]);
+            // Traer todos los períodos de OC para esta asignación
+            $ocRows = DB::table('obligaciones_cumplimientos')
+                ->where('origen', 'camara')
+                ->where('id_asignacion', $co->id)
+                ->select('periodo_key', 'periodo_tipo', 'periodo_inicio', 'periodo_fin')
+                ->get();
+
+            // Conjunto esperado de keys (para limpieza luego)
+            $expectedKeys = $ocRows->pluck('periodo_key')->all();
+
+            // === 8) Sembrar/Upsert en archivos_obligaciones_camaras (placeholders por período) ===
+            foreach ($ocRows as $r) {
+                // Índice único: (camara, establecimiento, entidad, obligacion, periodo_key)
+                ArchivoObligacionCamara::updateOrCreate(
+                    [
+                        'id_camara'          => $co->id_camara,
+                        'id_establecimiento' => $co->id_establecimiento,
+                        'id_entidad'         => $co->id_entidad,
+                        'id_obligacion'      => $co->id_obligacion,
+                        'periodo_key'        => $r->periodo_key,
+                    ],
+                    [
+                        // si ya existía con archivo, NO lo tocamos; si era placeholder, dejamos ruta ''
+                        'periodo_tipo'       => $r->periodo_tipo,
+                        'periodo_inicio'     => $r->periodo_inicio,
+                        'periodo_fin'        => $r->periodo_fin,
+                        // no pisamos ruta_archivo si ya hay, por seguridad usamos COALESCE a nivel SQL si quieres
+                        'ruta_archivo'       => DB::raw("COALESCE(ruta_archivo, '')"),
+                        'validado'           => DB::raw("COALESCE(validado, 0)"),
+                        'fecha_cumplimiento' => DB::raw("fecha_cumplimiento"), // se mantiene si ya estaba
+                        'estado'             => DB::raw("COALESCE(estado, 1)"),
+                    ]
+                );
+            }
+
+            // === 9) Limpiar placeholders AOC que ya no corresponden a los períodos esperados ===
+            // Solo eliminamos los que NO tengan archivo y NO tengan fecha_cumplimiento
+            if (!empty($expectedKeys)) {
+                DB::table('archivos_obligaciones_camaras')
+                    ->where('id_camara', $co->id_camara)
+                    ->where('id_establecimiento', $co->id_establecimiento)
+                    ->where('id_entidad', $co->id_entidad)
+                    ->where('id_obligacion', $co->id_obligacion)
+                    ->whereNotIn('periodo_key', $expectedKeys)
+                    ->where(function ($q) {
+                        $q->whereNull('ruta_archivo')->orWhere('ruta_archivo', '');
+                    })
+                    ->whereNull('fecha_cumplimiento')
+                    ->delete();
+            }
 
             DB::commit();
-            return response()->json(['message' => 'Obligación registrada con éxito'], 201);
+            return response()->json(['message' => 'Obligación registrada y períodos generados correctamente'], $co->wasRecentlyCreated ? 201 : 200);
         } catch (QueryException $e) {
             DB::rollBack();
-            Log::error("Error de base de datos: " . $e->getMessage());
+            Log::error("DB error registrar_obligacion_establecimiento: " . $e->getMessage());
             return response()->json(['message' => 'Error en la base de datos'], 500);
         } catch (\Throwable $th) {
             DB::rollBack();
-            Log::error("Error general: " . $th->getMessage());
+            Log::error("Error registrar_obligacion_establecimiento: " . $th->getMessage());
             return response()->json(['message' => 'Error al registrar la obligación'], 500);
         }
     }
@@ -502,14 +505,13 @@ class EstablecimientoCamaraObligacionController extends Controller
             'fecha_presentacion' => 'nullable|date_format:d/m/Y',
         ]);
 
-        // 2) Carga + autorización por Policy
         /** @var CamaraObligacion $co */
         $co = CamaraObligacion::with('obligacion:id,id_tiempo_presentacion,id_tipo_presentacion')
             ->findOrFail($data['id']);
 
         $this->authorize('update', $co);
 
-        // 3) Normalizar fechas a YYYY-MM-DD
+        // 2) Normalizar fechas
         $fechaInicio = !empty($data['fecha_inicio'])
             ? Carbon::createFromFormat('d/m/Y', $data['fecha_inicio'])->format('Y-m-d')
             : null;
@@ -518,9 +520,8 @@ class EstablecimientoCamaraObligacionController extends Controller
             ? Carbon::createFromFormat('d/m/Y', $data['fecha_presentacion'])->format('Y-m-d')
             : null;
 
-        // 4) Reglas: 1 Única vez → exige fecha_presentacion; 2 Consecutiva → exige fecha_inicio
+        // 3) Reglas según tipo de tiempo
         $tiempo = (int) ($co->obligacion->id_tiempo_presentacion ?? 0);
-
         if ($tiempo === 1 && !$fechaPresentacion) {
             return response()->json([
                 'message' => 'Debe registrar la Fecha de Presentación para obligaciones de Única vez',
@@ -532,33 +533,82 @@ class EstablecimientoCamaraObligacionController extends Controller
             ], 422);
         }
 
-        // 5) Detectar si cambian fechas relevantes antes de guardar
         $cambioFechas =
             ($co->fecha_inicio !== $fechaInicio) ||
             ($co->fecha_presentacion !== $fechaPresentacion);
 
-        // 6) Actualizar
-        $co->update([
-            'fecha_inicio'       => $fechaInicio,
-            'fecha_presentacion' => $fechaPresentacion,
-        ]);
-
-        // 7) Sincronizar períodos en obligaciones_cumplimientos si hubo cambio
-        if ($cambioFechas) {
-            /** @var ObligacionesCumplimientoService $svc */
-            $svc = app(ObligacionesCumplimientoService::class);
-            // origen 'camara' porque estamos en camaras_obligaciones
-            $insertados = $svc->syncPorCambioFechaInicio('camara', (int)$co->id);
-            // (opcional) puedes loggear $insertados si quieres
-            Log::info('ObligacionesCumplimiento sincronizadas', [
-                'origen' => 'camara',
-                'id_asignacion' => (int)$co->id,
-                'insertados' => $insertados
+        DB::beginTransaction();
+        try {
+            // 4) Actualizar asignación
+            $co->update([
+                'fecha_inicio'       => $fechaInicio,
+                'fecha_presentacion' => $fechaPresentacion,
             ]);
-        }
 
-        return response()->json(['message' => 'Obligación actualizada correctamente'], 200);
+            if ($cambioFechas) {
+                /** @var \App\Services\ObligacionesCumplimientoService $svc */
+                $svc = app(\App\Services\ObligacionesCumplimientoService::class);
+
+                // 5) Sincroniza períodos en obligaciones_cumplimientos
+                $svc->syncPorCambioFechaInicio('camara', (int)$co->id);
+
+                // 6) Lee los períodos esperados desde OC para espejar en AOC
+                $ocRows = DB::table('obligaciones_cumplimientos')
+                    ->where('origen', 'camara')
+                    ->where('id_asignacion', $co->id)
+                    ->select('periodo_key', 'periodo_tipo', 'periodo_inicio', 'periodo_fin')
+                    ->get();
+
+                $expectedKeys = $ocRows->pluck('periodo_key')->all();
+
+                // 7) Upsert de placeholders por período en AOC (no pisar archivo si existe)
+                foreach ($ocRows as $r) {
+                    \App\Models\ArchivoObligacionCamara::updateOrCreate(
+                        [
+                            'id_camara'          => $co->id_camara,
+                            'id_establecimiento' => $co->id_establecimiento,
+                            'id_entidad'         => $co->id_entidad,
+                            'id_obligacion'      => $co->id_obligacion,
+                            'periodo_key'        => $r->periodo_key,
+                        ],
+                        [
+                            'periodo_tipo'   => $r->periodo_tipo,
+                            'periodo_inicio' => $r->periodo_inicio,
+                            'periodo_fin'    => $r->periodo_fin,
+                            // conserva archivo/validado/fecha_cumplimiento/estado si ya existen
+                            'ruta_archivo'       => DB::raw('COALESCE(ruta_archivo, "")'),
+                            'validado'           => DB::raw('COALESCE(validado, 0)'),
+                            'fecha_cumplimiento' => DB::raw('fecha_cumplimiento'),
+                            'estado'             => DB::raw('COALESCE(estado, 1)'),
+                        ]
+                    );
+                }
+
+                // 8) Eliminar placeholders AOC que ya no corresponden (sin archivo y sin fecha_cumplimiento)
+                if (!empty($expectedKeys)) {
+                    DB::table('archivos_obligaciones_camaras')
+                        ->where('id_camara', $co->id_camara)
+                        ->where('id_establecimiento', $co->id_establecimiento)
+                        ->where('id_entidad', $co->id_entidad)
+                        ->where('id_obligacion', $co->id_obligacion)
+                        ->whereNotIn('periodo_key', $expectedKeys)
+                        ->where(function ($q) {
+                            $q->whereNull('ruta_archivo')->orWhere('ruta_archivo', '');
+                        })
+                        ->whereNull('fecha_cumplimiento')
+                        ->delete();
+                }
+            }
+
+            DB::commit();
+            return response()->json(['message' => 'Obligación actualizada correctamente'], 200);
+        } catch (\Throwable $e) {
+            DB::rollBack();
+            Log::error('modificar_obligacion_establecimiento: ' . $e->getMessage(), ['id' => $co->id]);
+            return response()->json(['message' => 'Error al actualizar la obligación'], 500);
+        }
     }
+
 
     /*public function eliminarObligacionEstablecimiento($id)
     {

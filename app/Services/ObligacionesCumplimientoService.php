@@ -525,4 +525,242 @@ class ObligacionesCumplimientoService
 
         return $inserted;
     }
+
+
+    public function seedAOCyOCDesdeAsignacionCamara(int $coId): int
+    {
+        $co = DB::table('camaras_obligaciones as a')
+            ->join('obligaciones as o', 'o.id', '=', 'a.id_obligacion')
+            ->join('tiempo_presentacion as tp', 'tp.id', '=', 'o.id_tiempo_presentacion')
+            ->join('tipo_presentacion as tpr', 'tpr.id', '=', 'o.id_tipo_presentacion')
+            ->selectRaw("
+            a.id,
+            a.id_camara,
+            a.id_establecimiento,
+            a.id_entidad,
+            a.id_obligacion,
+            a.fecha_inicio,
+            a.fecha_presentacion,
+            tp.descripcion  as tiempo_desc,
+            tpr.descripcion as tipo_desc
+        ")
+            ->where('a.id', $coId)
+            ->where('a.estado', 1)
+            ->first();
+
+        if (!$co) return 0;
+
+        $today = Carbon::today();
+        $tiempo = mb_strtolower($co->tiempo_desc ?? '');
+
+        // ------- ÚNICA VEZ -------
+        if ($tiempo === 'unica vez' || $tiempo === 'única vez') {
+            $pIni = $co->fecha_presentacion
+                ? Carbon::parse($co->fecha_presentacion)
+                : ($co->fecha_inicio ? Carbon::parse($co->fecha_inicio) : $today->copy());
+            $pFin = $pIni->copy();
+            $key  = 'U:UNICA';
+            $tipo = 'UNI';
+
+            // AOC placeholder
+            DB::table('archivos_obligaciones_camaras')->updateOrInsert(
+                [
+                    'id_camara'          => $co->id_camara,
+                    'id_establecimiento' => $co->id_establecimiento,
+                    'id_obligacion'      => $co->id_obligacion,
+                    'periodo_key'        => $key,
+                ],
+                [
+                    'id_entidad'         => $co->id_entidad,
+                    'periodo_tipo'       => $tipo,
+                    'periodo_inicio'     => $pIni->toDateString(),
+                    'periodo_fin'        => $pFin->toDateString(),
+                    'ruta_archivo'       => '',
+                    'fecha_cumplimiento' => null,
+                    'subido_por'         => null,
+                    'validado'           => 0,
+                    'estado'             => 1,
+                    'updated_at'         => now(),
+                    'created_at'         => DB::raw('COALESCE(created_at,NOW())'),
+                ]
+            );
+
+            // OC espejo
+            DB::table('obligaciones_cumplimientos')->updateOrInsert(
+                ['origen' => 'camara', 'id_asignacion' => $co->id, 'periodo_key' => $key],
+                [
+                    'periodo_tipo'       => $tipo,
+                    'periodo_inicio'     => $pIni->toDateString(),
+                    'periodo_fin'        => $pFin->toDateString(),
+                    'evidencia_path'     => null,
+                    'fuente'             => null,
+                    'fecha_cumplimiento' => null,
+                    'estado_calc'        => $today->gt($pFin) ? 'vencida' : 'al_dia',
+                    'updated_at'         => now(),
+                    'created_at'         => DB::raw('COALESCE(created_at,NOW())'),
+                ]
+            );
+
+            return 1;
+        }
+
+        // ------- CONSECUTIVAS -------
+        $expected = $this->expectedPeriodsSinceStart((string)$co->tipo_desc, $co->fecha_inicio, $today);
+        $n = 0;
+        foreach ($expected as [$key, $tipoCode, $ini, $fin]) {
+            // AOC placeholder
+            DB::table('archivos_obligaciones_camaras')->updateOrInsert(
+                [
+                    'id_camara'          => $co->id_camara,
+                    'id_establecimiento' => $co->id_establecimiento,
+                    'id_obligacion'      => $co->id_obligacion,
+                    'periodo_key'        => $key,
+                ],
+                [
+                    'id_entidad'         => $co->id_entidad,
+                    'periodo_tipo'       => $tipoCode,
+                    'periodo_inicio'     => $ini->toDateString(),
+                    'periodo_fin'        => $fin->toDateString(),
+                    'ruta_archivo'       => '',
+                    'fecha_cumplimiento' => null,
+                    'subido_por'         => null,
+                    'validado'           => 0,
+                    'estado'             => 1,
+                    'updated_at'         => now(),
+                    'created_at'         => DB::raw('COALESCE(created_at,NOW())'),
+                ]
+            );
+
+            // OC espejo
+            DB::table('obligaciones_cumplimientos')->updateOrInsert(
+                ['origen' => 'camara', 'id_asignacion' => $co->id, 'periodo_key' => $key],
+                [
+                    'periodo_tipo'       => $tipoCode,
+                    'periodo_inicio'     => $ini->toDateString(),
+                    'periodo_fin'        => $fin->toDateString(),
+                    'evidencia_path'     => null,
+                    'fuente'             => null,
+                    'fecha_cumplimiento' => null,
+                    'estado_calc'        => now()->gt($fin) ? 'vencida' : 'al_dia',
+                    'updated_at'         => now(),
+                    'created_at'         => DB::raw('COALESCE(created_at,NOW())'),
+                ]
+            );
+
+            $n++;
+        }
+        return $n;
+    }
+    
+
+    public function syncAOCyOCPorCambioFechaInicioCamara(int $coId): int
+    {
+        // 1) Primero sincroniza OC con tu método existente
+        $insertedOC = $this->syncPorCambioFechaInicio('camara', $coId);
+
+        // 2) Trae la asignación para recalcular AOC
+        $co = DB::table('camaras_obligaciones as a')
+            ->join('obligaciones as o', 'o.id', '=', 'a.id_obligacion')
+            ->join('tiempo_presentacion as tp', 'tp.id', '=', 'o.id_tiempo_presentacion')
+            ->join('tipo_presentacion as tpr', 'tpr.id', '=', 'o.id_tipo_presentacion')
+            ->selectRaw("
+            a.id,
+            a.id_camara,
+            a.id_establecimiento,
+            a.id_entidad,
+            a.id_obligacion,
+            a.fecha_inicio,
+            a.fecha_presentacion,
+            tp.descripcion  as tiempo_desc,
+            tpr.descripcion as tipo_desc
+        ")
+            ->where('a.id', $coId)->first();
+
+        if (!$co) return $insertedOC;
+
+        $tiempo = mb_strtolower($co->tiempo_desc ?? '');
+        $today  = Carbon::today();
+
+        // ---- ÚNICA VEZ ----
+        if ($tiempo === 'unica vez' || $tiempo === 'única vez') {
+            $pIni = $co->fecha_presentacion
+                ? Carbon::parse($co->fecha_presentacion)
+                : ($co->fecha_inicio ? Carbon::parse($co->fecha_inicio) : $today->copy());
+            $pFin = $pIni->copy();
+            $key  = 'U:UNICA';
+
+            DB::table('archivos_obligaciones_camaras')->updateOrInsert(
+                [
+                    'id_camara'          => $co->id_camara,
+                    'id_establecimiento' => $co->id_establecimiento,
+                    'id_obligacion'      => $co->id_obligacion,
+                    'periodo_key'        => $key,
+                ],
+                [
+                    'id_entidad'       => $co->id_entidad,
+                    'periodo_tipo'     => 'UNI',
+                    'periodo_inicio'   => $pIni->toDateString(),
+                    'periodo_fin'      => $pFin->toDateString(),
+                    'updated_at'       => now(),
+                    'created_at'       => DB::raw('COALESCE(created_at,NOW())'),
+                ]
+            );
+
+            // Borra en AOC los periodos que ya no apliquen (si NO tienen archivo)
+            DB::table('archivos_obligaciones_camaras')
+                ->where('id_camara', $co->id_camara)
+                ->where('id_establecimiento', $co->id_establecimiento)
+                ->where('id_obligacion', $co->id_obligacion)
+                ->where('periodo_key', '<>', $key)
+                ->where(function ($w) {
+                    $w->whereNull('ruta_archivo')->orWhere('ruta_archivo', '');
+                })
+                ->delete();
+
+            return $insertedOC;
+        }
+
+        // ---- CONSECUTIVAS ----
+        $expected = $this->expectedPeriodsSinceStart((string)$co->tipo_desc, $co->fecha_inicio, $today);
+        $expectedKeys = array_map(fn($x) => $x[0], $expected);
+
+        // existentes AOC
+        $exist = DB::table('archivos_obligaciones_camaras')
+            ->where('id_camara', $co->id_camara)
+            ->where('id_establecimiento', $co->id_establecimiento)
+            ->where('id_obligacion', $co->id_obligacion)
+            ->get()->keyBy('periodo_key');
+
+        foreach ($expected as [$key, $tipoCode, $ini, $fin]) {
+            DB::table('archivos_obligaciones_camaras')->updateOrInsert(
+                [
+                    'id_camara'          => $co->id_camara,
+                    'id_establecimiento' => $co->id_establecimiento,
+                    'id_obligacion'      => $co->id_obligacion,
+                    'periodo_key'        => $key,
+                ],
+                [
+                    'id_entidad'     => $co->id_entidad,
+                    'periodo_tipo'   => $tipoCode,
+                    'periodo_inicio' => $ini->toDateString(),
+                    'periodo_fin'    => $fin->toDateString(),
+                    'updated_at'     => now(),
+                    'created_at'     => DB::raw('COALESCE(created_at,NOW())'),
+                ]
+            );
+        }
+
+        // eliminar AOC fuera de rango (solo si no tienen archivo)
+        DB::table('archivos_obligaciones_camaras')
+            ->where('id_camara', $co->id_camara)
+            ->where('id_establecimiento', $co->id_establecimiento)
+            ->where('id_obligacion', $co->id_obligacion)
+            ->whereNotIn('periodo_key', $expectedKeys)
+            ->where(function ($w) {
+                $w->whereNull('ruta_archivo')->orWhere('ruta_archivo', '');
+            })
+            ->delete();
+
+        return $insertedOC;
+    }
 }
