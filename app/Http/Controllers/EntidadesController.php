@@ -19,28 +19,30 @@ class EntidadesController extends Controller
 {
     public function maestro_entidades()
     {
-        $this->authorize('viewAny', Entidad::class);
+        // $this->authorize('viewAny', Entidad::class);
 
-        $paises      = Pais::orderBy('nombre', 'asc')->pluck('nombre', 'id');
-        $provincias  = Provincia::where('id_pais', 57)->orderBy('nombre', 'asc')->pluck('nombre', 'id');
-        $cantones    = Canton::where('id_pais', 57)->where('id_provincia', 2)->orderBy('nombre', 'asc')->pluck('nombre', 'id');
-        $tipo_entidad = TipoEntidad::pluck('descripcion', 'id');
+        // $paises      = Pais::orderBy('nombre', 'asc')->pluck('nombre', 'id');
+        // $provincias  = Provincia::where('id_pais', 57)->orderBy('nombre', 'asc')->pluck('nombre', 'id');
+        // $cantones    = Canton::where('id_pais', 57)->where('id_provincia', 2)->orderBy('nombre', 'asc')->pluck('nombre', 'id');
+        // $tipo_entidad = TipoEntidad::pluck('descripcion', 'id');
 
-        // (opcional) defaults
-        if ($provinciaDefault = Provincia::find(1)) $provincias->put($provinciaDefault->id, $provinciaDefault->nombre);
-        if ($cantonDefault = Canton::find(1))       $cantones->put($cantonDefault->id,   $cantonDefault->nombre);
+        // // (opcional) defaults
+        // if ($provinciaDefault = Provincia::find(1)) $provincias->put($provinciaDefault->id, $provinciaDefault->nombre);
+        // if ($cantonDefault = Canton::find(1))       $cantones->put($cantonDefault->id,   $cantonDefault->nombre);
 
-        // Permisos (útil si quieres mostrar/ocultar botones en Blade)
-        /** @var \App\Models\User|\Spatie\Permission\Traits\HasRoles $u */
-        $u = auth()->user();
-        $canCrear   = $u->can('Obligaciones Legales - Entidades - Crear');
-        $canEditar  = $u->can('Obligaciones Legales - Entidades - Editar');
-        $canEliminar = $u->can('Obligaciones Legales - Entidades - Eliminar');
+        // // Permisos (útil si quieres mostrar/ocultar botones en Blade)
+        // /** @var \App\Models\User|\Spatie\Permission\Traits\HasRoles $u */
+        // $u = auth()->user();
+        // $canCrear   = $u->can('Obligaciones Legales - Entidades - Crear');
+        // $canEditar  = $u->can('Obligaciones Legales - Entidades - Editar');
+        // $canEliminar = $u->can('Obligaciones Legales - Entidades - Eliminar');
 
-        return view(
-            'administrador.entidades.maestro_entidades',
-            compact('paises', 'provincias', 'cantones', 'tipo_entidad', 'canCrear', 'canEditar', 'canEliminar')
-        );
+        // return view(
+        //     'administrador.entidades.maestro_entidades',
+        //     compact('paises', 'provincias', 'cantones', 'tipo_entidad', 'canCrear', 'canEditar', 'canEliminar')
+        // );
+
+        return redirect()->route('admin.obligaciones_legales.index', ['tab' => 'entidades']);
     }
 
 
@@ -346,5 +348,15 @@ class EntidadesController extends Controller
             DB::rollBack();
             return response()->json(['error' => 'Error al modificar la Entidad: ' . $e->getMessage()], 500);
         }
+    }
+
+    public function options()
+    {
+        $items = Entidad::where('estado', 1)
+            ->orderBy('entidad', 'asc')
+            ->get(['id', 'entidad'])
+            ->map(fn($e) => ['id' => $e->id, 'text' => $e->entidad]);
+
+        return response()->json(['data' => $items]);
     }
 }

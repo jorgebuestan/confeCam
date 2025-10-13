@@ -1,0 +1,60 @@
+<?php
+
+namespace App\Http\Controllers;
+
+
+use App\Http\Controllers\Controller;
+use Illuminate\Support\Facades\Gate;
+use App\Models\{Entidad, Pais, Provincia, Canton, TipoEntidad, TiempoPresentacion, TipoPresentacion};
+
+class ObligacionesLegalesController extends Controller
+{
+    public function indexUnified()
+    {
+        // Autoriza si tiene al menos uno de los permisos de "ver"
+        abort_unless(
+            Gate::any([
+                'Obligaciones Legales - Entidades - Ver',
+                'Obligaciones Legales - Obligaciones por Entidad - Ver',
+            ]),
+            403
+        );
+
+        // ====== Datos del tab ENTIDADES (venían de maestro_entidades) ======
+        // Si el usuario no puede ver Entidades, igual puedes pasar colecciones vacías.
+        $paises       = Pais::orderBy('nombre', 'asc')->pluck('nombre', 'id');
+        $provincias   = Provincia::where('id_pais', 57)->orderBy('nombre', 'asc')->pluck('nombre', 'id');
+        $cantones     = Canton::where('id_pais', 57)->where('id_provincia', 2)->orderBy('nombre', 'asc')->pluck('nombre', 'id');
+        $tipo_entidad = TipoEntidad::pluck('descripcion', 'id');
+
+        // (opcionales) defaults como en tu método original
+        if ($provinciaDefault = Provincia::find(1)) $provincias->put($provinciaDefault->id, $provinciaDefault->nombre);
+        if ($cantonDefault    = Canton::find(1))    $cantones->put($cantonDefault->id,    $cantonDefault->nombre);
+
+        // Permisos para botoneras del tab ENTIDADES
+        /** @var \App\Models\User|\Spatie\Permission\Traits\HasRoles $u */
+        $u = auth()->user();
+        $canCrear     = $u->can('Obligaciones Legales - Entidades - Crear');
+        $canEditar    = $u->can('Obligaciones Legales - Entidades - Editar');
+        $canEliminar  = $u->can('Obligaciones Legales - Entidades - Eliminar');
+
+        // ====== Datos del tab OBLIGACIONES (venían de entidades_obligaciones) ======
+        $tiempo_presentacion = TiempoPresentacion::pluck('descripcion', 'id');
+        $tipo_presentacion   = TipoPresentacion::pluck('descripcion', 'id');
+        $entidades           = Entidad::pluck('entidad', 'id');
+
+        // Renderiza la vista unificada (el blade que ya te pasé)
+        return view('administrador.entidades.entidades_y_obligaciones', compact(
+            'paises',
+            'provincias',
+            'cantones',
+            'tipo_entidad',
+            'canCrear',
+            'canEditar',
+            'canEliminar',
+            'entidades',
+            'tiempo_presentacion',
+            'tipo_presentacion'
+        ));
+    }
+}

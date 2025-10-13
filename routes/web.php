@@ -30,6 +30,7 @@ use App\Http\Middleware\SetCurrentCamaraContext;
 use App\Http\Controllers\SolicitudSocioController;
 use App\Http\Controllers\SolicitudSocioArchivoController;
 use App\Http\Controllers\DashboardController;
+use App\Http\Controllers\ObligacionesLegalesController;
 
 
 
@@ -569,6 +570,15 @@ Route::middleware(['auth', SetCurrentCamaraContext::class])->group(function () {
             ->name('socio.obligaciones.activas.por.socio');
     });
 
+    /*---------------------------------------------------------
+                   
+                    MODULO OBLIGACIONES LEGALES
+                UNIFICACION DE ENTIDADES Y OBLIGACIONES
+    ----------------------------------------------------------*/
+
+    Route::get('/administrador/obligaciones-legales', [ObligacionesLegalesController::class, 'indexUnified'])
+        ->name('admin.obligaciones_legales.index');
+
 
     /*---------------------------------------------------------
                    
@@ -577,7 +587,12 @@ Route::middleware(['auth', SetCurrentCamaraContext::class])->group(function () {
 
     ----------------------------------------------------------*/
 
-    // Vista principal
+    // Vista principal de ENTIDADES
+    Route::get('/administrador/entidades', function () {
+        return redirect()->route('admin.obligaciones_legales.index', ['tab' => 'entidades']);
+    })->name('admin.entidades.index');
+
+    // Vista principal anterior (se mantiene para no romper enlaces existentes)
     Route::get('/administrador/entidades', [EntidadesController::class, 'maestro_entidades'])
         ->name('admin.entidades.index');
 
@@ -607,6 +622,11 @@ Route::middleware(['auth', SetCurrentCamaraContext::class])->group(function () {
 
     Route::post('/administrador/entidades/check-mod', [EntidadesController::class, 'checkEntidadMod'])
         ->name('admin.entidades.check.mod');
+
+
+    // Opciones para selects dependientes en el tab de OBLIGACIONES POR ENTIDAD
+    Route::get('/administrador/entidades/options', [EntidadesController::class, 'options'])
+    ->name('admin.entidades.options');
 
 
 
@@ -655,6 +675,11 @@ Route::middleware(['auth', SetCurrentCamaraContext::class])->group(function () {
                 SUBMODULO OBLIGACIONES POR ENTIDAD
     ----------------------------------------------------------*/
 
+    // Vista principal de OBLIGACIONES POR ENTIDAD (antes renderizaba otro blade)
+    Route::get('/administrador/entidades_obligaciones', function () {
+        return redirect()->route('admin.obligaciones_legales.index', ['tab' => 'obligaciones']);
+    })->name('admin.entidades_obligaciones');
+
     //Manejo de Obligaciones por Entidad
     Route::get('/administrador/entidades_obligaciones', [ObligacionesEntidadController::class, 'entidades_obligaciones'])->name('admin.entidades_obligaciones');
     Route::get('/administrador/obtener_listado_obligaciones_por_entidad', [ObligacionesEntidadController::class, 'obtener_listado_obligaciones_por_entidad'])->name('admin.obtener_listado_obligaciones_por_entidad');
@@ -676,8 +701,6 @@ Route::middleware(['auth', SetCurrentCamaraContext::class])->group(function () {
     Route::get('/administrador/obtener_listado_socios_camaras', [ReportesController::class, 'obtener_listado_socios_camaras'])->name('admin.obtener_listado_socios_camaras');
     Route::get('/administrador/reportes/exportar_excel_socios_por_camara', [ReportesController::class, 'exportar_excel_socios_por_camara'])->name('admin.exportar_excel_socios_por_camara');
     Route::get('/administrador/reportes/exportar_pdf_socios_por_camara', [ReportesController::class, 'exportar_pdf_socios_por_camara'])->name('admin.exportar_pdf_socios_por_camara');
-
-
 
 
 

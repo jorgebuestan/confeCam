@@ -40,7 +40,7 @@
                             @can('Administrar Usuarios - Roles y Permisos - Ver')
                                 <li>
                                     <a href="{{ route('roles.index') }}" class="block text-gray-300 hover:text-white">
-                                        🔒/🔓  Roles y Permisos
+                                        🔒/🔓 Roles y Permisos
                                     </a>
                                 </li>
                             @endcan
@@ -62,8 +62,7 @@
                         </summary>
                         <ul class="ml-1 mt-2 space-y-2">
                             @can('Camaras - Mantenimientos - Ver')
-                                <li><a href="{{ route('admin.maestro_camaras') }}"
-                                        class="block text-gray-300 hover:text-white">
+                                <li><a href="{{ route('admin.maestro_camaras') }}" class="block text-gray-300 hover:text-white">
                                         🛠️ Mantenimiento de Cámaras</a></li>
                             @endcan
                             @can('Camaras - Establecimientos - Ver')
@@ -79,7 +78,7 @@
                             @can('Camaras - Archivos Obligaciones - Ver')
                                 <li><a href="{{ route('camara.obligaciones.index') }}"
                                         class="block text-gray-300 hover:text-white">
-                                         📂 Archivos de Obligaciones por Cámara</a>
+                                        📂 Archivos de Obligaciones por Cámara</a>
                                 </li>
                             @endcan
                         </ul>
@@ -141,17 +140,21 @@
                             <i class="fas fa-chevron-down group-open:rotate-180 transition-transform"></i>
                         </summary>
                         <ul class="ml-4 mt-2 space-y-2">
-                            @can('Obligaciones Legales - Entidades - Ver')
-                                <li><a href="{{ route('admin.entidades.index') }}"
-                                        class="block text-gray-300 hover:text-white">🔧 Mantenimiento de Entidades</a></li>
-                            @endcan
+                            @canany([
+                                'Obligaciones Legales - Entidades - Ver',
+                                'Obligaciones Legales - Obligaciones por
+                                Entidad - Ver',
+                                ])
+                                <li>
+                                    <a href="{{ route('admin.obligaciones_legales.index') }}"
+                                        class="block text-gray-300 hover:text-white">
+                                        💼 Entidades y Obligaciones Legales
+                                    </a>
+                                </li>
+                            @endcanany
                             @can('Obligaciones Legales - Obligaciones - Ver')
                                 <li><a href="{{ route('admin.maestro_obligaciones') }}"
                                         class="block text-gray-300 hover:text-white">🪛 Mantenimiento de Obligaciones</a></li>
-                            @endcan
-                            @can('Obligaciones Legales - Obligaciones por Entidad - Ver')
-                                <li><a href="{{ route('admin.entidades_obligaciones') }}"
-                                        class="block text-gray-300 hover:text-white"> 💼 Obligaciones por Entidad</a></li>
                             @endcan
                         </ul>
                     </details>
@@ -172,7 +175,8 @@
                         <ul class="ml-4 mt-2 space-y-2">
                             @can('Reportes - Socios por Camara - Ver')
                                 <li><a href="{{ route('admin.reporte_socios_camara') }}"
-                                        class="block text-gray-300 hover:text-white"> 📑/📎 Reportes de Socios por Cámara</a></li>
+                                        class="block text-gray-300 hover:text-white"> 📑/📎 Reportes de Socios por Cámara</a>
+                                </li>
                             @endcan
                         </ul>
                     </details>

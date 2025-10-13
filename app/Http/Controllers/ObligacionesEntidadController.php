@@ -21,11 +21,13 @@ class ObligacionesEntidadController extends Controller
     //
     public function entidades_obligaciones()
     {
-        $tiempo_presentacion = TiempoPresentacion::pluck('descripcion', 'id');
-        $tipo_presentacion = TipoPresentacion::pluck('descripcion', 'id');
-        $entidades = Entidad::pluck('entidad', 'id');
+        // $tiempo_presentacion = TiempoPresentacion::pluck('descripcion', 'id');
+        // $tipo_presentacion = TipoPresentacion::pluck('descripcion', 'id');
+        // $entidades = Entidad::pluck('entidad', 'id');
 
-        return view('administrador.entidades.entidades_obligaciones', compact('entidades', 'tiempo_presentacion', 'tipo_presentacion'));
+        // return view('administrador.entidades.entidades_obligaciones', compact('entidades', 'tiempo_presentacion', 'tipo_presentacion'));
+
+        return redirect()->route('admin.obligaciones_legales.index', ['tab' => 'obligaciones']);
     }
 
 
