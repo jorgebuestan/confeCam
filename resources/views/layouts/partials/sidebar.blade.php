@@ -142,8 +142,7 @@
                         <ul class="ml-4 mt-2 space-y-2">
                             @canany([
                                 'Obligaciones Legales - Entidades - Ver',
-                                'Obligaciones Legales - Obligaciones por
-                                Entidad - Ver',
+                                'Obligaciones Legales - Obligaciones por Entidad - Ver',
                                 ])
                                 <li>
                                     <a href="{{ route('admin.obligaciones_legales.index') }}"

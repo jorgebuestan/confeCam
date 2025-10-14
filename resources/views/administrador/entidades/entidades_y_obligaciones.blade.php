@@ -90,128 +90,163 @@
             <div class="col-lg-12">
                 <section class="card" id="w3">
                     <header class="card-header">
-                        {{-- NAV TABS --}}
                         <ul class="nav nav-tabs card-header-tabs mt-2" role="tablist">
-                            <li class="nav-item">
-                                <a class="nav-link active" id="tab-entidades" data-toggle="tab" href="#pane-entidades"
-                                    role="tab" aria-controls="pane-entidades" aria-selected="true">
-                                    Gestión de Entidades
-                                </a>
-                            </li>
-                            <li class="nav-item">
-                                <a class="nav-link" id="tab-obligaciones" data-toggle="tab" href="#pane-obligaciones"
-                                    role="tab" aria-controls="pane-obligaciones" aria-selected="false">
-                                    Obligaciones por Entidad
-                                </a>
-                            </li>
+                            @if ($canViewEntidades)
+                                <li class="nav-item">
+                                    <a class="nav-link {{ $activeTab === 'entidades' ? 'active' : '' }}" id="tab-entidades"
+                                        data-toggle="tab" href="#pane-entidades" role="tab"
+                                        aria-controls="pane-entidades"
+                                        aria-selected="{{ $activeTab === 'entidades' ? 'true' : 'false' }}">
+                                        Gestión de Entidades
+                                    </a>
+                                </li>
+                            @endif
+
+                            @if ($canViewObligaciones)
+                                <li class="nav-item">
+                                    <a class="nav-link {{ $activeTab === 'obligaciones' ? 'active' : '' }}"
+                                        id="tab-obligaciones" data-toggle="tab" href="#pane-obligaciones" role="tab"
+                                        aria-controls="pane-obligaciones"
+                                        aria-selected="{{ $activeTab === 'obligaciones' ? 'true' : 'false' }}">
+                                        Obligaciones por Entidad
+                                    </a>
+                                </li>
+                            @endif
                         </ul>
                     </header>
 
                     <div class="card-body">
                         <div class="tab-content">
+
                             {{-- ================= TAB 1: ENTIDADES ================= --}}
-                            <div class="tab-pane fade show active" id="pane-entidades" role="tabpanel"
-                                aria-labelledby="tab-entidades">
-                                <div class="row">
-                                    <div class="col-md-6">
-                                        <div class="row">
-                                            <div class="col-md-12">
-                                                @can('Obligaciones Legales - Entidades - Crear')
-                                                    <button class="btn btn-primary mb-3" data-toggle="modal"
-                                                        data-target="#ModalEntidad">
-                                                        Agregar Nuevo Registro
-                                                    </button>
-                                                @endcan
+                            <div class="tab-pane fade {{ $activeTab === 'entidades' ? 'show active' : '' }}"
+                                id="pane-entidades" role="tabpanel" aria-labelledby="tab-entidades">
+
+                                @if ($canViewEntidades)
+                                    {{-- === TU CONTENIDO ACTUAL (sin cambios) === --}}
+                                    <div class="row">
+                                        <div class="col-md-6">
+                                            <div class="row">
+                                                <div class="col-md-12">
+                                                    @can('Obligaciones Legales - Entidades - Crear')
+                                                        <button class="btn btn-primary mb-3" data-toggle="modal"
+                                                            data-target="#ModalEntidad">
+                                                            Agregar Nuevo Registro
+                                                        </button>
+                                                    @endcan
+                                                </div>
                                             </div>
                                         </div>
+                                        <div class="col-md-6"></div>
                                     </div>
-                                    <div class="col-md-6"></div>
-                                </div>
 
-                                <div class="row">
-                                    <div class="col">
-                                        <section class="card">
-                                            <header class="card-header">
-                                                <h2 class="card-title">Listado de Entidades creadas</h2>
-                                            </header>
-                                            <div class="card-body overflow-x-auto max-w-full">
-                                                <table class="table table-bordered table-striped mb-0" id="tablaEntidades"
-                                                    data-url-rows="{{ route('admin.entidades.rows') }}"
-                                                    data-url-detalle-base="{{ route('admin.entidades.detalle', ['id' => '__ID__']) }}"
-                                                    data-url-eliminar-base="{{ route('admin.entidades.eliminar', ['id' => '__ID__']) }}"
-                                                    data-url-registrar="{{ route('admin.entidades.registrar') }}"
-                                                    data-url-modificar="{{ route('admin.entidades.modificar') }}">
-                                                    <thead>
-                                                        <tr>
-                                                            <th>Fecha de Ingreso</th>
-                                                            <th>Nombre</th>
-                                                            <th>Tipo</th>
-                                                            <th>Dirección</th>
-                                                            <th>Representante Legal</th>
-                                                            <th>Acciones</th>
-                                                        </tr>
-                                                    </thead>
-                                                </table>
-                                            </div>
-                                        </section>
+                                    <div class="row">
+                                        <div class="col">
+                                            <section class="card">
+                                                <header class="card-header">
+                                                    <h2 class="card-title">Listado de Entidades creadas</h2>
+                                                </header>
+                                                <div class="card-body overflow-x-auto max-w-full">
+                                                    <table class="table table-bordered table-striped mb-0"
+                                                        id="tablaEntidades"
+                                                        data-url-rows="{{ route('admin.entidades.rows') }}"
+                                                        data-url-detalle-base="{{ route('admin.entidades.detalle', ['id' => '__ID__']) }}"
+                                                        data-url-eliminar-base="{{ route('admin.entidades.eliminar', ['id' => '__ID__']) }}"
+                                                        data-url-registrar="{{ route('admin.entidades.registrar') }}"
+                                                        data-url-modificar="{{ route('admin.entidades.modificar') }}">
+                                                        <thead>
+                                                            <tr>
+                                                                <th>Fecha de Ingreso</th>
+                                                                <th>Nombre</th>
+                                                                <th>Tipo</th>
+                                                                <th>Dirección</th>
+                                                                <th>Representante Legal</th>
+                                                                <th>Acciones</th>
+                                                            </tr>
+                                                        </thead>
+                                                    </table>
+                                                </div>
+                                            </section>
+                                        </div>
                                     </div>
-                                </div>
+                                @else
+                                    {{-- 404 local del tab ENTIDADES --}}
+                                    <div class="card mt-3">
+                                        <div class="card-body">
+                                            <h5 class="card-title">404</h5>
+                                            <p class="card-text mb-0">No tienes permiso para ver este contenido.</p>
+                                        </div>
+                                    </div>
+                                @endif
                             </div>
 
                             {{-- ============ TAB 2: OBLIGACIONES POR ENTIDAD ============ --}}
-                            <div class="tab-pane fade" id="pane-obligaciones" role="tabpanel"
-                                aria-labelledby="tab-obligaciones">
-                                <div class="row mb-3">
-                                    <div class="col-md-6">
-                                        <div class="row">
-                                            <div class="col-md-12">
-                                                <select id="entidad" name="entidad" class="form-control populate">
-                                                    <option value=-1>Seleccionar Entidad</option>
-                                                    @foreach ($entidades as $id => $descripcion)
-                                                        <option value={{ $id }}>{{ $descripcion }}</option>
-                                                    @endforeach
-                                                </select>
-                                            </div>
-                                        </div>
-                                    </div>
-                                    <div class="col-md-6">
-                                        <div class="row">
-                                            <div class="col-md-12">
-                                                @can('Obligaciones Legales - Obligaciones por Entidad - Crear')
-                                                    <button id="abrirModal" class="btn btn-primary mb-3">
-                                                        Agregar Nueva Obligación
-                                                    </button>
-                                                @endcan
-                                            </div>
-                                        </div>
-                                    </div>
-                                </div>
+                            <div class="tab-pane fade {{ $activeTab === 'obligaciones' ? 'show active' : '' }}"
+                                id="pane-obligaciones" role="tabpanel" aria-labelledby="tab-obligaciones">
 
-                                <div class="row">
-                                    <div class="col">
-                                        <section class="card">
-                                            <header class="card-header">
-                                                <h2 class="card-title">Listado de Obligaciones registradas por Entidad</h2>
-                                            </header>
-                                            <div class="card-body overflow-x-auto max-w-full">
-                                                <table class="table table-bordered table-striped mb-0"
-                                                    id="tablaObligaciones">
-                                                    <thead>
-                                                        <tr>
-                                                            <th>Obligación</th>
-                                                            <th>Tiempo de Presentación</th>
-                                                            <th>Tipo de Presentación</th>
-                                                            <th>Acciones</th>
-                                                        </tr>
-                                                    </thead>
-                                                </table>
+                                @if ($canViewObligaciones)
+                                    {{-- === TU CONTENIDO ACTUAL (sin cambios estructurales) === --}}
+                                    <div class="row mb-3">
+                                        <div class="col-md-6">
+                                            <div class="row">
+                                                <div class="col-md-12">
+                                                    <select id="entidad" name="entidad" class="form-control populate">
+                                                        <option value="-1">Seleccionar Entidad</option>
+                                                        {{-- Las opciones se cargan dinámicamente --}}
+                                                    </select>
+                                                </div>
                                             </div>
-                                        </section>
+                                        </div>
+                                        <div class="col-md-6">
+                                            <div class="row">
+                                                <div class="col-md-12">
+                                                    @can('Obligaciones Legales - Obligaciones por Entidad - Crear')
+                                                        <button id="abrirModal" class="btn btn-primary mb-3">
+                                                            Agregar Registro
+                                                        </button>
+                                                    @endcan
+                                                </div>
+                                            </div>
+                                        </div>
                                     </div>
-                                </div>
+
+                                    <div class="row">
+                                        <div class="col">
+                                            <section class="card">
+                                                <header class="card-header">
+                                                    <h2 class="card-title">Listado de Obligaciones registradas por Entidad
+                                                    </h2>
+                                                </header>
+                                                <div class="card-body overflow-x-auto max-w-full">
+                                                    <table class="table table-bordered table-striped mb-0"
+                                                        id="tablaObligaciones">
+                                                        <thead>
+                                                            <tr>
+                                                                <th>Obligación</th>
+                                                                <th>Tiempo de Presentación</th>
+                                                                <th>Tipo de Presentación</th>
+                                                                <th>Acciones</th>
+                                                            </tr>
+                                                        </thead>
+                                                    </table>
+                                                </div>
+                                            </section>
+                                        </div>
+                                    </div>
+                                @else
+                                    {{-- 404 local del tab OBLIGACIONES --}}
+                                    <div class="card mt-3">
+                                        <div class="card-body">
+                                            <h5 class="card-title">404</h5>
+                                            <p class="card-text mb-0">No tienes permiso para ver este contenido.</p>
+                                        </div>
+                                    </div>
+                                @endif
                             </div>
+
                         </div> {{-- /tab-content --}}
                     </div> {{-- /card-body --}}
+
                 </section>
             </div>
         </div>
@@ -611,9 +646,25 @@
     <script src="https://cdn.jsdelivr.net/npm/select2@4.0.13/dist/js/select2.min.js"></script>
 
     <script>
-        $(document).ready(function() {
-            let entidad_selected = null;
+        window.CONFECAM = {
+            canViewEntidades: {{ $canViewEntidades ? 'true' : 'false' }},
+            canViewObligaciones: {{ $canViewObligaciones ? 'true' : 'false' }},
+            activeTab: @json($activeTab)
+        };
+    </script>
 
+    <script>
+        $(document).ready(function() {
+            const canViewEntidades = window.CONFECAM?.canViewEntidades === true;
+            const hasTableEntidades = $('#tablaEntidades').length > 0;
+
+            if (!(canViewEntidades && hasTableEntidades)) {
+                // Nada de ENTIDADES se inicializa; salimos del script.
+                return;
+            }
+
+
+            let entidad_selected = null;
             const DEFAULT_PAIS = '57';
             const CSRF = $('meta[name="csrf-token"]').attr('content');
 
@@ -788,12 +839,6 @@
                 }).columns.adjust();
             });
 
-            // Poblar #entidad cuando entras al tab de Obligaciones
-            $('a#tab-obligaciones').on('shown.bs.tab', function() {
-                if ($('#entidad option').length <= 1) {
-                    refreshEntidadesSelect();
-                }
-            });
 
             // ======== Helpers de UI/validación ========
             const toUpperLive = (sel) => $(sel).on('input', function() {
@@ -1574,12 +1619,21 @@
     </script>
 
 
-
+    {{-- ==================== SCRIPT QUE MANEJA EL TAB DE OBLIGACIONES POR ENTIDAD ==================== --}}
     <script>
         $(document).ready(function() {
+            const canViewOblig = window.CONFECAM?.canViewObligaciones === true;
+            const hasTab = $('#pane-obligaciones').length > 0;
+            const hasTable = $('#tablaObligaciones').length > 0;
+            const hasSelect = $('#entidad').length > 0;
+
+            if (!(canViewOblig && hasTab && hasTable && hasSelect)) {
+                return;
+            }
+
             let obligacionesSeleccionadas = [];
             let entidad_obligacion_selected = null; // se usa para el botón "más info" del modal Modificar
-            let obligaciones = []; // catálogo completo (modal)
+            let obligaciones = []; // todas las obligaciones (select del modal)
             let obligacionesEntidad = []; // obligaciones ya asociadas (tabla principal)
 
             const CSRF = $('meta[name="csrf-token"]').attr('content');
@@ -1590,6 +1644,8 @@
                 allowClear: true
             });
 
+            refreshEntidadesSelect();
+
             // === Helper: repoblar el select de entidades y forzar recarga del DT ===
             function refreshEntidadesSelect({
                 selectId = '#entidad',
@@ -1597,34 +1653,43 @@
             } = {}) {
                 const $sel = $(selectId);
 
+                // Rompe cache de Select2 antes de reemplazar opciones
+                // (si ya está inicializado)
+                if ($sel.data('select2')) {
+                    $sel.val(null).trigger('change.select2'); // limpia selección
+                }
+
                 $.get("{{ route('admin.entidades.options') }}")
                     .done(function(resp) {
-                        const data = resp?.data || [];
+                        console.log('options resp:', resp);
+                        // Si el backend no trae 'estado', no pasa nada; si lo trae, filtramos por si acaso
+                        let data = Array.isArray(resp?.data) ? resp.data : [];
+                        data = data.filter(it => it.estado === undefined || String(it.estado) === '1');
+
                         const current = selectedId ?? $sel.val();
 
                         // Reconstruir opciones
-                        $sel.empty();
-                        $sel.append('<option value="-1">Seleccionar Entidad</option>');
+                        $sel.html('<option value="-1">Seleccionar Entidad</option>');
                         data.forEach(item => {
                             $sel.append(`<option value="${item.id}">${item.text}</option>`);
                         });
 
                         // Re-seleccionar si corresponde
+                        let finalVal = '-1';
                         if (current && current !== '-1' && data.some(d => String(d.id) === String(current))) {
-                            $sel.val(String(current));
-                        } else if (selectedId) {
-                            $sel.val(String(selectedId));
-                        } else {
-                            $sel.val('-1');
+                            finalVal = String(current);
+                        } else if (selectedId && data.some(d => String(d.id) === String(selectedId))) {
+                            finalVal = String(selectedId);
                         }
 
-                        // Si usas Select2 en #entidad, usa: $sel.trigger('change.select2'); y quita la siguiente línea
-                        $sel.trigger('change.select2'); // esto disparará la recarga del DataTable
+                        $sel.val(finalVal).trigger(
+                            'change.select2'); // dispara tu handler y recarga DT si aplica
                     })
                     .fail(function() {
                         console.error('No se pudieron cargar las entidades para el select.');
                     });
             }
+
 
             // Usuario selecciona una entidad válida
             $('#entidad').on('select2:select', function() {
@@ -1713,6 +1778,11 @@
                     visible: true,
                     api: true
                 }).columns.adjust();
+            });
+
+            // Poblar #entidad cuando entras al tab de Obligaciones
+            $('a#tab-obligaciones').on('shown.bs.tab', function() {
+                refreshEntidadesSelect();
             });
 
             // ===== Cambio de entidad -> recarga tabla

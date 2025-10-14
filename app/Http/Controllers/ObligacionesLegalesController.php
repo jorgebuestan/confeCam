@@ -11,14 +11,24 @@ class ObligacionesLegalesController extends Controller
 {
     public function indexUnified()
     {
-        // Autoriza si tiene al menos uno de los permisos de "ver"
-        abort_unless(
-            Gate::any([
-                'Obligaciones Legales - Entidades - Ver',
-                'Obligaciones Legales - Obligaciones por Entidad - Ver',
-            ]),
-            403
-        );
+        $canViewEntidades    = Gate::allows('Obligaciones Legales - Entidades - Ver');
+        $canViewObligaciones = Gate::allows('Obligaciones Legales - Obligaciones por Entidad - Ver');
+
+        // Si no puede ver nada, 403 global
+        if (!$canViewEntidades && !$canViewObligaciones) {
+            return view('not_authorized');
+            //abort(403);
+        }
+
+        $requested = request('tab', 'entidades');
+
+        if ($requested === 'entidades' && !$canViewEntidades) {
+            $activeTab = 'obligaciones';
+        } elseif ($requested === 'obligaciones' && !$canViewObligaciones) {
+            $activeTab = 'entidades';
+        } else {
+            $activeTab = $requested;
+        }
 
         // ====== Datos del tab ENTIDADES (venían de maestro_entidades) ======
         // Si el usuario no puede ver Entidades, igual puedes pasar colecciones vacías.
@@ -45,6 +55,9 @@ class ObligacionesLegalesController extends Controller
 
         // Renderiza la vista unificada (el blade que ya te pasé)
         return view('administrador.entidades.entidades_y_obligaciones', compact(
+            'canViewEntidades',
+            'canViewObligaciones',
+            'activeTab',
             'paises',
             'provincias',
             'cantones',

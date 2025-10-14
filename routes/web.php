@@ -116,8 +116,8 @@ Route::middleware(['auth', SetCurrentCamaraContext::class])->group(function () {
     Route::get('/get-entidades-establecimiento-socio', [FuncionesGeneralesController::class, 'get_entidades_establecimientos_socio'])->name('funciones_generales.get_entidades_establecimientos_socio');
 
     /*----------------------------------------------------
-             FUNCIONES DE ADMINISTRACION DE USUARIOS
-     ----------------------------------------------------*/
+            FUNCIONES DE ADMINISTRACION DE USUARIOS
+    ------------------------------------------------------*/
 
     // Ver usuarios
     Route::get('/usuarios', [UsuarioController::class, 'index'])
@@ -141,9 +141,9 @@ Route::middleware(['auth', SetCurrentCamaraContext::class])->group(function () {
 
 
 
-    /*----------------------------------------------------
-             FUNCIONES DE ROLES Y PERMISOS
-     ----------------------------------------------------*/
+    /*------------------------------------------------------
+            FUNCIONES DE ROLES Y PERMISOS
+        ----------------------------------------------------*/
 
     // Ver roles y permisos
     Route::get('/roles', [RolPermisoController::class, 'index'])
@@ -178,8 +178,8 @@ Route::middleware(['auth', SetCurrentCamaraContext::class])->group(function () {
 
 
     /*----------------------------------------------------
-             MODULO CAMARAS - SUBMODULO MANTENIMIENTO
-     ----------------------------------------------------*/
+            MODULO CAMARAS - SUBMODULO MANTENIMIENTO
+    ----------------------------------------------------*/
 
 
     //Maestro de Camaras
@@ -540,8 +540,8 @@ Route::middleware(['auth', SetCurrentCamaraContext::class])->group(function () {
 
 
     /*---------------------------------------------------------
-                 MODULO SOCIOS - SUBMODULO ARCHIVOS 
-                       OBLIGACIONES DE SOCIOS
+                MODULO SOCIOS - SUBMODULO ARCHIVOS 
+                    OBLIGACIONES DE SOCIOS
     ----------------------------------------------------------*/
 
     //Manejo de Archivos de Obligaciones por Socio
@@ -571,7 +571,6 @@ Route::middleware(['auth', SetCurrentCamaraContext::class])->group(function () {
     });
 
     /*---------------------------------------------------------
-                   
                     MODULO OBLIGACIONES LEGALES
                 UNIFICACION DE ENTIDADES Y OBLIGACIONES
     ----------------------------------------------------------*/
@@ -581,8 +580,8 @@ Route::middleware(['auth', SetCurrentCamaraContext::class])->group(function () {
 
 
     /*---------------------------------------------------------
-                   
-                   MODULO OBLIGACIONES LEGALES
+            
+                MODULO OBLIGACIONES LEGALES
                 SUBMODULO MANTENIMIENTO DE ENTIDADES
 
     ----------------------------------------------------------*/
@@ -593,8 +592,8 @@ Route::middleware(['auth', SetCurrentCamaraContext::class])->group(function () {
     })->name('admin.entidades.index');
 
     // Vista principal anterior (se mantiene para no romper enlaces existentes)
-    Route::get('/administrador/entidades', [EntidadesController::class, 'maestro_entidades'])
-        ->name('admin.entidades.index');
+    // Route::get('/administrador/entidades', [EntidadesController::class, 'maestro_entidades'])
+    //     ->name('admin.entidades.index');
 
     // DataTable (filas)
     Route::get('/administrador/entidades/rows', [EntidadesController::class, 'obtener_listado_entidades'])
