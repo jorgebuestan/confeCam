@@ -15,17 +15,26 @@ use App\Http\Controllers\SocioController;
 |
 */
 
+// Ruta de mi primera API de ejemplo
+Route::get('/ping', function () {
+    return response()->json([
+        'ok' => true,
+        'message' => 'pong',
+        'timestamp' => now()->toISOString(),
+    ], 200);
+});
+
 Route::middleware('auth:sanctum')->get('/user', function (Request $request) {
     return $request->user();
 });
 
- 
+
 //Route::middleware('auth:sanctum')->group(function () {
-    Route::get('/get-socios', [SocioController::class, 'get_socios']);
-    
+Route::get('/get-socios', [SocioController::class, 'get_socios']);
+
 //});
 
 Route::middleware('api')->group(function () {
-    Route::post('/formulario-solicitud-ingreso', [SocioController::class, 'formulario_ingreso']);  
-    Route::post('/estado-solicitud', [SocioController::class, 'estado_solicitud']);  
+    Route::post('/formulario-solicitud-ingreso', [SocioController::class, 'formulario_ingreso']);
+    Route::post('/estado-solicitud', [SocioController::class, 'estado_solicitud']);
 });

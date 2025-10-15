@@ -228,9 +228,9 @@ Route::middleware(['auth', SetCurrentCamaraContext::class])->group(function () {
 
 
     /*----------------------------------------------------
-             MODULO CAMARAS - OBLIGACIONES
-             (OBLIGACIONES POR ESTABLECIMIENTOS)
-       ----------------------------------------------------*/
+            MODULO CAMARAS - OBLIGACIONES
+            (OBLIGACIONES POR ESTABLECIMIENTOS)
+    ----------------------------------------------------*/
 
     //Obligaciones por Establecimientos de Cámara
     Route::get('/administrador/camara/obligaciones_establecimientos_camara', [EstablecimientoCamaraObligacionController::class, 'obligaciones_establecimientos'])->name('admin.obligaciones_establecimientos');
@@ -298,17 +298,21 @@ Route::middleware(['auth', SetCurrentCamaraContext::class])->group(function () {
 
 
     // Eliminar archivos
-
     Route::delete(
         '/camara/archivos/obligaciones/{id}',
         [ArchivoObligacionCamaraController::class, 'eliminar']
     )->name('camara.obligaciones.eliminar');
 
 
+    // Listado de períodos (años) con archivos subidos para una obligación y cámara dada
+    Route::get('/camara/obligaciones/periodos', [ArchivoObligacionCamaraController::class, 'periodos'])
+        ->name('camara.obligaciones.periodos');
+
+
     /*----------------------------------------------------
-                      MODULO SOCIOS 
+                    MODULO SOCIOS 
                 - SUBMODULO MANTENIMIENTO
-       ----------------------------------------------------*/
+    ----------------------------------------------------*/
 
     //Maestro de Socios
     Route::get('/administrador/maestro_socios', [SocioController::class, 'maestro_socios'])->name('admin.maestro_socios');
@@ -625,7 +629,7 @@ Route::middleware(['auth', SetCurrentCamaraContext::class])->group(function () {
 
     // Opciones para selects dependientes en el tab de OBLIGACIONES POR ENTIDAD
     Route::get('/administrador/entidades/options', [EntidadesController::class, 'options'])
-    ->name('admin.entidades.options');
+        ->name('admin.entidades.options');
 
 
 

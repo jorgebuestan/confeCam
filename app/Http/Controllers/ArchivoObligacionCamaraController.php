@@ -132,12 +132,12 @@ class ArchivoObligacionCamaraController extends Controller
     {
         /** @var \App\Models\User|\Spatie\Permission\Traits\HasRoles $user */
         $user = auth()->user();
-        $canVer     = $user->can('Camaras - Archivos Obligaciones - Ver');
+        $canVer       = $user->can('Camaras - Archivos Obligaciones - Ver');
         $canGuardar   = $user->can('Camaras - Archivos Obligaciones - Guardar');
-        $canEliminar = $user->can('Camaras - Archivos Obligaciones - Eliminar');
+        $canEliminar  = $user->can('Camaras - Archivos Obligaciones - Eliminar');
+        $canDetalles  = $canVer || $canGuardar || $canEliminar; // habilita “Detalles” si tiene algún permiso
 
         $idCamara = (string) $request->query('id_camara', '');
-
         if ($idCamara === '') {
             return response(''); // sin cámara => sin filas
         }
@@ -152,12 +152,10 @@ class ArchivoObligacionCamaraController extends Controller
             ->leftJoin('archivos_obligaciones_camaras as aoc', function ($j) {
                 $j->on('aoc.id_camara', '=', 'co.id_camara')
                     ->on('aoc.id_establecimiento', '=', 'co.id_establecimiento')
-                    ->on('aoc.id_obligacion', '=', 'co.id_obligacion')
-                    ->where('aoc.estado', 1);
+                    ->on('aoc.id_obligacion', '=', 'co.id_obligacion');
             })
             ->where('co.id_camara', $idCamara)
             ->where('co.estado', 1);
-
 
         $rows = $q->groupBy(
             'co.id',
@@ -174,60 +172,55 @@ class ArchivoObligacionCamaraController extends Controller
                 'co.id_camara          as id_camara',
                 'co.id_establecimiento',
                 'co.id_obligacion',
-                'es.secuencial             as establecimiento_codigo',
+                'es.secuencial         as establecimiento_codigo',
                 'en.entidad            as entidad',
                 'o.obligacion          as obligacion',
-                DB::raw("MAX(CASE WHEN aoc.subido_por IS NOT NULL THEN aoc.id ELSE NULL END) as archivo_id"),
+                // Métricas para el badge:
+                DB::raw('COUNT(aoc.periodo_key) as total_periodos'),
+                DB::raw("SUM(CASE WHEN aoc.estado = 1 AND aoc.ruta_archivo IS NOT NULL AND aoc.ruta_archivo <> '' THEN 1 ELSE 0 END) as con_archivo"),
             ])
             ->get();
 
-        // Construye HTML <tr>... con los botones
+        // Construye HTML <tr>... con el badge y el botón único “Detalles”
         $html = '';
         foreach ($rows as $r) {
             $codigo = $r->establecimiento_codigo !== null
                 ? str_pad((string)$r->establecimiento_codigo, 3, '0', STR_PAD_LEFT)
                 : '—';
 
-            $btnDis = $r->archivo_id ? '' : 'disabled';
             $ent    = e($r->entidad ?? '—');
             $obl    = e($r->obligacion);
-            $arcTxt = $r->archivo_id ? 'Con archivo' : 'Sin archivo';
+
+            $total  = (int)($r->total_periodos ?? 0);
+            $conArc = (int)($r->con_archivo ?? 0);
+            $alDia  = $total > 0 && $conArc === $total;
+
+            $badge = $alDia
+                ? '<span class="badge bg-success">Al día</span>'
+                : '<span class="badge bg-warning text-dark">Faltan archivos</span>';
+
+            $btn = $canDetalles
+                ? ('<button type="button" class="btn btn-primary btn-detalles"'
+                    . ' data-co="' . $r->co_id . '"'
+                    . ' data-camara="' . $r->id_camara . '"'
+                    . ' data-est="' . $r->id_establecimiento . '"'
+                    . ' data-oblig="' . $r->id_obligacion . '">Detalles</button>')
+                : ('<button type="button" class="btn btn-secondary" disabled>Detalles</button>');
 
             $html .= '<tr>'
                 . '<td>' . $codigo . '</td>'
                 . '<td>' . $ent . '</td>'
                 . '<td>' . $obl . '</td>'
-                . '<td>' . $arcTxt . '</td>'
-                . '<td>'
-                . '<div class="btn-group btn-group-sm" role="group" aria-label="Acciones">';
-
-            if ($canGuardar) {
-                $html .= '<button type="button" class="btn btn-info btn-subir"'
-                    . ' data-co="' . $r->co_id . '"'
-                    . ' data-camara="' . $r->id_camara . '"'
-                    . ' data-est="' . $r->id_establecimiento . '"'
-                    . ' data-oblig="' . $r->id_obligacion . '">Subir/Reemplazar</button>';
-            }
-
-            if ($canVer) {
-                $html .= '<button type="button" class="btn btn-success btn-ver" ' . $btnDis
-                    . ' data-co="' . $r->co_id . '"'
-                    . ' data-archivo="' . $r->archivo_id . '">Ver</button>';
-            }
-
-            if ($canEliminar) {
-                $html .= '<button type="button" class="btn btn-danger btn-eliminar" ' . $btnDis
-                    . ' data-co="' . $r->co_id . '"'
-                    . ' data-archivo="' . $r->archivo_id . '">Eliminar</button>';
-            }
-
-            $html .= '</div>'
-                . '</td>'
+                . '<td>' . $badge . '</td>'
+                . '<td><div class="btn-group btn-group-sm" role="group" aria-label="Acciones">'
+                . $btn
+                . '</div></td>'
                 . '</tr>';
         }
 
         return response($html, 200)->header('Content-Type', 'text/html; charset=UTF-8');
     }
+
 
 
 
@@ -395,5 +388,95 @@ class ArchivoObligacionCamaraController extends Controller
             'ok'      => true,
             'message' => 'Archivo eliminado correctamente.',
         ]);
+    }
+
+    public function periodos(Request $request)
+    {
+        $coId = (int) $request->query('co_id');
+        $year = (int) $request->query('year', date('Y'));
+
+        abort_if(!$coId || $year < 2000 || $year > 2100, 422, 'Parámetros inválidos');
+
+        // 1) Cargar la asignación + policy por cámara
+        $co = DB::table('camaras_obligaciones as co')
+            ->join('obligaciones as o', 'o.id', '=', 'co.id_obligacion')
+            ->join('tiempo_presentacion as tp', 'tp.id', '=', 'o.id_tiempo_presentacion')
+            ->join('tipo_presentacion as tpr', 'tpr.id', '=', 'o.id_tipo_presentacion')
+            ->join('establecimientos as es', 'es.id', '=', 'co.id_establecimiento')
+            ->select([
+                'co.id',
+                'co.id_camara',
+                'co.id_establecimiento',
+                'co.id_obligacion',
+                'co.fecha_inicio',
+                'co.fecha_presentacion',
+                'tp.descripcion as tiempo_desc',    // Consecutiva | Única vez
+                'tpr.descripcion as tipo_desc',     // Mensual | ...
+                'es.secuencial as est_codigo',
+            ])
+            ->where('co.id', $coId)
+            ->first();
+
+        abort_unless($co, 404, 'Asignación no encontrada');
+
+        // Alcance por cámara (reusa tu policy actual)
+        $this->authorize('viewByCamaraId', [ArchivoObligacionCamara::class, $co->id_camara]);
+
+        // 2) Tomamos los períodos ya generados en obligaciones_cumplimientos (tras sync/alimentar)
+        $iniYear = "{$year}-01-01";
+        $finYear = "{$year}-12-31";
+
+        $cumpl = DB::table('obligaciones_cumplimientos as oc')
+            ->where('oc.origen', 'camara')
+            ->where('oc.id_asignacion', $coId)
+            //->whereBetween('oc.periodo_inicio', [$iniYear, $finYear])
+            ->whereYear('oc.periodo_inicio', $year)
+            ->orderBy('oc.periodo_inicio')
+            ->get();
+
+        // 3) Traer AOC por periodo_key (solo activos y con archivo)
+        $aocRows = DB::table('archivos_obligaciones_camaras as aoc')
+            ->where('aoc.id_camara', $co->id_camara)
+            ->where('aoc.id_establecimiento', $co->id_establecimiento)
+            ->where('aoc.id_obligacion', $co->id_obligacion)
+            ->where('aoc.estado', 1)
+            ->whereNotNull('aoc.ruta_archivo')
+            ->select('aoc.id', 'aoc.periodo_key')
+            ->get()
+            ->keyBy('periodo_key');
+
+        // 4) Formateo label por tipo (M:2025-04 → “Abr 2025”, etc.)
+        $toLabel = function ($tipo, $key, $ini, $fin) {
+            $tipo = strtoupper((string)$tipo);
+            try {
+                $iniC = \Illuminate\Support\Carbon::parse($ini);
+            } catch (\Throwable $e) {
+                $iniC = null;
+            }
+            if ($tipo === 'MEN' && $iniC) return $iniC->translatedFormat('M Y');      // “abr 2025”
+            if ($tipo === 'BIM' && $iniC) return 'Bim ' . ceil($iniC->month / 2) . ' ' . $iniC->year;
+            if ($tipo === 'TRI' && $iniC) return 'T' . ceil($iniC->month / 3) . ' ' . $iniC->year;
+            if ($tipo === 'SEM' && $iniC) return 'H' . ($iniC->month <= 6 ? 1 : 2) . ' ' . $iniC->year;
+            if ($tipo === 'ANU' && $iniC) return (string)$iniC->year;
+            if ($tipo === 'UNI')         return 'Única vez';
+            // fallback: usa key
+            return $key;
+        };
+
+        $rows = [];
+        foreach ($cumpl as $c) {
+            $aoc = $aocRows->get($c->periodo_key);
+            $rows[] = [
+                'periodo_key' => $c->periodo_key,
+                'label'       => $toLabel($c->periodo_tipo, $c->periodo_key, $c->periodo_inicio, $c->periodo_fin),
+                'estado'      => $aoc ? 'con' : 'sin',
+                'aoc_id'      => $aoc->id ?? null,
+                'ini'         => $c->periodo_inicio,
+                'fin'         => $c->periodo_fin,
+                'estado_calc' => $c->estado_calc,
+            ];
+        }
+
+        return response()->json($rows);
     }
 }

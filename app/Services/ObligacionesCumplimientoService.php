@@ -171,8 +171,8 @@ class ObligacionesCumplimientoService
                 'estado_calc'        => $fechaCumplimiento
                     ? 'cumplida'
                     : DB::raw("CASE WHEN periodo_fin < CURDATE() THEN 'vencida' ELSE COALESCE(estado_calc,'al_dia') END"),
-                'updated_at'         => $now,
-                'created_at'         => DB::raw('COALESCE(created_at, "' . $now . '")'),
+                'updated_at'         => $now->toDateTimeString(),
+                'created_at'         => $now->toDateTimeString(), // <-- necesario para updateOrInsert([..],[..
             ]
         );
     }
@@ -551,6 +551,7 @@ class ObligacionesCumplimientoService
         if (!$co) return 0;
 
         $today = Carbon::today();
+        $now  = Carbon::now();
         $tiempo = mb_strtolower($co->tiempo_desc ?? '');
 
         // ------- ÚNICA VEZ -------
@@ -579,7 +580,7 @@ class ObligacionesCumplimientoService
                     'fecha_cumplimiento' => null,
                     'subido_por'         => null,
                     'validado'           => 0,
-                    'estado'             => 1,
+                    'estado'             => 0,
                     'updated_at'         => now(),
                     'created_at'         => DB::raw('COALESCE(created_at,NOW())'),
                 ]
@@ -625,9 +626,9 @@ class ObligacionesCumplimientoService
                     'fecha_cumplimiento' => null,
                     'subido_por'         => null,
                     'validado'           => 0,
-                    'estado'             => 1,
-                    'updated_at'         => now(),
-                    'created_at'         => DB::raw('COALESCE(created_at,NOW())'),
+                    'estado'             => 0,
+                    'updated_at'         => now()->toDateTimeString(),
+                    'created_at'         => now()->toDateTimeString(),
                 ]
             );
 
@@ -651,7 +652,7 @@ class ObligacionesCumplimientoService
         }
         return $n;
     }
-    
+
 
     public function syncAOCyOCPorCambioFechaInicioCamara(int $coId): int
     {
@@ -701,8 +702,9 @@ class ObligacionesCumplimientoService
                     'periodo_tipo'     => 'UNI',
                     'periodo_inicio'   => $pIni->toDateString(),
                     'periodo_fin'      => $pFin->toDateString(),
-                    'updated_at'       => now(),
-                    'created_at'       => DB::raw('COALESCE(created_at,NOW())'),
+                    'estado'           => 0,
+                    'updated_at'       => now()->toDateTimeString(),
+                    'created_at'       => now()->toDateTimeString(),
                 ]
             );
 
@@ -744,6 +746,7 @@ class ObligacionesCumplimientoService
                     'periodo_tipo'   => $tipoCode,
                     'periodo_inicio' => $ini->toDateString(),
                     'periodo_fin'    => $fin->toDateString(),
+                    'estado'         => 0,
                     'updated_at'     => now(),
                     'created_at'     => DB::raw('COALESCE(created_at,NOW())'),
                 ]

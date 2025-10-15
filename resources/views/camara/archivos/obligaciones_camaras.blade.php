@@ -69,7 +69,7 @@
                                                     <th>Establecimiento</th>
                                                     <th>Entidad</th>
                                                     <th>Obligación</th>
-                                                    <th>Archivo</th>
+                                                    <th>Estado</th> {{-- Al día / Faltan archivos --}}
                                                     <th>Acciones</th>
                                                 </tr>
                                             </thead>
@@ -90,7 +90,17 @@
                                                         <td>{{ $codigo }}</td>
                                                         <td>{{ $r->entidad ?? '—' }}</td>
                                                         <td>{{ $r->obligacion }}</td>
-                                                        <td>{{ $r->archivo_id ? 'Con archivo' : 'Sin archivo' }}</td>
+                                                        <td>
+                                                            @php
+                                                                $isOk = (bool) $r->archivo_id;
+                                                            @endphp
+                                                            @if ($isOk)
+                                                                <span class="badge bg-success">Al día</span>
+                                                            @else
+                                                                <span class="badge bg-warning text-dark">Faltan
+                                                                    archivos</span>
+                                                            @endif
+                                                        </td>
                                                         <td>
                                                             <div class="btn-group btn-group-sm" role="group"
                                                                 aria-label="Acciones">
@@ -132,6 +142,51 @@
             </div>
         </div>
     </div>
+
+    <!-- Modal de Períodos -->
+    <div class="modal fade" id="modalPeriodos" tabindex="-1" aria-labelledby="modalPeriodosLabel" aria-hidden="true">
+        <div class="modal-dialog modal-lg modal-dialog-scrollable">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <div>
+                        <h5 class="modal-title" id="modalPeriodosLabel">Períodos de la obligación</h5>
+                        <div class="small text-muted" id="modalSubtitulo"></div>
+                    </div>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button>
+                </div>
+
+                <div class="modal-body">
+                    <div class="d-flex align-items-end gap-2 mb-3">
+                        <div style="min-width:160px">
+                            <label class="form-label mb-1">Año</label>
+                            <select id="modalYear" class="form-select form-select-sm"></select>
+                        </div>
+                        <input type="file" id="modalUploadFile" class="d-none"
+                            accept=".pdf,.jpg,.jpeg,.png,.doc,.docx,.xls,.xlsx,.zip">
+                    </div>
+
+                    <div class="table-responsive">
+                        <table class="table table-bordered align-middle mb-0" id="modalTable">
+                            <thead class="table-light">
+                                <tr>
+                                    <th style="width:40%">Periodo</th>
+                                    <th style="width:20%">Estado</th>
+                                    <th style="width:40%">Acciones</th>
+                                </tr>
+                            </thead>
+                            <tbody><!-- JS --></tbody>
+                        </table>
+                    </div>
+                </div>
+
+                <div class="modal-footer">
+                    <button class="btn btn-outline-secondary" data-bs-dismiss="modal">Cerrar</button>
+                </div>
+            </div>
+        </div>
+    </div>
+    <!-- Fin Modal de Períodos -->
+
 @endsection
 
 @push('scripts')
@@ -142,14 +197,14 @@
     <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
     <script>
         $(function() {
-
             const $cam = $('#camara');
-            let urlRows = $cam.data('url-rows');
-            if (!urlRows) {
-                urlRows = "{{ route('camara.obligaciones.rows') }}";
-            } // ⬅️ NUEVO: fallback de URL
+            const URL_ROWS = $cam.data('url-rows') || "{{ route('camara.obligaciones.rows') }}";
+            const URL_PERIODOS = "{{ route('camara.obligaciones.periodos') }}"; // GET ?co_id=&year=
+            const URL_GUARDAR = "{{ route('camara.obligaciones.guardar') }}"; // POST + periodo_key
+            const URL_VER_TPL = "{{ route('camara.obligaciones.ver', ['id' => '__ID__']) }}";
+            const URL_ELIM_TPL = "{{ route('camara.obligaciones.eliminar', ['id' => '__ID__']) }}";
 
-            // Inicializa DataTable sobre el DOM actual (sin ajax)
+            // ====== DataTable principal ======
             const dt = $('#dataTable').DataTable({
                 processing: true,
                 serverSide: false,
@@ -160,25 +215,47 @@
                 }
             });
 
+            function estadoBadge(estado) {
+                if (estado === 'al_dia') return '<span class="badge bg-success">Al día</span>';
+                if (estado === 'faltan') return '<span class="badge bg-warning text-dark">Faltan archivos</span>';
+                return '<span class="badge bg-secondary">—</span>';
+            }
+
+            // post-procesa las filas recibidas para pintar el badge en la 4ª columna
+            function pintarEstadoEnFilas($rows) {
+                $rows.each(function() {
+                    const $tr = $(this);
+                    const estado = ($tr.data('estado') || '').toString().trim(); // si backend ya lo manda
+                    const $tdEstado = $tr.children('td').eq(3);
+
+                    if (estado === 'al_dia' || estado === 'faltan') {
+                        $tdEstado.html(estadoBadge(estado));
+                    } else {
+                        // fallback: si texto anterior era "Con archivo" => Al día, si no => Faltan
+                        const raw = ($tdEstado.text() || '').toLowerCase();
+                        const alDia = raw.includes('con archivo') || raw.includes('al día') || raw.includes(
+                            'al dia');
+                        $tdEstado.html(estadoBadge(alDia ? 'al_dia' : 'faltan'));
+                    }
+                });
+                return $rows;
+            }
+
             function recargarTabla() {
                 const idCam = String($cam.val() ?? '').trim();
-
                 if (!idCam) {
                     dt.clear().draw();
                     return;
                 }
-
-                // ⬅️ NUEVO: usa $.ajax con manejo de errores
                 $.ajax({
-                    url: urlRows,
+                    url: URL_ROWS,
                     method: 'GET',
                     data: {
                         id_camara: idCam
                     },
                     success: function(html) {
-                        // html son <tr>...</tr> (todas las filas de la cámara)
-                        const $rows = $(html);
-                        dt.clear().rows.add($rows).draw(); // SIN ajax.reload()
+                        const $rows = pintarEstadoEnFilas($(html));
+                        dt.clear().rows.add($rows).draw();
                     },
                     error: function(xhr) {
                         let msg = 'No se pudo cargar la tabla.';
@@ -194,90 +271,175 @@
                 });
             }
 
-            // ===== Subida / reemplazo (SweetAlert2 sin timer y con confirmación) =====
-            const URL_GUARDAR = "{{ route('camara.obligaciones.guardar') }}";
-            const $file = $('#archivo');
-            const $fileName = $('#archivo_nombre');
-            const $btnGuardar = $('#btn-subir-archivo-obligacion');
-            const $selectCamara = $('#camara');
+            // ====== MODAL por períodos ======
+            const $modal = $('#modalPeriodos');
+            const $modalYear = $('#modalYear');
+            const $modalBody = $('#modalTable tbody');
+            const $upload = $('#modalUploadFile');
+            const $modalSubtitulo = $('#modalSubtitulo');
 
-            // Contexto de la fila seleccionada
             const ctx = {
                 co: null,
-                est: null,
-                oblig: null
+                idCam: null,
+                idEst: null,
+                idObl: null,
+                year: (new Date()).getFullYear(),
+                periodo_key: null,
+                aoc_id: null
             };
 
-            // Click en “Subir/Reemplazar”: fijar contexto, limpiar file, deshabilitar Guardar y abrir file picker
-            $('#dataTable').on('click', '.btn-subir', function() {
-                ctx.co = $(this).data('co');
-                ctx.est = $(this).data('est');
-                ctx.oblig = $(this).data('oblig');
+            function fillYears(selectedYear) {
+                const currentYear = (new Date()).getFullYear();
+                const baseYear = selectedYear || currentYear;
+                const years = new Set();
 
-                $file.val(null);
-                $fileName.val('No se ha seleccionado ningún archivo').attr('title', '');
-                $btnGuardar.prop('disabled', true);
-                $file.trigger('click'); // abre el explorador
-            });
-
-            // Cuando el usuario elige archivo -> mostrar nombre y habilitar Guardar (si hay contexto)
-            $file.on('change', function() {
-                const f = $file[0].files && $file[0].files[0];
-                if (f) {
-                    $fileName.val(f.name).attr('title', f.name);
-                    $btnGuardar.prop('disabled', !(ctx.est && ctx
-                        .oblig)); // habilita solo si hay fila seleccionada
-                } else {
-                    $fileName.val('No se ha seleccionado ningún archivo').attr('title', '');
-                    $btnGuardar.prop('disabled', true);
+                // Agregar los 5 años anteriores al año base (incluido el base)
+                for (let i = 0; i <= 5; i++) {
+                    years.add(baseYear - i);
                 }
+
+                // Si el año base es menor al actual, agregar años intermedios hasta el actual
+                if (baseYear < currentYear) {
+                    for (let y = baseYear + 1; y <= currentYear; y++) {
+                        years.add(y);
+                    }
+                }
+
+                // Convertir a array y ordenar de mayor a menor
+                const sortedYears = Array.from(years).sort((a, b) => b - a);
+
+                // Llenar el select
+                $modalYear.empty();
+                sortedYears.forEach(yy => {
+                    $modalYear.append(
+                        `<option value="${yy}" ${yy === baseYear ? 'selected' : ''}>${yy}</option>`);
+                });
+            }
+
+
+            function badgePeriodo(estado) {
+                return (estado === 'con') ?
+                    '<span class="badge bg-success">Con Archivo</span>' :
+                    '<span class="badge bg-warning text-dark">Sin archivo</span>';
+            }
+
+            function renderPeriodos(rows) {
+                $modalBody.empty();
+                if (!rows || !rows.length) {
+                    $modalBody.append('<tr><td colspan="3" class="text-center text-muted">Sin períodos</td></tr>');
+                    return;
+                }
+                rows.forEach(r => {
+                    const btnUp =
+                        `<button class="btn btn-info btn-sm btn-modal-subir" data-periodo="${r.periodo_key}" data-aoc="${r.aoc_id||''}">Subir/Reemplazar</button>`;
+                    const btnVer = r.aoc_id ?
+                        `<button class="btn btn-success btn-sm btn-modal-ver" data-aoc="${r.aoc_id}">Ver</button>` :
+                        `<button class="btn btn-success btn-sm" disabled>Ver</button>`;
+                    const btnDel = r.aoc_id ?
+                        `<button class="btn btn-danger btn-sm btn-modal-eliminar" data-aoc="${r.aoc_id}">Eliminar</button>` :
+                        `<button class="btn btn-danger btn-sm" disabled>Eliminar</button>`;
+                    $modalBody.append(`
+        <tr>
+          <td>${r.label}</td>
+          <td>${badgePeriodo(r.estado)}</td>
+          <td class="d-flex gap-2">${btnUp}${btnVer}${btnDel}</td>
+        </tr>
+      `);
+                });
+            }
+
+            async function loadPeriodos() {
+                if (!ctx.co) return;
+                try {
+                    const res = await $.get(URL_PERIODOS, {
+                        co_id: ctx.co,
+                        year: $modalYear.val() || ctx.year
+                    });
+                    renderPeriodos(res || []);
+                } catch {
+                    renderPeriodos([]);
+                    Swal.fire({
+                        icon: 'error',
+                        title: 'No se pudo cargar períodos',
+                        confirmButtonText: 'Aceptar'
+                    });
+                }
+            }
+
+            // Abrir modal desde el botón “Subir/Reemplazar”
+            $('#dataTable').on('click', '.btn-subir', function(e) {
+                e.preventDefault();
+                e.stopPropagation();
+                const $tr = $(this).closest('tr');
+
+                ctx.co = $(this).data('co');
+                ctx.idCam = String($cam.val() ?? '').trim();
+                ctx.idEst = $(this).data('est');
+                ctx.idObl = $(this).data('oblig');
+                if (!ctx.co || !ctx.idCam || !ctx.idEst || !ctx.idObl) {
+                    Swal.fire({
+                        icon: 'info',
+                        title: 'Fila incompleta',
+                        confirmButtonText: 'Aceptar'
+                    });
+                    return;
+                }
+
+                // subtítulo (tomamos columnas: 0=Est,1=Ent,2=Obl)
+                const est = $tr.children('td').eq(0).text().trim();
+                const ent = $tr.children('td').eq(1).text().trim();
+                const obl = $tr.children('td').eq(2).text().trim();
+                $modalSubtitulo.text(`Estab. ${est} · ${ent !== '—' ? (ent + ' · ') : ''}${obl}`);
+
+                fillYears(ctx.year);
+                loadPeriodos();
+
+                new bootstrap.Modal(document.getElementById('modalPeriodos')).show();
             });
 
-            // Enviar archivo
-            $btnGuardar.on('click', function() {
-                const idCam = String($selectCamara.val() ?? '').trim();
-                const file = $file[0].files[0];
+            // (opcional) Abrir modal al hacer clic en toda la fila (menos botones)
+            $('#dataTable').on('click', 'tbody tr', function(e) {
+                if ($(e.target).closest('.btn-group,button,a,input,label').length)
+                    return; // ignora clicks en controles
+                const $btn = $(this).find('.btn-subir').first();
+                if ($btn.length) $btn.trigger('click');
+            });
 
-                if (!idCam) {
+            $modalYear.on('change', function() {
+                ctx.year = parseInt($(this).val(), 10);
+                loadPeriodos();
+            });
+
+            // subir/reemplazar en modal
+            $modalBody.on('click', '.btn-modal-subir', function() {
+                ctx.periodo_key = $(this).data('periodo');
+                ctx.aoc_id = $(this).data('aoc') || null;
+                $upload.val(null).trigger('click');
+            });
+
+            $upload.on('change', function() {
+                const f = this.files && this.files[0];
+                if (!f) return;
+                if (!ctx.idCam || !ctx.idEst || !ctx.idObl || !ctx.periodo_key) {
                     Swal.fire({
                         icon: 'warning',
-                        title: 'Seleccione una cámara',
+                        title: 'Contexto incompleto',
                         confirmButtonText: 'Aceptar'
                     });
                     return;
                 }
-                if (!ctx.est || !ctx.oblig) {
-                    Swal.fire({
-                        icon: 'info',
-                        title: 'Seleccione una fila con “Subir/Reemplazar”',
-                        confirmButtonText: 'Aceptar'
-                    });
-                    return;
-                }
-                if (!file) {
-                    Swal.fire({
-                        icon: 'info',
-                        title: 'Seleccione un archivo',
-                        confirmButtonText: 'Aceptar'
-                    });
-                    return;
-                }
-
-                const $btn = $(this).prop('disabled', true);
-
                 const fd = new FormData();
-                fd.append('id_camara', idCam);
-                fd.append('id_establecimiento', ctx.est);
-                fd.append('id_obligacion', ctx.oblig);
-                fd.append('archivo', file);
+                fd.append('id_camara', ctx.idCam);
+                fd.append('id_establecimiento', ctx.idEst);
+                fd.append('id_obligacion', ctx.idObl);
+                fd.append('periodo_key', ctx.periodo_key); // 🔑
+                fd.append('archivo', f);
 
-                // Loader (sin timer)
                 Swal.fire({
-                    title: 'Subiendo archivo...',
+                    title: 'Subiendo...',
                     allowOutsideClick: false,
                     didOpen: () => Swal.showLoading()
                 });
-
                 $.ajax({
                     url: URL_GUARDAR,
                     method: 'POST',
@@ -287,24 +449,19 @@
                     data: fd,
                     processData: false,
                     contentType: false,
-                    success: function(res) {
+                    success: res => {
                         Swal.close();
-                        $file.val(null);
-                        $fileName.val('No se ha seleccionado ningún archivo').attr('title', '');
-                        $btnGuardar.prop('disabled', true);
-
-                        // refresca TODAS las filas de la cámara
-                        if (typeof recargarTabla === 'function') recargarTabla();
-
                         Swal.fire({
                             icon: 'success',
-                            title: res.message || 'Archivo guardado correctamente.',
+                            title: (res.message || 'Archivo guardado'),
                             confirmButtonText: 'Aceptar'
                         });
+                        loadPeriodos(); // refresca modal
+                        recargarTabla(); // refresca estado de la fila
                     },
-                    error: function(xhr) {
+                    error: xhr => {
                         Swal.close();
-                        let msg = 'Error al guardar.';
+                        let msg = 'No se pudo guardar.';
                         if (xhr.responseJSON?.message) msg = xhr.responseJSON.message;
                         if (xhr.responseJSON?.errors) {
                             const first = Object.values(xhr.responseJSON.errors)[0];
@@ -312,95 +469,66 @@
                         }
                         Swal.fire({
                             icon: 'error',
-                            title: 'No se pudo guardar',
+                            title: 'Error',
                             text: msg,
                             confirmButtonText: 'Aceptar'
                         });
-                    },
-                    complete: function() {
-                        $btn.prop('disabled', false);
                     }
                 });
             });
 
-            // === Ver archivo ===
-            const URL_VER_TEMPLATE = "{{ route('camara.obligaciones.ver', ['id' => '__ID__']) }}";
-
-            $('#dataTable').on('click', '.btn-ver', function() {
-                const id = $(this).data('archivo');
-                if (!id) {
-                    Swal.fire({
-                        icon: 'info',
-                        title: 'No hay archivo para ver',
-                        confirmButtonText: 'Aceptar'
-                    });
-                    return;
-                }
-                const url = URL_VER_TEMPLATE.replace('__ID__', String(id)) + '?v=' + Date
-            .now(); // 👈 cache buster
-                window.open(url, '_blank'); // abre nueva pestaña
+            // ver / eliminar en modal
+            $modalBody.on('click', '.btn-modal-ver', function() {
+                const id = $(this).data('aoc');
+                if (!id) return;
+                const url = URL_VER_TPL.replace('__ID__', String(id)) + '?v=' + Date.now();
+                window.open(url, '_blank');
             });
 
-
-            // === Eliminar archivo ===
-            const URL_ELIM_TEMPLATE = "{{ route('camara.obligaciones.eliminar', ['id' => '__ID__']) }}";
-
-            $('#dataTable').on('click', '.btn-eliminar', function() {
-                const id = $(this).data('archivo');
-                if (!id) {
-                    Swal.fire({
-                        icon: 'info',
-                        title: 'No hay archivo para eliminar',
-                        confirmButtonText: 'Aceptar'
-                    });
-                    return;
-                }
-
+            $modalBody.on('click', '.btn-modal-eliminar', function() {
+                const id = $(this).data('aoc');
+                if (!id) return;
                 Swal.fire({
                     icon: 'warning',
                     title: '¿Eliminar archivo?',
-                    text: 'Esta acción quitará el archivo del registro.',
+                    text: 'Quitarás el archivo del período.',
                     showCancelButton: true,
                     confirmButtonText: 'Sí, eliminar',
                     cancelButtonText: 'Cancelar'
-                }).then((res) => {
-                    if (!res.isConfirmed) return;
-
-                    const url = URL_ELIM_TEMPLATE.replace('__ID__', String(id));
-
+                }).then(r => {
+                    if (!r.isConfirmed) return;
                     Swal.fire({
                         title: 'Eliminando...',
                         allowOutsideClick: false,
                         didOpen: () => Swal.showLoading()
                     });
-
+                    const url = URL_ELIM_TPL.replace('__ID__', String(id));
                     $.ajax({
-                        url: url,
+                        url,
                         method: 'POST',
                         headers: {
                             'X-CSRF-TOKEN': $('meta[name="csrf-token"]').attr('content')
                         },
                         data: {
                             _method: 'DELETE'
-                        }, // spoof DELETE
-                        success: function(resp) {
+                        },
+                        success: resp => {
                             Swal.close();
-                            if (typeof recargarTabla === 'function') recargarTabla();
                             Swal.fire({
                                 icon: 'success',
-                                title: resp.message || 'Archivo eliminado.',
+                                title: (resp.message || 'Archivo eliminado'),
                                 confirmButtonText: 'Aceptar'
                             });
+                            loadPeriodos();
+                            recargarTabla();
                         },
-                        error: function(xhr) {
+                        error: xhr => {
                             Swal.close();
-                            let msg = 'No se pudo eliminar.';
-                            if (xhr.responseJSON?.message) msg = xhr.responseJSON
-                                .message;
                             Swal.fire({
                                 icon: 'error',
                                 title: 'Error',
-                                text: msg,
+                                text: (xhr.responseJSON?.message ||
+                                    'No se pudo eliminar'),
                                 confirmButtonText: 'Aceptar'
                             });
                         }
@@ -408,21 +536,13 @@
                 });
             });
 
-            // Higiene: al cambiar cámara, limpiar contexto/archivo y deshabilitar Guardar
-            $selectCamara.on('change', function() {
-                ctx.co = ctx.est = ctx.oblig = null;
-                $file.val(null);
-                $fileName.val('No se ha seleccionado ningún archivo').attr('title', '');
-                $btnGuardar.prop('disabled', true);
-                recargarTabla(); // ⬅️ NUEVO: refrescar al elegir cámara
-            });
+            // cámara → refrescar
+            $cam.on('change', recargarTabla);
 
-            // ⬅️ NUEVO: carga inicial si ya viene preseleccionada una cámara
-            if (String($cam.val() ?? '').trim()) {
-                recargarTabla();
-            }
+            // carga inicial
+            if (String($cam.val() ?? '').trim()) recargarTabla();
 
-            // Evita que cualquier botón de acciones dispare submit del form
+            // evita submit del form por clicks de botones
             $('#dataTable').on('click', '.btn-subir, .btn-ver, .btn-eliminar', function(e) {
                 e.preventDefault();
                 e.stopPropagation();
