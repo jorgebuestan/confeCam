@@ -46,4 +46,16 @@ class Camara extends Model
         // DocumentoCamara también usa id_camara
         return $this->hasMany(DocumentoCamara::class, 'id_camara', 'id');
     }
+
+    public function noticias()
+    {
+        return $this->belongsToMany(Noticia::class, 'noticias_camaras')
+            ->withPivot('estado')
+            ->withTimestamps();
+    }
+
+    public function noticiasCamaras()
+    {
+        return $this->hasMany(NoticiaCamara::class, 'camara_id');
+    }
 }

@@ -2,6 +2,9 @@
 
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Route;
+use App\Http\Controllers\Api\AuthController;
+use App\Http\Controllers\Api\CategoriaController;
+use App\Http\Controllers\Api\NoticiaController;
 use App\Http\Controllers\SocioController;
 
 /*
@@ -15,17 +18,20 @@ use App\Http\Controllers\SocioController;
 |
 */
 
-Route::middleware('auth:sanctum')->get('/user', function (Request $request) {
-    return $request->user();
+Route::middleware('app.api')->post('/auth/login', [AuthController::class, 'login']);
+Route::middleware('app.api')->get('/noticias', [NoticiaController::class, 'index']);
+
+Route::middleware(['app.api', 'auth:sanctum'])->group(function () {
+    Route::get('/categorias', [CategoriaController::class, 'index']);
 });
 
- 
-//Route::middleware('auth:sanctum')->group(function () {
-    Route::get('/get-socios', [SocioController::class, 'get_socios']);
-    
-//});
 
-Route::middleware('api')->group(function () {
-    Route::post('/formulario-solicitud-ingreso', [SocioController::class, 'formulario_ingreso']);  
-    Route::post('/estado-solicitud', [SocioController::class, 'estado_solicitud']);  
+Route::middleware('auth:sanctum')->group(function () {
+    Route::get('/user', function (Request $request) {
+        return $request->user();
+    });
+
+    Route::get('/get-socios', [SocioController::class, 'get_socios']);
+    Route::post('/formulario-solicitud-ingreso', [SocioController::class, 'formulario_ingreso']);
+    Route::post('/estado-solicitud', [SocioController::class, 'estado_solicitud']);
 });

@@ -5,12 +5,12 @@ namespace App\Models;
 use App\Traits\LogsActivity;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
-
 use Illuminate\Database\Eloquent\Builder;
+use Laravel\Sanctum\HasApiTokens;
 
 class Adherente extends Model
 {
-    use HasFactory, LogsActivity;
+    use HasApiTokens, HasFactory, LogsActivity;
 
     protected $table = 'adherentes';
     protected $fillable = [
@@ -22,6 +22,7 @@ class Adherente extends Model
         'nombres',
         'apellidos',
         'correo',
+        'password',
         'telefono',
         'id_pais',
         'id_provincia',
@@ -34,6 +35,14 @@ class Adherente extends Model
         'referencia',
         'observaciones',
         'estado'
+    ];
+
+    protected $hidden = [
+        'password',
+    ];
+
+    protected $casts = [
+        'password' => 'hashed',
     ];
 
     // Relaciones (FK en esta tabla -> belongsTo)

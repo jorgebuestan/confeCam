@@ -59,6 +59,13 @@ class RolesAndPermissionsSeeder extends Seeder
                     'Modulo' => ['Ver'],
                     'Socios por Camara' => ['Ver', 'Exportar PDF', 'Exportar Excel'],
                 ],
+
+                'Aplicación' => [
+                    'Modulo' => ['Ver'],
+                    'Noticias' => ['Ver', 'Crear', 'Editar', 'Eliminar'],
+                    'Negocios' => ['Ver', 'Crear', 'Editar', 'Eliminar'],
+                    'Categorias' => ['Ver', 'Crear', 'Editar', 'Eliminar'],
+                ],
             ];
 
             // 3) Crear permisos a partir del mapa
@@ -198,6 +205,21 @@ class RolesAndPermissionsSeeder extends Seeder
                 'Reportes - Socios por Camara - Ver',
                 'Reportes - Socios por Camara - Exportar PDF',
                 'Reportes - Socios por Camara - Exportar Excel',
+
+                // Aplicación
+                'Aplicación - Modulo - Ver',
+                'Aplicación - Noticias - Ver',
+                'Aplicación - Noticias - Crear',
+                'Aplicación - Noticias - Editar',
+                'Aplicación - Noticias - Eliminar',
+                'Aplicación - Negocios - Ver',
+                'Aplicación - Negocios - Crear',
+                'Aplicación - Negocios - Editar',
+                'Aplicación - Negocios - Eliminar',
+                'Aplicación - Categorias - Ver',
+                'Aplicación - Categorias - Crear',
+                'Aplicación - Categorias - Editar',
+                'Aplicación - Categorias - Eliminar',
             ];
             $administrador->syncPermissions($adminAllows);
 
