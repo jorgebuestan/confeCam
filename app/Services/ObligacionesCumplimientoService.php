@@ -172,7 +172,7 @@ class ObligacionesCumplimientoService
                     ? 'cumplida'
                     : DB::raw("CASE WHEN periodo_fin < CURDATE() THEN 'vencida' ELSE COALESCE(estado_calc,'al_dia') END"),
                 'updated_at'         => $now->toDateTimeString(),
-                'created_at'         => $now->toDateTimeString(), // <-- necesario para updateOrInsert([..],[..
+                'created_at'         => DB::raw('COALESCE(created_at, "' . $now->toDateTimeString() . '")'),
             ]
         );
     }
@@ -231,6 +231,96 @@ class ObligacionesCumplimientoService
 
         return true;
     }
+
+    public function alimentarDesdeArchivoCamaraPorPeriodoKey(
+        int $idCamara,
+        int $idEstablecimiento,
+        int $idEntidad,
+        int $idObligacion,
+        string $periodoKey,
+        ?string $rutaArchivo = null,
+        ?Carbon $uploadedAt = null
+    ): bool {
+        // Asignación activa
+        $meta = $this->getMetaCamara($idCamara, $idEstablecimiento, $idEntidad, $idObligacion);
+        if (!$meta) return false;
+
+        $asignId   = (int)$meta['asign_id'];
+        $uploadedAt = $uploadedAt ?: Carbon::now();
+
+        // Intentar tomar tipo/ini/fin desde OC (ya sembrado por seed/sync)
+        $oc = DB::table('obligaciones_cumplimientos')
+            ->where('origen', 'camara')
+            ->where('id_asignacion', $asignId)
+            ->where('periodo_key', $periodoKey)
+            ->select('periodo_tipo', 'periodo_inicio', 'periodo_fin')
+            ->first();
+
+        if ($oc) {
+            $tipo = (string)$oc->periodo_tipo;
+            $pIni = Carbon::parse($oc->periodo_inicio);
+            $pFin = Carbon::parse($oc->periodo_fin);
+        } else {
+            // Fallback si alguien no sincronizó antes
+            [$tipo, $pIni, $pFin] = $this->parsePeriodoKey($periodoKey) ?? [null, null, null];
+            if (!$tipo || !$pIni || !$pFin) return false;
+        }
+
+        $this->registrarCumplimiento(
+            'camara',
+            $asignId,
+            $periodoKey,
+            $tipo,
+            $pIni,
+            $pFin,
+            $uploadedAt,
+            $rutaArchivo,
+            'archivo_camara'
+        );
+
+        return true;
+    }
+
+
+    public function anularArchivoCamaraPorPeriodoKey(
+        int $idCamara,
+        int $idEstablecimiento,
+        int $idEntidad,
+        int $idObligacion,
+        string $periodoKey
+    ): bool {
+        $meta = $this->getMetaCamara($idCamara, $idEstablecimiento, $idEntidad, $idObligacion);
+        if (!$meta) return false;
+
+        $asignId = (int)$meta['asign_id'];
+
+        $row = DB::table('obligaciones_cumplimientos')
+            ->where('origen', 'camara')
+            ->where('id_asignacion', $asignId)
+            ->where('periodo_key', $periodoKey)
+            ->select('periodo_fin')
+            ->first();
+
+        if (!$row) return false;
+
+        $fin = Carbon::parse($row->periodo_fin);
+
+        DB::table('obligaciones_cumplimientos')
+            ->where('origen', 'camara')
+            ->where('id_asignacion', $asignId)
+            ->where('periodo_key', $periodoKey)
+            ->update([
+                'evidencia_path'     => null,
+                'fecha_cumplimiento' => null,
+                'fuente'             => null,
+                'estado_calc'        => Carbon::today()->gt($fin) ? 'vencida' : 'al_dia',
+                'updated_at'         => now(),
+            ]);
+
+        return true;
+    }
+
+
 
     // SOCIO
     public function alimentarDesdeArchivoSocio(
@@ -364,6 +454,56 @@ class ObligacionesCumplimientoService
             $cursor->addMonthsNoOverflow($step);
         }
         return $out;
+    }
+
+
+    private function parsePeriodoKey(string $key): ?array
+    {
+        $key = strtoupper(trim($key));
+
+        if ($key === 'U:UNICA') {
+            $hoy = Carbon::today();
+            return ['UNI', $hoy->copy(), $hoy->copy()];
+        }
+
+        if (preg_match('/^M:(\d{4})-(\d{2})$/', $key, $m)) {
+            $y = (int)$m[1];
+            $mo = (int)$m[2];
+            $ini = Carbon::create($y, $mo, 1);
+            return ['MEN', $ini, $ini->copy()->endOfMonth()];
+        }
+
+        if (preg_match('/^B:(\d{4})-([1-6])$/', $key, $m)) {
+            $y = (int)$m[1];
+            $slot = (int)$m[2];
+            $startMonth = ($slot - 1) * 2 + 1;
+            $ini = Carbon::create($y, $startMonth, 1);
+            return ['BIM', $ini, $ini->copy()->addMonths(1)->endOfMonth()];
+        }
+
+        if (preg_match('/^T:(\d{4})-Q([1-4])$/', $key, $m)) {
+            $y = (int)$m[1];
+            $q = (int)$m[2];
+            $startMonth = ($q - 1) * 3 + 1;
+            $ini = Carbon::create($y, $startMonth, 1);
+            return ['TRI', $ini, $ini->copy()->addMonths(2)->endOfMonth()];
+        }
+
+        if (preg_match('/^S:(\d{4})-H([12])$/', $key, $m)) {
+            $y = (int)$m[1];
+            $h = (int)$m[2];
+            $startMonth = ($h == 1) ? 1 : 7;
+            $ini = Carbon::create($y, $startMonth, 1);
+            return ['SEM', $ini, $ini->copy()->addMonths(5)->endOfMonth()];
+        }
+
+        if (preg_match('/^A:(\d{4})$/', $key, $m)) {
+            $y = (int)$m[1];
+            $ini = Carbon::create($y, 1, 1);
+            return ['ANU', $ini, $ini->copy()->endOfYear()];
+        }
+
+        return null;
     }
 
     /**

@@ -4,7 +4,8 @@ namespace App\Models;
 
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
-use Spatie\Activitylog\Traits\LogsActivity;
+use App\Models\Camara;
+use App\Models\User;
 
 class ArchivoObligacionCamara extends Model
 {
@@ -17,17 +18,15 @@ class ArchivoObligacionCamara extends Model
         'id_entidad',
         'id_establecimiento',
         'id_obligacion',
-        // nuevos campos de período
         'periodo_key',
         'periodo_tipo',
         'periodo_inicio',
         'periodo_fin',
-        // evidencia
         'ruta_archivo',
         'fecha_cumplimiento',
-        // tracking
         'validado',
         'subido_por',
+        'eliminado_por',
         'estado',
     ];
 
@@ -41,6 +40,14 @@ class ArchivoObligacionCamara extends Model
 
     public function camara()
     {
-        return $this->belongsTo(\App\Models\Camara::class, 'id_camara');
+        return $this->belongsTo(Camara::class, 'id_camara');
+    }
+    public function subidoPorUser()
+    {
+        return $this->belongsTo(User::class, 'subido_por');
+    }
+    public function eliminadoPorUser()
+    {
+        return $this->belongsTo(User::class, 'eliminado_por');
     }
 }

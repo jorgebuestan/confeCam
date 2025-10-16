@@ -132,10 +132,7 @@ class ArchivoObligacionCamaraController extends Controller
     {
         /** @var \App\Models\User|\Spatie\Permission\Traits\HasRoles $user */
         $user = auth()->user();
-        $canVer       = $user->can('Camaras - Archivos Obligaciones - Ver');
-        $canGuardar   = $user->can('Camaras - Archivos Obligaciones - Guardar');
-        $canEliminar  = $user->can('Camaras - Archivos Obligaciones - Eliminar');
-        $canDetalles  = $canVer || $canGuardar || $canEliminar; // habilita “Detalles” si tiene algún permiso
+        $canDetalles  = $user->can('Camaras - Archivos Obligaciones - Detalles');
 
         $idCamara = (string) $request->query('id_camara', '');
         if ($idCamara === '') {
@@ -223,19 +220,26 @@ class ArchivoObligacionCamaraController extends Controller
 
 
 
-
     public function guardar(Request $request)
     {
-        // 1) Validación (arreglos por legibilidad y composición)
+        // 1) Validación
         $validated = $request->validate([
             'id_camara'          => ['required', 'integer', 'exists:camaras,id'],
             'id_establecimiento' => ['required', 'integer', 'exists:establecimientos,id'],
             'id_obligacion'      => ['required', 'integer', 'exists:obligaciones,id'],
+            'periodo_key'        => [
+                'required',
+                'string',
+                'max:20',
+                // M:YYYY-MM | B:YYYY-1..6 | T:YYYY-Q1..Q4 | S:YYYY-H1..H2 | A:YYYY | U:UNICA
+                'regex:/^(M:\d{4}-\d{2}|B:\d{4}-[1-6]|T:\d{4}-Q[1-4]|S:\d{4}-H[12]|A:\d{4}|U:UNICA)$/i'
+            ],
             'archivo'            => ['required', 'file', 'mimes:pdf,jpg,jpeg,png,doc,docx,xls,xlsx,zip', 'max:20480'],
         ], [], [
             'id_camara'          => 'cámara',
             'id_establecimiento' => 'establecimiento',
             'id_obligacion'      => 'obligación',
+            'periodo_key'        => 'período',
             'archivo'            => 'archivo',
         ]);
 
@@ -246,76 +250,84 @@ class ArchivoObligacionCamaraController extends Controller
         $this->authorize('create', ArchivoObligacionCamara::class);
         $this->authorize('viewByCamaraId', [ArchivoObligacionCamara::class, $idCam]);
 
-        // 3) Confirmar asociación activa y obtener id_entidad
+        // 3) Confirmar asociación activa y obtener id_entidad + co_id
         $co = DB::table('camaras_obligaciones')
             ->where('id_camara',          $validated['id_camara'])
             ->where('id_establecimiento',  $validated['id_establecimiento'])
             ->where('id_obligacion',       $validated['id_obligacion'])
             ->where('estado', 1)
-            ->select('id_entidad')
+            ->select('id', 'id_entidad')
             ->first();
 
         abort_unless($co, 422, 'La obligación no está activa para esa cámara/establecimiento.');
+        $coId     = (int) $co->id;
         $idEntidad = (int) ($co->id_entidad ?? 0);
 
-        // 4) Obtener RUC de la cámara y secuencial/código del establecimiento
+        // 4) Obtener RUC y secuencial
         $rucCamara = DB::table('camaras')->where('id', $validated['id_camara'])->value('ruc');
-        $secEst    = DB::table('establecimientos')->where('id', $validated['id_establecimiento'])->value('secuencial'); // <-- cambia a tu campo si no es 'codigo'
+        $secEst    = DB::table('establecimientos')->where('id', $validated['id_establecimiento'])->value('secuencial');
 
-        // Sanitizar y formatear
         $rucSafe = preg_replace('/[^0-9A-Za-z_-]/', '', (string)($rucCamara ?? 'sin_ruc'));
         $secStr  = $secEst !== null ? str_pad((string)$secEst, 3, '0', STR_PAD_LEFT) : '000';
 
-        // 5) Subida de archivo al disco 'public'
+        // 5) Subida del archivo
         $file     = $request->file('archivo');
         $ext      = strtolower($file->getClientOriginalExtension());
         $filename = "ob_{$validated['id_obligacion']}_" . time() . ".{$ext}";
-
-        // Ruta requerida: archivos/camara_obligaciones/{RUC}/{SECUENCIAL}
         $folder   = "archivos/camara_obligaciones/{$rucSafe}/{$secStr}";
-        $path     = $file->storeAs($folder, $filename, 'public'); // php artisan storage:link
+        $path     = $file->storeAs($folder, $filename, 'public'); // requiere storage:link
 
-        // 6) Upsert (único por camara-establecimiento-obligacion)
-        $aoc = ArchivoObligacionCamara::where([
+        // 6) Upsert AOC por (camara, establecimiento, obligacion, periodo_key)
+        $periodoKey = strtoupper($validated['periodo_key']); // normalizamos
+        $aoc = \App\Models\ArchivoObligacionCamara::where([
             'id_camara'          => $validated['id_camara'],
             'id_establecimiento' => $validated['id_establecimiento'],
             'id_obligacion'      => $validated['id_obligacion'],
+            'periodo_key'        => $periodoKey,
         ])->first();
 
         if ($aoc) {
-            // (Opcional) eliminar físico anterior si existía
+            // eliminar físico anterior SOLO si es del mismo período
             if (!empty($aoc->ruta_archivo) && Storage::disk('public')->exists($aoc->ruta_archivo)) {
                 Storage::disk('public')->delete($aoc->ruta_archivo);
             }
         } else {
-            $aoc = new ArchivoObligacionCamara();
+            $aoc = new \App\Models\ArchivoObligacionCamara();
             $aoc->id_camara          = $validated['id_camara'];
             $aoc->id_establecimiento = $validated['id_establecimiento'];
             $aoc->id_obligacion      = $validated['id_obligacion'];
+            $aoc->periodo_key        = $periodoKey;
+            // Los campos de período (tipo/inicio/fin) ya deben existir por seeding/sync;
+            // si no, el service que llamamos más abajo se encarga de OC y tú ya tienes seeders para AOC.
         }
 
-        // 7) Completar y guardar
-        $aoc->id_entidad   = $idEntidad;          // consistente con la asociación activa
-        $aoc->ruta_archivo = $path;               // nueva ruta
-        $aoc->subido_por   = $user->id;           // quién sube (puedes usar $user->name si tu columna es string)
-        $aoc->validado     = $aoc->validado ?? 0; // conserva o default 0
-        $aoc->estado       = 1;                   // SUBIDA/REEMPLAZO => activo
+        // 7) Completar y guardar AOC (no tocamos validado si ya tenía, salvo null → 0)
+        $aoc->id_entidad          = $idEntidad;
+        $aoc->ruta_archivo        = $path;
+        $aoc->fecha_cumplimiento  = now();      // <- solicitado
+        $aoc->subido_por          = $user->id;  // <- id del usuario
+        $aoc->eliminado_por       = null;       // <- limpio por si venía con valor
+        $aoc->validado            = $aoc->validado ?? 0;
+        $aoc->estado              = 1;          // activo / con archivo
         $aoc->save();
 
-        // === Registrar cumplimiento (origen: camara) al subir/reemplazar archivo ===
+        // 8) Reflejar en OC SOLO ese período usando tu service (sin duplicar lógica)
         try {
-            // fecha real de carga del archivo (después de save())
-
             app(\App\Services\ObligacionesCumplimientoService::class)
-                ->alimentarDesdeArchivoCamara(
+                ->alimentarDesdeArchivoCamaraPorPeriodoKey(
                     (int)$validated['id_camara'],
                     (int)$validated['id_establecimiento'],
-                    (int)$idEntidad,                      // <- ya lo obtuviste arriba
+                    (int)$idEntidad,
                     (int)$validated['id_obligacion'],
-                    $aoc->ruta_archivo ?: null,            // <- la ruta que acabas de guardar
+                    $periodoKey,
+                    $path,
+                    now()
                 );
         } catch (\Throwable $e) {
-            Log::warning('No se pudo alimentar cumplimiento (cámara): ' . $e->getMessage());
+            Log::warning('No se pudo alimentar cumplimiento (camara/periodo): ' . $e->getMessage(), [
+                'co_id' => $coId,
+                'periodo_key' => $periodoKey
+            ]);
         }
 
         return response()->json([
@@ -323,6 +335,7 @@ class ArchivoObligacionCamaraController extends Controller
             'message'    => 'Archivo guardado correctamente.',
             'archivo_id' => $aoc->id,
             'ruta'       => $path,
+            'periodo'    => $periodoKey,
         ]);
     }
 
@@ -362,33 +375,55 @@ class ArchivoObligacionCamaraController extends Controller
 
     public function eliminar($id)
     {
+        /** @var \App\Models\ArchivoObligacionCamara $aoc */
         $aoc = ArchivoObligacionCamara::findOrFail($id);
 
         // Policy: permiso + alcance por cámara
         $this->authorize('delete', $aoc);
 
-        // Solo eliminas si está activo y con ruta válida
+        // Solo si hay archivo activo
         abort_if((int)$aoc->estado !== 1 || empty($aoc->ruta_archivo), 404, 'Archivo no disponible para eliminar.');
 
+        $userId = auth()->id();
+
         // Borra archivo físico si existe
-        $ruta = ltrim($aoc->ruta_archivo, '/');
+        $ruta = ltrim((string)$aoc->ruta_archivo, '/');
         $disk = Storage::disk('public');
         if ($ruta && $disk->exists($ruta)) {
             $disk->delete($ruta);
         }
 
-        // Dejar registro como placeholder inactivo
-        $aoc->ruta_archivo = '';
-        $aoc->estado       = 0;
-        $aoc->validado     = 0;
-        $aoc->subido_por   = null;
+        // Dejar el registro como placeholder inactivo + tracking
+        $aoc->ruta_archivo       = '';
+        $aoc->estado             = 0;
+        $aoc->validado           = 0;
+        $aoc->subido_por         = null;
+        $aoc->eliminado_por      = $userId;
+        $aoc->fecha_cumplimiento = null;
         $aoc->save();
+
+        // Reflejar en obligaciones_cumplimientos para ese MISMO período (usa tu service)
+        try {
+            app(\App\Services\ObligacionesCumplimientoService::class)->anularArchivoCamaraPorPeriodoKey(
+                (int)$aoc->id_camara,
+                (int)$aoc->id_establecimiento,
+                (int)$aoc->id_entidad,
+                (int)$aoc->id_obligacion,
+                (string)$aoc->periodo_key
+            );
+        } catch (\Throwable $e) {
+            Log::warning('No se pudo anular OC del período al eliminar archivo: ' . $e->getMessage(), [
+                'aoc_id' => $aoc->id,
+                'periodo_key' => $aoc->periodo_key,
+            ]);
+        }
 
         return response()->json([
             'ok'      => true,
             'message' => 'Archivo eliminado correctamente.',
         ]);
     }
+
 
     public function periodos(Request $request)
     {
@@ -397,7 +432,7 @@ class ArchivoObligacionCamaraController extends Controller
 
         abort_if(!$coId || $year < 2000 || $year > 2100, 422, 'Parámetros inválidos');
 
-        // 1) Cargar la asignación + policy por cámara
+        // 1) Asignación + policy
         $co = DB::table('camaras_obligaciones as co')
             ->join('obligaciones as o', 'o.id', '=', 'co.id_obligacion')
             ->join('tiempo_presentacion as tp', 'tp.id', '=', 'o.id_tiempo_presentacion')
@@ -410,42 +445,41 @@ class ArchivoObligacionCamaraController extends Controller
                 'co.id_obligacion',
                 'co.fecha_inicio',
                 'co.fecha_presentacion',
-                'tp.descripcion as tiempo_desc',    // Consecutiva | Única vez
-                'tpr.descripcion as tipo_desc',     // Mensual | ...
+                'tp.descripcion as tiempo_desc',
+                'tpr.descripcion as tipo_desc',
                 'es.secuencial as est_codigo',
             ])
             ->where('co.id', $coId)
             ->first();
 
         abort_unless($co, 404, 'Asignación no encontrada');
+        $this->authorize('viewByCamaraId', [\App\Models\ArchivoObligacionCamara::class, $co->id_camara]);
 
-        // Alcance por cámara (reusa tu policy actual)
-        $this->authorize('viewByCamaraId', [ArchivoObligacionCamara::class, $co->id_camara]);
+        /** @var \App\Models\User $user */
+        $user = auth()->user();
 
-        // 2) Tomamos los períodos ya generados en obligaciones_cumplimientos (tras sync/alimentar)
-        $iniYear = "{$year}-01-01";
-        $finYear = "{$year}-12-31";
+        $canVer     = $user->can('Camaras - Archivos Obligaciones - Ver');
+        $canGuardar = $user->can('Camaras - Archivos Obligaciones - Guardar');
+        $canEliminar = $user->can('Camaras - Archivos Obligaciones - Eliminar');
 
+        // 2) Períodos existentes (OC) para el año
         $cumpl = DB::table('obligaciones_cumplimientos as oc')
             ->where('oc.origen', 'camara')
             ->where('oc.id_asignacion', $coId)
-            //->whereBetween('oc.periodo_inicio', [$iniYear, $finYear])
             ->whereYear('oc.periodo_inicio', $year)
             ->orderBy('oc.periodo_inicio')
             ->get();
 
-        // 3) Traer AOC por periodo_key (solo activos y con archivo)
+        // 3) AOC por periodo_key (trae TODO y decidimos en PHP si hay archivo)
         $aocRows = DB::table('archivos_obligaciones_camaras as aoc')
             ->where('aoc.id_camara', $co->id_camara)
             ->where('aoc.id_establecimiento', $co->id_establecimiento)
             ->where('aoc.id_obligacion', $co->id_obligacion)
-            ->where('aoc.estado', 1)
-            ->whereNotNull('aoc.ruta_archivo')
-            ->select('aoc.id', 'aoc.periodo_key')
+            ->select('aoc.id', 'aoc.periodo_key', 'aoc.estado', 'aoc.ruta_archivo', 'aoc.validado')
             ->get()
             ->keyBy('periodo_key');
 
-        // 4) Formateo label por tipo (M:2025-04 → “Abr 2025”, etc.)
+        // 4) Formateo de etiqueta por tipo
         $toLabel = function ($tipo, $key, $ini, $fin) {
             $tipo = strtoupper((string)$tipo);
             try {
@@ -453,30 +487,46 @@ class ArchivoObligacionCamaraController extends Controller
             } catch (\Throwable $e) {
                 $iniC = null;
             }
-            if ($tipo === 'MEN' && $iniC) return $iniC->translatedFormat('M Y');      // “abr 2025”
+            if ($tipo === 'MEN' && $iniC) return $iniC->translatedFormat('M Y');
             if ($tipo === 'BIM' && $iniC) return 'Bim ' . ceil($iniC->month / 2) . ' ' . $iniC->year;
             if ($tipo === 'TRI' && $iniC) return 'T' . ceil($iniC->month / 3) . ' ' . $iniC->year;
             if ($tipo === 'SEM' && $iniC) return 'H' . ($iniC->month <= 6 ? 1 : 2) . ' ' . $iniC->year;
             if ($tipo === 'ANU' && $iniC) return (string)$iniC->year;
             if ($tipo === 'UNI')         return 'Única vez';
-            // fallback: usa key
             return $key;
         };
 
+        // 5) Construcción de respuesta
         $rows = [];
         foreach ($cumpl as $c) {
             $aoc = $aocRows->get($c->periodo_key);
+
+            // "hay archivo" SOLO si estado=1 y ruta no vacía
+            $hasArchivo = $aoc && (int)$aoc->estado === 1 && !empty($aoc->ruta_archivo);
+
             $rows[] = [
                 'periodo_key' => $c->periodo_key,
                 'label'       => $toLabel($c->periodo_tipo, $c->periodo_key, $c->periodo_inicio, $c->periodo_fin),
-                'estado'      => $aoc ? 'con' : 'sin',
-                'aoc_id'      => $aoc->id ?? null,
+
+                // ahora binario 0/1 (no 'con'/'sin')
+                'estado'      => $hasArchivo ? 1 : 0,
+
+                // habilita Ver/Eliminar solo si hay archivo
+                'aoc_id'      => $hasArchivo ? (int)$aoc->id : null,
+
+                // extras útiles para UI
+                'validado'    => $hasArchivo ? (int)$aoc->validado : 0,
                 'ini'         => $c->periodo_inicio,
                 'fin'         => $c->periodo_fin,
                 'estado_calc' => $c->estado_calc,
             ];
         }
 
-        return response()->json($rows);
+        return response()->json([
+            'periodos'     => $rows,
+            'canVer'       => $canVer,
+            'canGuardar'   => $canGuardar,
+            'canEliminar'  => $canEliminar,
+        ]);
     }
 }

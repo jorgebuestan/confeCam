@@ -5,6 +5,14 @@
     Archivos de Obligaciones por Cámara
 @endsection
 
+@push('styles')
+    <style>
+        .swal2-container {
+            z-index: 2000 !important;
+        }
+    </style>
+@endpush
+
 @section('content')
     <meta name="csrf-token" content="{{ csrf_token() }}">
 
@@ -69,67 +77,12 @@
                                                     <th>Establecimiento</th>
                                                     <th>Entidad</th>
                                                     <th>Obligación</th>
-                                                    <th>Estado</th> {{-- Al día / Faltan archivos --}}
+                                                    <th>Estado</th>
                                                     <th>Acciones</th>
                                                 </tr>
                                             </thead>
-                                            <tbody>
-                                                @forelse($rows as $r)
-                                                    @php
-                                                        $codigo =
-                                                            $r->establecimiento_codigo !== null
-                                                                ? str_pad(
-                                                                    (string) $r->establecimiento_codigo,
-                                                                    3,
-                                                                    '0',
-                                                                    STR_PAD_LEFT,
-                                                                )
-                                                                : '—';
-                                                    @endphp
-                                                    <tr>
-                                                        <td>{{ $codigo }}</td>
-                                                        <td>{{ $r->entidad ?? '—' }}</td>
-                                                        <td>{{ $r->obligacion }}</td>
-                                                        <td>
-                                                            @php
-                                                                $isOk = (bool) $r->archivo_id;
-                                                            @endphp
-                                                            @if ($isOk)
-                                                                <span class="badge bg-success">Al día</span>
-                                                            @else
-                                                                <span class="badge bg-warning text-dark">Faltan
-                                                                    archivos</span>
-                                                            @endif
-                                                        </td>
-                                                        <td>
-                                                            <div class="btn-group btn-group-sm" role="group"
-                                                                aria-label="Acciones">
-                                                                <button class="btn btn-info btn-subir"
-                                                                    data-co="{{ $r->co_id }}"
-                                                                    data-camara="{{ $r->id_camara }}"
-                                                                    data-est="{{ $r->id_establecimiento }}"
-                                                                    data-oblig="{{ $r->id_obligacion }}">
-                                                                    Subir/Reemplazar
-                                                                </button>
-
-                                                                <button class="btn btn-success btn-ver"
-                                                                    data-co="{{ $r->co_id }}"
-                                                                    data-archivo="{{ $r->archivo_id }}"
-                                                                    {{ $r->archivo_id ? '' : 'disabled' }}>
-                                                                    Ver
-                                                                </button>
-
-                                                                <button class="btn btn-danger btn-eliminar"
-                                                                    data-co="{{ $r->co_id }}"
-                                                                    data-archivo="{{ $r->archivo_id }}"
-                                                                    {{ $r->archivo_id ? '' : 'disabled' }}>
-                                                                    Eliminar
-                                                                </button>
-                                                            </div>
-                                                        </td>
-                                                    </tr>
-                                                @empty
-                                                @endforelse
+                                            <tbody id="tabla-contenido">
+                                                {{-- Aquí se inyectan las filas vía AJAX desde tablaRows() --}}
                                             </tbody>
                                         </table>
                                     </div>
@@ -186,7 +139,6 @@
         </div>
     </div>
     <!-- Fin Modal de Períodos -->
-
 @endsection
 
 @push('scripts')
@@ -200,7 +152,7 @@
             const $cam = $('#camara');
             const URL_ROWS = $cam.data('url-rows') || "{{ route('camara.obligaciones.rows') }}";
             const URL_PERIODOS = "{{ route('camara.obligaciones.periodos') }}"; // GET ?co_id=&year=
-            const URL_GUARDAR = "{{ route('camara.obligaciones.guardar') }}"; // POST + periodo_key
+            const URL_GUARDAR = "{{ route('camara.obligaciones.guardar') }}"; // POST (+ periodo_key)
             const URL_VER_TPL = "{{ route('camara.obligaciones.ver', ['id' => '__ID__']) }}";
             const URL_ELIM_TPL = "{{ route('camara.obligaciones.eliminar', ['id' => '__ID__']) }}";
 
@@ -215,38 +167,14 @@
                 }
             });
 
-            function estadoBadge(estado) {
-                if (estado === 'al_dia') return '<span class="badge bg-success">Al día</span>';
-                if (estado === 'faltan') return '<span class="badge bg-warning text-dark">Faltan archivos</span>';
-                return '<span class="badge bg-secondary">—</span>';
-            }
-
-            // post-procesa las filas recibidas para pintar el badge en la 4ª columna
-            function pintarEstadoEnFilas($rows) {
-                $rows.each(function() {
-                    const $tr = $(this);
-                    const estado = ($tr.data('estado') || '').toString().trim(); // si backend ya lo manda
-                    const $tdEstado = $tr.children('td').eq(3);
-
-                    if (estado === 'al_dia' || estado === 'faltan') {
-                        $tdEstado.html(estadoBadge(estado));
-                    } else {
-                        // fallback: si texto anterior era "Con archivo" => Al día, si no => Faltan
-                        const raw = ($tdEstado.text() || '').toLowerCase();
-                        const alDia = raw.includes('con archivo') || raw.includes('al día') || raw.includes(
-                            'al dia');
-                        $tdEstado.html(estadoBadge(alDia ? 'al_dia' : 'faltan'));
-                    }
-                });
-                return $rows;
-            }
-
+            // Recarga las filas de la tabla según la cámara seleccionada
             function recargarTabla() {
                 const idCam = String($cam.val() ?? '').trim();
                 if (!idCam) {
-                    dt.clear().draw();
+                    $('#tabla-contenido').html('');
                     return;
                 }
+
                 $.ajax({
                     url: URL_ROWS,
                     method: 'GET',
@@ -254,8 +182,7 @@
                         id_camara: idCam
                     },
                     success: function(html) {
-                        const $rows = pintarEstadoEnFilas($(html));
-                        dt.clear().rows.add($rows).draw();
+                        $('#tabla-contenido').html(html);
                     },
                     error: function(xhr) {
                         let msg = 'No se pudo cargar la tabla.';
@@ -266,10 +193,11 @@
                             text: msg,
                             confirmButtonText: 'Aceptar'
                         });
-                        dt.clear().draw();
+                        $('#tabla-contenido').html('');
                     }
                 });
             }
+
 
             // ====== MODAL por períodos ======
             const $modal = $('#modalPeriodos');
@@ -292,23 +220,10 @@
                 const currentYear = (new Date()).getFullYear();
                 const baseYear = selectedYear || currentYear;
                 const years = new Set();
-
-                // Agregar los 5 años anteriores al año base (incluido el base)
-                for (let i = 0; i <= 5; i++) {
-                    years.add(baseYear - i);
-                }
-
-                // Si el año base es menor al actual, agregar años intermedios hasta el actual
-                if (baseYear < currentYear) {
-                    for (let y = baseYear + 1; y <= currentYear; y++) {
-                        years.add(y);
-                    }
-                }
-
-                // Convertir a array y ordenar de mayor a menor
+                for (let i = 0; i <= 5; i++) years.add(baseYear - i);
+                if (baseYear < currentYear)
+                    for (let y = baseYear + 1; y <= currentYear; y++) years.add(y);
                 const sortedYears = Array.from(years).sort((a, b) => b - a);
-
-                // Llenar el select
                 $modalYear.empty();
                 sortedYears.forEach(yy => {
                     $modalYear.append(
@@ -316,48 +231,67 @@
                 });
             }
 
-
+            // badge en el modal: ahora estado 0/1
             function badgePeriodo(estado) {
-                return (estado === 'con') ?
-                    '<span class="badge bg-success">Con Archivo</span>' :
+                return (parseInt(estado, 10) === 1) ?
+                    '<span class="badge bg-success">Con archivo</span>' :
                     '<span class="badge bg-warning text-dark">Sin archivo</span>';
             }
 
-            function renderPeriodos(rows) {
+            function renderPeriodos(rows, canVer, canGuardar, canEliminar) {
                 $modalBody.empty();
                 if (!rows || !rows.length) {
                     $modalBody.append('<tr><td colspan="3" class="text-center text-muted">Sin períodos</td></tr>');
                     return;
                 }
+
                 rows.forEach(r => {
-                    const btnUp =
-                        `<button class="btn btn-info btn-sm btn-modal-subir" data-periodo="${r.periodo_key}" data-aoc="${r.aoc_id||''}">Subir/Reemplazar</button>`;
-                    const btnVer = r.aoc_id ?
+                    // Subir solo si tiene permiso de guardar
+                    const btnUp = canGuardar ?
+                        `<button class="btn btn-info btn-sm btn-modal-subir" data-periodo="${r.periodo_key}" data-aoc="${r.aoc_id || ''}">Subir/Reemplazar</button>` :
+                        `<button class="btn btn-info btn-sm" disabled>Subir</button>`;
+
+                    // Ver solo si tiene archivo y permiso para ver
+                    const btnVer = r.aoc_id && canVer ?
                         `<button class="btn btn-success btn-sm btn-modal-ver" data-aoc="${r.aoc_id}">Ver</button>` :
                         `<button class="btn btn-success btn-sm" disabled>Ver</button>`;
-                    const btnDel = r.aoc_id ?
+
+                    // Eliminar solo si tiene archivo y permiso para eliminar
+                    const btnDel = r.aoc_id && canEliminar ?
                         `<button class="btn btn-danger btn-sm btn-modal-eliminar" data-aoc="${r.aoc_id}">Eliminar</button>` :
                         `<button class="btn btn-danger btn-sm" disabled>Eliminar</button>`;
+
                     $modalBody.append(`
-        <tr>
-          <td>${r.label}</td>
-          <td>${badgePeriodo(r.estado)}</td>
-          <td class="d-flex gap-2">${btnUp}${btnVer}${btnDel}</td>
-        </tr>
-      `);
+                                        <tr>
+                                            <td>${r.label}</td>
+                                            <td>${badgePeriodo(r.estado)}</td>
+                                            <td class="d-flex gap-2">${btnUp}${btnVer}${btnDel}</td>
+                                        </tr>
+                                    `);
                 });
             }
 
+
             async function loadPeriodos() {
                 if (!ctx.co) return;
+
                 try {
                     const res = await $.get(URL_PERIODOS, {
                         co_id: ctx.co,
                         year: $modalYear.val() || ctx.year
                     });
-                    renderPeriodos(res || []);
+
+                    // Desestructura respuesta y pásala correctamente a renderPeriodos
+                    const periodos = res.periodos || [];
+                    const canVer = !!res.canVer;
+                    const canGuardar = !!res.canGuardar;
+                    const canEliminar = !!res.canEliminar;
+
+                    renderPeriodos(periodos, canVer, canGuardar, canEliminar);
+
                 } catch {
-                    renderPeriodos([]);
+                    // En error, pasa valores por defecto
+                    renderPeriodos([], false, false, false);
                     Swal.fire({
                         icon: 'error',
                         title: 'No se pudo cargar períodos',
@@ -366,16 +300,18 @@
                 }
             }
 
-            // Abrir modal desde el botón “Subir/Reemplazar”
-            $('#dataTable').on('click', '.btn-subir', function(e) {
+
+            // === ABRIR MODAL desde el botón "Detalles" (nuevo botón único en la tabla) ===
+            $('#dataTable').on('click', '.btn-detalles', function(e) {
                 e.preventDefault();
                 e.stopPropagation();
-                const $tr = $(this).closest('tr');
 
+                const $tr = $(this).closest('tr');
                 ctx.co = $(this).data('co');
                 ctx.idCam = String($cam.val() ?? '').trim();
                 ctx.idEst = $(this).data('est');
                 ctx.idObl = $(this).data('oblig');
+
                 if (!ctx.co || !ctx.idCam || !ctx.idEst || !ctx.idObl) {
                     Swal.fire({
                         icon: 'info',
@@ -385,7 +321,7 @@
                     return;
                 }
 
-                // subtítulo (tomamos columnas: 0=Est,1=Ent,2=Obl)
+                // subtítulo (0=Establecimiento, 1=Entidad, 2=Obligación)
                 const est = $tr.children('td').eq(0).text().trim();
                 const ent = $tr.children('td').eq(1).text().trim();
                 const obl = $tr.children('td').eq(2).text().trim();
@@ -393,15 +329,13 @@
 
                 fillYears(ctx.year);
                 loadPeriodos();
-
                 new bootstrap.Modal(document.getElementById('modalPeriodos')).show();
             });
 
-            // (opcional) Abrir modal al hacer clic en toda la fila (menos botones)
+            // (opcional) abrir modal al clickear la fila completa (menos controles)
             $('#dataTable').on('click', 'tbody tr', function(e) {
-                if ($(e.target).closest('.btn-group,button,a,input,label').length)
-                    return; // ignora clicks en controles
-                const $btn = $(this).find('.btn-subir').first();
+                if ($(e.target).closest('.btn-group,button,a,input,label').length) return;
+                const $btn = $(this).find('.btn-detalles').first();
                 if ($btn.length) $btn.trigger('click');
             });
 
@@ -410,7 +344,7 @@
                 loadPeriodos();
             });
 
-            // subir/reemplazar en modal
+            // === Subir/Reemplazar dentro del modal ===
             $modalBody.on('click', '.btn-modal-subir', function() {
                 ctx.periodo_key = $(this).data('periodo');
                 ctx.aoc_id = $(this).data('aoc') || null;
@@ -428,11 +362,12 @@
                     });
                     return;
                 }
+
                 const fd = new FormData();
                 fd.append('id_camara', ctx.idCam);
                 fd.append('id_establecimiento', ctx.idEst);
                 fd.append('id_obligacion', ctx.idObl);
-                fd.append('periodo_key', ctx.periodo_key); // 🔑
+                fd.append('periodo_key', ctx.periodo_key); // 🔑 requerido
                 fd.append('archivo', f);
 
                 Swal.fire({
@@ -456,8 +391,8 @@
                             title: (res.message || 'Archivo guardado'),
                             confirmButtonText: 'Aceptar'
                         });
-                        loadPeriodos(); // refresca modal
-                        recargarTabla(); // refresca estado de la fila
+                        loadPeriodos();
+                        recargarTabla();
                     },
                     error: xhr => {
                         Swal.close();
@@ -477,7 +412,7 @@
                 });
             });
 
-            // ver / eliminar en modal
+            // === Ver / Eliminar dentro del modal ===
             $modalBody.on('click', '.btn-modal-ver', function() {
                 const id = $(this).data('aoc');
                 if (!id) return;
@@ -539,11 +474,11 @@
             // cámara → refrescar
             $cam.on('change', recargarTabla);
 
-            // carga inicial
+            // carga inicial si ya viene seleccionada
             if (String($cam.val() ?? '').trim()) recargarTabla();
 
-            // evita submit del form por clicks de botones
-            $('#dataTable').on('click', '.btn-subir, .btn-ver, .btn-eliminar', function(e) {
+            // higiene: evita submit del form por clicks
+            $('#dataTable').on('click', '.btn-detalles', function(e) {
                 e.preventDefault();
                 e.stopPropagation();
             });
