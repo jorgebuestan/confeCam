@@ -182,6 +182,39 @@
                 </li>
             @endcan
 
+
+            @can('Aplicación - Modulo - Ver')
+                <li>
+                    <details class="group">
+                        <summary
+                            class="flex items-center justify-between text-white hover:bg-gray-700 p-2 rounded-md cursor-pointer">
+                            <span class="flex items-center gap-3">
+                                <i class="fa fa-mobile" style="color:rgb(81, 200, 255);"></i>
+                                <span>Aplicación</span>
+                            </span>
+                            <i class="fas fa-chevron-down group-open:rotate-180 transition-transform"></i>
+                        </summary>
+                        <ul class="ml-4 mt-2 space-y-2">
+                            @can('Aplicación - Categorias - Ver')
+                                <li><a href="{{ route('admin.aplicacion_categorias') }}"
+                                        class="block text-gray-300 hover:text-white"><i class="fa fa-tags" style="color:rgb(81, 200, 255); margin-right: 0.5rem;"></i> Categorías</a>
+                                </li>
+                            @endcan
+                            @can('Aplicación - Negocios - Ver')
+                                <li><a href="{{ route('admin.aplicacion_negocios') }}"
+                                        class="block text-gray-300 hover:text-white"><i class="fa fa-briefcase" style="color:rgb(81, 200, 255); margin-right: 0.5rem;" class="mr-2"></i> Negocios</a>
+                                </li>
+                            @endcan
+                            @can('Aplicación - Noticias - Ver')
+                                <li><a href="{{ route('admin.aplicacion_noticias') }}"
+                                        class="block text-gray-300 hover:text-white"><i class="fa fa-newspaper" style="color:rgb(81, 200, 255); margin-right: 0.5rem;"></i> Noticias</a>
+                                </li>
+                            @endcan
+                        </ul>
+                    </details>
+                </li>
+            @endcan
+
         </ul>
     </nav>
 </aside>

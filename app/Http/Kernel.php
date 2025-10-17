@@ -67,6 +67,7 @@ class Kernel extends HttpKernel
         'throttle' => \Illuminate\Routing\Middleware\ThrottleRequests::class,
         'verified' => \Illuminate\Auth\Middleware\EnsureEmailIsVerified::class,
         'camara.context' => \App\Http\Middleware\SetCamaraContext::class,
+        'app.api' => \App\Http\Middleware\AppApiRequestLogger::class,
     ];
 
     protected $routeMiddleware = [

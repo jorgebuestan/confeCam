@@ -73,7 +73,7 @@
                         </div>
                     @endif
                 </main>
-                @if (session('success'))
+                @if (session('success') && ! $__env->hasSection('suppress_global_success'))
                     <div class="alert alert-success">
                         {{ session('success') }}
                     </div>

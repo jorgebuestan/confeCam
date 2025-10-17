@@ -31,6 +31,7 @@ use App\Http\Controllers\SolicitudSocioController;
 use App\Http\Controllers\SolicitudSocioArchivoController;
 use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\ObligacionesLegalesController;
+use App\Http\Controllers\AplicacionController;
 
 
 
@@ -726,6 +727,31 @@ Route::middleware(['auth', SetCurrentCamaraContext::class])->group(function () {
     Route::post('/administrador/check-obligacion', [ObligacionesController::class, 'checkObligacion'])->name('admin.check_obligacion');
     Route::post('/administrador/check-entidad', [EntidadesController::class, 'checkEntidad'])->name('admin.check_entidad');
     Route::post('/administrador/check-entidad-modificar', [EntidadesController::class, 'checkEntidadMod'])->name('admin.check_entidad_modificar');
+
+
+     /*---------------------------------------------------------
+                   
+                       MODULO APLICACIÓN
+
+    ----------------------------------------------------------*/
+
+
+    //Manejo de Negocios
+    Route::get('/administrador/aplicacion/negocios', [AplicacionController::class, 'negocios'])->middleware('auth')->name('admin.aplicacion_negocios');
+
+    //Manejo de Noticias
+    Route::get('/administrador/aplicacion/noticias', [AplicacionController::class, 'noticias'])->middleware('auth')->name('admin.aplicacion_noticias');
+    Route::post('/administrador/aplicacion/noticias', [AplicacionController::class, 'guardarNoticia'])->middleware('auth')->name('admin.aplicacion_noticias.store');
+    Route::put('/administrador/aplicacion/noticias/{noticia}', [AplicacionController::class, 'actualizarNoticia'])->middleware('auth')->name('admin.aplicacion_noticias.update');
+    Route::patch('/administrador/aplicacion/noticias/{noticia}/estado', [AplicacionController::class, 'cambiarEstadoNoticia'])->middleware('auth')->name('admin.aplicacion_noticias.estado');
+
+    //Manejo de Categorías
+    Route::get('/administrador/aplicacion/categorias', [AplicacionController::class, 'categorias'])->middleware('auth')->name('admin.aplicacion_categorias');
+    Route::post('/administrador/aplicacion/categorias', [AplicacionController::class, 'guardarCategoria'])->middleware('auth')->name('admin.aplicacion_categorias.store');
+    Route::patch('/administrador/aplicacion/categorias/{categoria}/estado', [AplicacionController::class, 'actualizarEstado'])
+        ->middleware('auth')
+        ->name('admin.aplicacion_categorias.estado');
+
 });
 
 require __DIR__ . '/auth.php';

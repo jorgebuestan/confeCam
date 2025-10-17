@@ -9,10 +9,12 @@ use App\Models\TipoIdentificacion;
 use App\Models\TipoPersona;
 use App\Models\TipoPersoneria;
 use App\Models\DatoTributarioSocio;
+use Illuminate\Support\Facades\Hash;
+use Laravel\Sanctum\HasApiTokens;
 
 class Socio extends Model
 {
-    use HasFactory, LogsActivity;
+    use HasApiTokens, HasFactory, LogsActivity;
     protected $table = 'socios';
     protected $fillable = [
         'logo',
@@ -24,6 +26,7 @@ class Socio extends Model
         'identificacion',
         'razon_social',
         'correo',
+        'password',
         'telefono',
         'cedula_representante_legal',
         'nombres_representante_legal',
@@ -36,6 +39,31 @@ class Socio extends Model
         'motivo_desafiliacion',
         'estado'
     ];
+
+    protected $hidden = [
+        'password',
+    ];
+
+    protected $casts = [
+        'fecha_ingreso' => 'date',
+        'fecha_registro_mercantil' => 'date',
+        'fecha_vencimiento_nombramiento' => 'date',
+        'fecha_desafiliacion' => 'date',
+    ];
+
+    public function setPasswordAttribute($value): void
+    {
+        if ($value === null || $value === '') {
+            $this->attributes['password'] = null;
+            return;
+        }
+
+        if (Hash::needsRehash($value)) {
+            $value = Hash::make($value);
+        }
+
+        $this->attributes['password'] = $value;
+    }
 
     public function tipo_identificacion()
     {
