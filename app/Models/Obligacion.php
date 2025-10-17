@@ -44,11 +44,11 @@ class Obligacion extends Model
 
     public function tieneAsignaciones(): bool
     {
-        return DB::table('entidades_obligaciones')->where('id_obligacion', $this->id)->exists();
+        return DB::table('entidades_obligaciones')->where('id_obligacion', $this->id)->where('estado', 1)->exists();
     }
 
     public function tieneArchivos(): bool
     {
-        return DB::table('archivos_obligaciones_camaras')->where('id_obligacion', $this->id)->exists();
+        return DB::table('archivos_obligaciones_camaras')->where('id_obligacion', $this->id)->where('estado', 1)->exists();
     }
 }
