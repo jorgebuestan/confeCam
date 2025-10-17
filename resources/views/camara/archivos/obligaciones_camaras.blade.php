@@ -47,23 +47,6 @@
                                         </select>
                                     </div>
 
-                                    <div class="mb-3">
-                                        <label for="archivo_nombre" class="form-label">Archivo seleccionado:</label>
-                                        <input type="text" id="archivo_nombre" class="form-control"
-                                            value="No se ha seleccionado ningún archivo" readonly>
-                                        {{-- input file oculto; lo abrimos desde el botón "Subir/Reemplazar" --}}
-                                        <input type="file" name="archivo" id="archivo" class="d-none"
-                                            accept=".pdf,.jpg,.jpeg,.png,.doc,.docx,.xls,.xlsx,.zip">
-                                    </div>
-
-                                    <div class="mb-3">
-                                        @can('Camaras - Archivos Obligaciones - Guardar')
-                                            <button type="button" class="btn btn-primary" id="btn-subir-archivo-obligacion"
-                                                disabled>
-                                                Guardar
-                                            </button>
-                                        @endcan
-                                    </div>
                                 </div>
                             </div>
 

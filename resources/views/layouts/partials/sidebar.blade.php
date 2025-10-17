@@ -75,7 +75,7 @@
                                         class="block text-gray-300 hover:text-white">
                                         📤 Obligaciones por Cámara</a></li>
                             @endcan
-                            @can('Camaras - Archivos Obligaciones - Ver')
+                            @can('Camaras - Archivos Obligaciones - Ver Tabla')
                                 <li><a href="{{ route('camara.obligaciones.index') }}"
                                         class="block text-gray-300 hover:text-white">
                                         📂 Archivos de Obligaciones por Cámara</a>

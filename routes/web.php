@@ -595,10 +595,6 @@ Route::middleware(['auth', SetCurrentCamaraContext::class])->group(function () {
         return redirect()->route('admin.obligaciones_legales.index', ['tab' => 'entidades']);
     })->name('admin.entidades.index');
 
-    // Vista principal anterior (se mantiene para no romper enlaces existentes)
-    // Route::get('/administrador/entidades', [EntidadesController::class, 'maestro_entidades'])
-    //     ->name('admin.entidades.index');
-
     // DataTable (filas)
     Route::get('/administrador/entidades/rows', [EntidadesController::class, 'obtener_listado_entidades'])
         ->name('admin.entidades.rows');
@@ -634,9 +630,9 @@ Route::middleware(['auth', SetCurrentCamaraContext::class])->group(function () {
 
 
     /*---------------------------------------------------------
-                   
-                 MODULO OBLIGACIONES LEGALES
-             SUBMODULO MANTENIMIENTO DE OBLIGACIONES
+
+                MODULO OBLIGACIONES LEGALES
+            SUBMODULO MANTENIMIENTO DE OBLIGACIONES
 
     ----------------------------------------------------------*/
 
@@ -673,7 +669,7 @@ Route::middleware(['auth', SetCurrentCamaraContext::class])->group(function () {
 
 
     /*---------------------------------------------------------
-                   
+                
                     MODULO OBLIGACIONES LEGALES
                 SUBMODULO OBLIGACIONES POR ENTIDAD
     ----------------------------------------------------------*/
@@ -694,8 +690,8 @@ Route::middleware(['auth', SetCurrentCamaraContext::class])->group(function () {
 
 
     /*---------------------------------------------------------
-                   
-                       MODULO REPORTES
+                
+                    MODULO REPORTES
 
     ----------------------------------------------------------*/
 

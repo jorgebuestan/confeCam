@@ -34,7 +34,7 @@ class RolesAndPermissionsSeeder extends Seeder
                     'Archivos Camaras' => ['Ver', 'Agregar', 'Eliminar'],
                     'Establecimientos' => ['Ver', 'Crear', 'Editar', 'Eliminar'],
                     'Obligaciones' => ['Ver', 'Crear', 'Editar', 'Eliminar'],
-                    'Archivos Obligaciones' => ['Ver', 'Guardar', 'Eliminar', 'Detalles'],
+                    'Archivos Obligaciones' => ['Ver', 'Guardar', 'Eliminar', 'Detalles', 'Ver Tabla'],
                 ],
 
                 'Socios' => [
