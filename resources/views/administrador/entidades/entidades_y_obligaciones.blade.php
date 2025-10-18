@@ -1402,38 +1402,71 @@
                 });
 
                 $.ajax({
-                    url: urlWithId(URL_ELIMINAR_BASE, entidadId),
-                    type: 'POST',
-                    data: {
-                        _token: CSRF,
-                        _method: 'DELETE'
-                    }
-                }).done(function() {
-                    Swal.fire({
+                        url: urlWithId(URL_ELIMINAR_BASE, entidadId),
+                        type: 'POST', // seguimos con method spoofing
+                        dataType: 'json', // <-- importante para tener xhr.responseJSON
+                        data: {
+                            _token: CSRF,
+                            _method: 'DELETE'
+                        }
+                    })
+                    .done(function(res) {
+                        const msg = (res && (res.message || res.success)) ||
+                            'Entidad eliminada correctamente.';
+                        Swal.fire({
                             icon: 'success',
                             title: 'Éxito',
-                            text: 'Registro eliminado correctamente.',
+                            text: msg,
                             confirmButtonText: 'Aceptar',
                             allowOutsideClick: false
-                        })
-                        .then(() => {
+                        }).then(() => {
                             tableEntidades.ajax.reload(null, false);
                             $(document).trigger('confecam.entidades.updated', {
                                 action: 'delete',
                                 id: entidadId
                             });
                         });
-                }).fail(function(xhr) {
-                    console.error(xhr.responseText);
-                    Swal.fire({
-                        icon: 'error',
-                        title: 'Error',
-                        text: 'Hubo un problema al eliminar el Registro.',
-                        confirmButtonText: 'Aceptar',
-                        allowOutsideClick: false
+                    })
+                    .fail(function(xhr) {
+                        console.error('DELETE entidad error:', xhr);
+
+                        // Mensaje del backend si viene
+                        const backendMsg = (xhr.responseJSON && (xhr.responseJSON.message || xhr
+                                .responseJSON.error)) ||
+                            (xhr.responseText || '').toString().trim();
+
+                        let friendlyMsg;
+                        switch (xhr.status) {
+                            case 409:
+                                friendlyMsg = backendMsg ||
+                                    'No se puede eliminar: la entidad tiene obligaciones asignadas.';
+                                break;
+                            case 404:
+                                friendlyMsg = backendMsg || 'Entidad no encontrada.';
+                                break;
+                            case 403:
+                                friendlyMsg = backendMsg || 'No tienes permisos para esta acción.';
+                                break;
+                            case 500:
+                                friendlyMsg = backendMsg ||
+                                    'Error interno del servidor al eliminar la entidad.';
+                                break;
+                            default:
+                                friendlyMsg = backendMsg ||
+                                    'Hubo un problema al eliminar el registro.';
+                                break;
+                        }
+
+                        Swal.fire({
+                            icon: 'error',
+                            title: 'Error',
+                            text: friendlyMsg,
+                            confirmButtonText: 'Aceptar',
+                            allowOutsideClick: false
+                        });
                     });
-                });
             });
+
 
             // ======== Cargas geográficas (Crear) ========
             $('#pais').on('change', function() {

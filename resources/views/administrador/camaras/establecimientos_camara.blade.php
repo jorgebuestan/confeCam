@@ -2906,7 +2906,9 @@
             $(document).on('click', '.delete-establecimiento', async function() {
                 const establecimientoId = $(this).data('id');
 
-                const result = await Swal.fire({
+                const {
+                    isConfirmed
+                } = await Swal.fire({
                     title: '¿Está seguro de que desea eliminar este registro?',
                     text: 'Esta acción no se puede deshacer.',
                     icon: 'warning',
@@ -2917,11 +2919,10 @@
                     cancelButtonText: 'Cancelar',
                     allowOutsideClick: false,
                 });
-
-                if (!result.isConfirmed) return;
+                if (!isConfirmed) return;
 
                 Swal.fire({
-                    title: 'Cargando',
+                    title: 'Eliminando',
                     text: 'Por favor espere',
                     icon: 'info',
                     allowOutsideClick: false,
@@ -2929,49 +2930,75 @@
                 });
 
                 $.ajax({
-                    url: deleteUrlTmpl.replace('__ID__', establecimientoId),
-                    type: 'DELETE',
-                    headers: {
-                        'X-CSRF-TOKEN': '{{ csrf_token() }}'
-                    },
-                    success: function(res) {
+                        url: deleteUrlTmpl.replace('__ID__', establecimientoId),
+                        type: 'DELETE',
+                        dataType: 'json',
+                        headers: {
+                            'X-CSRF-TOKEN': '{{ csrf_token() }}'
+                        }
+                    })
+                    .done(function(res) {
                         Swal.close();
+                        const msg = (res && (res.message || res.success)) ||
+                            'Registro eliminado correctamente.';
                         Swal.fire({
                             icon: 'success',
                             title: 'Éxito',
-                            text: res?.message ||
-                                'Registro eliminado correctamente.',
+                            text: msg,
                             confirmButtonText: 'Aceptar',
                             allowOutsideClick: false
-                        }).then(() => location.reload());
-                    },
-                    error: function(xhr) {
+                        }).then(() => {
+                            if (window.tableEstablecimientos?.ajax) {
+                                tableEstablecimientos.ajax.reload(null, false);
+                            } else {
+                                location.reload();
+                            }
+                        });
+                    })
+                    .fail(function(xhr) {
                         Swal.close();
+                        const backendMsg =
+                            (xhr.responseJSON && (xhr.responseJSON.message || xhr.responseJSON
+                                .error)) ||
+                            (xhr.responseText || '').toString().trim();
 
-                        // 403 de Policy
-                        if (xhr.status === 403) {
-                            let msg = 'No tiene permisos para eliminar este registro.';
-                            try {
-                                msg = JSON.parse(xhr.responseText)?.message || msg;
-                            } catch (_) {}
-                            Swal.fire({
-                                icon: 'error',
-                                title: 'Acceso denegado',
-                                text: msg
-                            });
-                            return;
+                        let friendlyMsg;
+                        switch (xhr.status) {
+                            case 409:
+                                friendlyMsg = backendMsg ||
+                                    'No se puede eliminar: el establecimiento tiene obligaciones asociadas.';
+                                break;
+                            case 404:
+                                friendlyMsg = backendMsg || 'Establecimiento no encontrado.';
+                                break;
+                            case 403:
+                                friendlyMsg = backendMsg ||
+                                    'No tiene permisos para eliminar este registro.';
+                                break;
+                            case 500:
+                                friendlyMsg = backendMsg ||
+                                    'Error interno del servidor al eliminar el registro.';
+                                break;
+                            default:
+                                friendlyMsg = backendMsg ||
+                                    'Hubo un problema al eliminar el registro.';
+                                break;
                         }
 
                         Swal.fire({
                             icon: 'error',
                             title: 'Error',
-                            text: 'Hubo un problema al eliminar el Registro.',
+                            text: friendlyMsg,
                             confirmButtonText: 'Aceptar',
                             allowOutsideClick: false
                         });
-                        console.error(xhr.responseText || xhr);
-                    }
-                });
+
+                        console.error('DELETE establecimiento error:', {
+                            status: xhr.status,
+                            backendMsg,
+                            xhr
+                        });
+                    });
             });
 
             $('#pais').change(function() {

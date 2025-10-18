@@ -215,7 +215,7 @@ class EntidadesController extends Controller
     public function eliminar_entidad($id)
     {
         // Bloqueo pesimista para evitar carreras
-        $entidad = \App\Models\Entidad::query()
+        $entidad = Entidad::query()
             ->whereKey($id)
             ->lockForUpdate()
             ->first();
@@ -227,16 +227,7 @@ class EntidadesController extends Controller
             ], 404);
         }
 
-        // Autorización (Policy solo valida permisos)
         $this->authorize('delete', $entidad);
-
-        // Idempotencia: ya “eliminada”
-        if ((int) ($entidad->estado ?? 1) === 0) {
-            return response()->json([
-                'success' => true,
-                'message' => 'La entidad ya se encuentra eliminada.'
-            ], 200);
-        }
 
         // Regla de negocio: no eliminar si tiene obligaciones asignadas
         if ($entidad->enUso()) {
@@ -249,7 +240,6 @@ class EntidadesController extends Controller
         try {
             DB::beginTransaction();
 
-            // Soft delete por flag
             $entidad->estado = 0;
             $entidad->save();
 
