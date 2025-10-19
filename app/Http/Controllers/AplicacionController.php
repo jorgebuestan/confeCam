@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\AppBanner;
 use App\Models\Camara;
 use App\Models\NegocioCategoria;
 use App\Models\Noticia;
@@ -15,6 +16,29 @@ class AplicacionController extends Controller
     public function negocios(): View
     {
         return view('administrador.aplicacion.negocios');
+    }
+
+    public function banners(Request $request): View
+    {
+        $selectedCamaraId = $this->resolveSelectedCamaraId($request);
+
+        $banners = AppBanner::with('camara')
+            ->where('is_active', true)
+            ->where('camara_id', $selectedCamaraId)
+            ->orderBy('orden')
+            ->orderByDesc('created_at')
+            ->get();
+
+        $camaras = Camara::query()
+            ->orderBy('razon_social')
+            ->get(['id', 'razon_social']);
+
+        return view('administrador.aplicacion.banners', [
+            'activeBanners' => $banners,
+            'totalBanners' => $banners->count(),
+            'camaras' => $camaras,
+            'selectedCamaraId' => $selectedCamaraId,
+        ]);
     }
 
     public function noticias(): View
@@ -55,6 +79,70 @@ class AplicacionController extends Controller
         $totalCategorias = $activeCategorias->count() + $inactiveCategorias->count();
 
         return view('administrador.aplicacion.categorias', compact('activeCategorias', 'inactiveCategorias', 'totalCategorias'));
+    }
+
+    public function guardarBanner(Request $request): RedirectResponse
+    {
+        $data = $this->validateBannerPayload($request);
+
+        $existing = AppBanner::query()
+            ->where('camara_id', $data['camara_id'])
+            ->where('orden', $data['orden'])
+            ->first();
+
+        if ($existing) {
+            $existing->update($data);
+
+            return redirect()
+                ->route('admin.aplicacion_banners', ['camara_id' => $data['camara_id']])
+                ->with('success', 'Banner actualizado correctamente (se reemplazó el mismo orden).');
+        }
+
+        AppBanner::create($data);
+
+        return redirect()
+            ->route('admin.aplicacion_banners', ['camara_id' => $data['camara_id']])
+            ->with('success', 'Banner creado correctamente.');
+    }
+
+    public function actualizarBanner(Request $request, AppBanner $banner): RedirectResponse
+    {
+        $data = $this->validateBannerPayload($request);
+
+        $conflictingBanner = AppBanner::query()
+            ->where('camara_id', $data['camara_id'])
+            ->where('orden', $data['orden'])
+            ->where('id', '!=', $banner->id)
+            ->first();
+
+        if ($conflictingBanner) {
+            $conflictingBanner->update(['is_active' => false]);
+        }
+
+        $banner->update($data);
+
+        return redirect()
+            ->route('admin.aplicacion_banners', ['camara_id' => $data['camara_id']])
+            ->with('success', 'Banner actualizado correctamente.');
+    }
+
+    public function cambiarEstadoBanner(Request $request, AppBanner $banner): RedirectResponse
+    {
+        $payload = $request->validate([
+            'is_active' => ['required', 'boolean'],
+        ]);
+
+        $banner->update([
+            'is_active' => (bool) $payload['is_active'],
+        ]);
+
+        $mensaje = $banner->is_active
+            ? 'Banner activado correctamente.'
+            : 'Banner desactivado correctamente.';
+
+        return redirect()
+            ->route('admin.aplicacion_banners', ['camara_id' => $banner->camara_id])
+            ->with('success', $mensaje);
     }
 
     public function guardarCategoria(Request $request): RedirectResponse
@@ -223,6 +311,46 @@ class AplicacionController extends Controller
         return redirect()
             ->route('admin.aplicacion_noticias')
             ->with('success', $mensaje);
+    }
+
+    protected function validateBannerPayload(Request $request): array
+    {
+        $validated = $request->validate([
+            'titulo' => ['required', 'string', 'max:255'],
+            'imagen_url' => ['required', 'string', 'max:2048'],
+            'orden' => ['required', 'integer', 'between:1,3'],
+            'is_active' => ['required', 'boolean'],
+            'camara_id' => ['required', 'integer', 'exists:camaras,id'],
+        ]);
+
+        return [
+            'titulo' => $validated['titulo'],
+            'imagen_url' => $validated['imagen_url'],
+            'orden' => (int) $validated['orden'],
+            'is_active' => $request->boolean('is_active'),
+            'camara_id' => $validated['camara_id'],
+        ];
+    }
+
+    protected function resolveSelectedCamaraId(Request $request): int
+    {
+        $sessionKey = 'app_banners.selected_camara_id';
+        $camaraId = $request->query('camara_id');
+
+        if ($camaraId !== null) {
+            $camaraId = (int) $camaraId;
+            session()->put($sessionKey, $camaraId);
+        } else {
+            $camaraId = (int) session()->get($sessionKey, 1);
+        }
+
+        $exists = Camara::whereKey($camaraId)->exists();
+        if (! $exists) {
+            $camaraId = Camara::query()->orderBy('id')->value('id') ?? 1;
+            session()->put($sessionKey, $camaraId);
+        }
+
+        return $camaraId;
     }
 
     protected function syncNoticiasCamaras(Noticia $noticia, bool $esGeneral, array $camaraIds): void

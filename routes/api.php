@@ -3,6 +3,7 @@
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Route;
 use App\Http\Controllers\Api\AuthController;
+use App\Http\Controllers\Api\BannerController;
 use App\Http\Controllers\Api\CategoriaController;
 use App\Http\Controllers\Api\NoticiaController;
 use App\Http\Controllers\SocioController;
@@ -20,6 +21,7 @@ use App\Http\Controllers\SocioController;
 
 Route::middleware('app.api')->post('/auth/login', [AuthController::class, 'login']);
 Route::middleware('app.api')->get('/noticias', [NoticiaController::class, 'index']);
+Route::middleware('app.api')->get('/banners', [BannerController::class, 'index']);
 
 Route::middleware(['app.api', 'auth:sanctum'])->group(function () {
     Route::get('/categorias', [CategoriaController::class, 'index']);

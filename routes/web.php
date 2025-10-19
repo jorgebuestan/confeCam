@@ -739,6 +739,10 @@ Route::middleware(['auth', SetCurrentCamaraContext::class])->group(function () {
 
     //Manejo de Negocios
     Route::get('/administrador/aplicacion/negocios', [AplicacionController::class, 'negocios'])->middleware('auth')->name('admin.aplicacion_negocios');
+    Route::get('/administrador/aplicacion/banners', [AplicacionController::class, 'banners'])->middleware('auth')->name('admin.aplicacion_banners');
+    Route::post('/administrador/aplicacion/banners', [AplicacionController::class, 'guardarBanner'])->middleware('auth')->name('admin.aplicacion_banners.store');
+    Route::put('/administrador/aplicacion/banners/{banner}', [AplicacionController::class, 'actualizarBanner'])->middleware('auth')->name('admin.aplicacion_banners.update');
+    Route::patch('/administrador/aplicacion/banners/{banner}/estado', [AplicacionController::class, 'cambiarEstadoBanner'])->middleware('auth')->name('admin.aplicacion_banners.estado');
 
     //Manejo de Noticias
     Route::get('/administrador/aplicacion/noticias', [AplicacionController::class, 'noticias'])->middleware('auth')->name('admin.aplicacion_noticias');
