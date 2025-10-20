@@ -11,6 +11,7 @@ use App\Models\Camara;
 use App\Models\CamaraObligacion;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
+use App\Services\ObligacionesCumplimientoService;
 
 
 
@@ -279,9 +280,10 @@ class ArchivoObligacionCamaraController extends Controller
 
         // 6) Upsert AOC por (camara, establecimiento, obligacion, periodo_key)
         $periodoKey = strtoupper($validated['periodo_key']); // normalizamos
-        $aoc = \App\Models\ArchivoObligacionCamara::where([
+        $aoc = ArchivoObligacionCamara::where([
             'id_camara'          => $validated['id_camara'],
             'id_establecimiento' => $validated['id_establecimiento'],
+            'id_entidad'         => $idEntidad,
             'id_obligacion'      => $validated['id_obligacion'],
             'periodo_key'        => $periodoKey,
         ])->first();
@@ -292,17 +294,15 @@ class ArchivoObligacionCamaraController extends Controller
                 Storage::disk('public')->delete($aoc->ruta_archivo);
             }
         } else {
-            $aoc = new \App\Models\ArchivoObligacionCamara();
+            $aoc = new ArchivoObligacionCamara();
             $aoc->id_camara          = $validated['id_camara'];
             $aoc->id_establecimiento = $validated['id_establecimiento'];
+            $aoc->id_entidad         = $idEntidad;
             $aoc->id_obligacion      = $validated['id_obligacion'];
             $aoc->periodo_key        = $periodoKey;
-            // Los campos de período (tipo/inicio/fin) ya deben existir por seeding/sync;
-            // si no, el service que llamamos más abajo se encarga de OC y tú ya tienes seeders para AOC.
         }
 
-        // 7) Completar y guardar AOC (no tocamos validado si ya tenía, salvo null → 0)
-        $aoc->id_entidad          = $idEntidad;
+        // 7) Completar y guardar AOC
         $aoc->ruta_archivo        = $path;
         $aoc->fecha_cumplimiento  = now();      // <- solicitado
         $aoc->subido_por          = $user->id;  // <- id del usuario
@@ -311,9 +311,9 @@ class ArchivoObligacionCamaraController extends Controller
         $aoc->estado              = 1;          // activo / con archivo
         $aoc->save();
 
-        // 8) Reflejar en OC SOLO ese período usando tu service (sin duplicar lógica)
+        // 8) Reflejar en OC SOLO ese período usando el service
         try {
-            app(\App\Services\ObligacionesCumplimientoService::class)
+            app(ObligacionesCumplimientoService::class)
                 ->alimentarDesdeArchivoCamaraPorPeriodoKey(
                     (int)$validated['id_camara'],
                     (int)$validated['id_establecimiento'],
@@ -436,7 +436,7 @@ class ArchivoObligacionCamaraController extends Controller
         $co = DB::table('camaras_obligaciones as co')
             ->join('obligaciones as o', 'o.id', '=', 'co.id_obligacion')
             ->join('tiempo_presentacion as tp', 'tp.id', '=', 'o.id_tiempo_presentacion')
-            ->join('tipo_presentacion as tpr', 'tpr.id', '=', 'o.id_tipo_presentacion')
+            ->leftJoin('tipo_presentacion as tpr', 'tpr.id', '=', 'o.id_tipo_presentacion')
             ->join('establecimientos as es', 'es.id', '=', 'co.id_establecimiento')
             ->select([
                 'co.id',
@@ -455,6 +455,9 @@ class ArchivoObligacionCamaraController extends Controller
         abort_unless($co, 404, 'Asignación no encontrada');
         $this->authorize('viewByCamaraId', [\App\Models\ArchivoObligacionCamara::class, $co->id_camara]);
 
+        $isUnicaVez = str_contains(mb_strtolower($co->tiempo_desc ?? ''), 'única')
+            || str_contains(mb_strtolower($co->tiempo_desc ?? ''), 'unica');
+
         /** @var \App\Models\User $user */
         $user = auth()->user();
 
@@ -466,7 +469,9 @@ class ArchivoObligacionCamaraController extends Controller
         $cumpl = DB::table('obligaciones_cumplimientos as oc')
             ->where('oc.origen', 'camara')
             ->where('oc.id_asignacion', $coId)
-            ->whereYear('oc.periodo_inicio', $year)
+            ->when(!$isUnicaVez, function ($q) use ($year) {
+                $q->whereYear('oc.periodo_inicio', $year);
+            })
             ->orderBy('oc.periodo_inicio')
             ->get();
 
@@ -520,6 +525,31 @@ class ArchivoObligacionCamaraController extends Controller
                 'fin'         => $c->periodo_fin,
                 'estado_calc' => $c->estado_calc,
             ];
+        }
+
+        // Este falckback es por si la obligación es "única vez" y no tiene OC creada
+        // (caso raro pero posible)
+        if ($isUnicaVez && $rows === []) {
+            // Buscar AOC manualmente
+            $aoc = DB::table('archivos_obligaciones_camaras')
+                ->where('id_camara', $co->id_camara)
+                ->where('id_establecimiento', $co->id_establecimiento)
+                ->where('id_obligacion', $co->id_obligacion)
+                ->where('periodo_key', 'U:UNICA')
+                ->first();
+
+            if ($aoc) {
+                $rows[] = [
+                    'periodo_key' => 'U:UNICA',
+                    'label'       => 'Única vez',
+                    'estado'      => ($aoc->estado == 1 && $aoc->ruta_archivo) ? 1 : 0,
+                    'aoc_id'      => $aoc->id ?? null,
+                    'validado'    => (int) ($aoc->validado ?? 0),
+                    'ini'         => $aoc->periodo_inicio ?? null,
+                    'fin'         => $aoc->periodo_fin ?? null,
+                    'estado_calc' => null,
+                ];
+            }
         }
 
         return response()->json([

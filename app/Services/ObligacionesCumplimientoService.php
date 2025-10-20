@@ -17,7 +17,7 @@ class ObligacionesCumplimientoService
         $row = DB::table('camaras_obligaciones as co')
             ->join('obligaciones as o', 'o.id', '=', 'co.id_obligacion')
             ->join('tiempo_presentacion as tp', 'tp.id', '=', 'o.id_tiempo_presentacion')
-            ->join('tipo_presentacion as tpr', 'tpr.id', '=', 'o.id_tipo_presentacion')
+            ->leftJoin('tipo_presentacion as tpr', 'tpr.id', '=', 'o.id_tipo_presentacion')
             ->where('co.estado', 1) // solo activas
             ->where('co.id_camara', $idCamara)
             ->where('co.id_establecimiento', $idEstablecimiento)
@@ -48,7 +48,7 @@ class ObligacionesCumplimientoService
         $row = DB::table('socios_obligaciones as so')
             ->join('obligaciones as o', 'o.id', '=', 'so.id_obligacion')
             ->join('tiempo_presentacion as tp', 'tp.id', '=', 'o.id_tiempo_presentacion')
-            ->join('tipo_presentacion as tpr', 'tpr.id', '=', 'o.id_tipo_presentacion')
+            ->leftJoin('tipo_presentacion as tpr', 'tpr.id', '=', 'o.id_tipo_presentacion')
             ->where('so.estado', 1) // solo activas
             ->where('so.id_socio', $idSocio)
             ->where('so.id_establecimiento', $idEstablecimientoSocio) // establecimientos_socios.id
@@ -672,7 +672,7 @@ class ObligacionesCumplimientoService
         $co = DB::table('camaras_obligaciones as a')
             ->join('obligaciones as o', 'o.id', '=', 'a.id_obligacion')
             ->join('tiempo_presentacion as tp', 'tp.id', '=', 'o.id_tiempo_presentacion')
-            ->join('tipo_presentacion as tpr', 'tpr.id', '=', 'o.id_tipo_presentacion')
+            ->leftJoin('tipo_presentacion as tpr', 'tpr.id', '=', 'o.id_tipo_presentacion')
             ->selectRaw("
             a.id,
             a.id_camara,
@@ -706,6 +706,7 @@ class ObligacionesCumplimientoService
             $keyAttrs = [
                 'id_camara'          => $co->id_camara,
                 'id_establecimiento' => $co->id_establecimiento,
+                'id_entidad'         => $co->id_entidad,
                 'id_obligacion'      => $co->id_obligacion,
                 'periodo_key'        => $key,
             ];
@@ -713,7 +714,6 @@ class ObligacionesCumplimientoService
             $exists = DB::table('archivos_obligaciones_camaras')->where($keyAttrs)->first();
             if (!$exists) {
                 DB::table('archivos_obligaciones_camaras')->insert($keyAttrs + [
-                    'id_entidad'         => $co->id_entidad,
                     'periodo_tipo'       => $tipo,
                     'periodo_inicio'     => $pIni->toDateString(),
                     'periodo_fin'        => $pFin->toDateString(),
@@ -730,7 +730,6 @@ class ObligacionesCumplimientoService
                 DB::table('archivos_obligaciones_camaras')
                     ->where($keyAttrs)
                     ->update([
-                        'id_entidad'     => $co->id_entidad,
                         'periodo_tipo'   => $tipo,
                         'periodo_inicio' => $pIni->toDateString(),
                         'periodo_fin'    => $pFin->toDateString(),
@@ -765,6 +764,7 @@ class ObligacionesCumplimientoService
             $keyAttrs = [
                 'id_camara'          => $co->id_camara,
                 'id_establecimiento' => $co->id_establecimiento,
+                'id_entidad'         => $co->id_entidad,
                 'id_obligacion'      => $co->id_obligacion,
                 'periodo_key'        => $key,
             ];
@@ -774,7 +774,6 @@ class ObligacionesCumplimientoService
             if (!$exists) {
                 // Insert placeholder
                 DB::table('archivos_obligaciones_camaras')->insert($keyAttrs + [
-                    'id_entidad'         => $co->id_entidad,
                     'periodo_tipo'       => $tipoCode,
                     'periodo_inicio'     => $ini->toDateString(),
                     'periodo_fin'        => $fin->toDateString(),
@@ -791,7 +790,6 @@ class ObligacionesCumplimientoService
                 DB::table('archivos_obligaciones_camaras')
                     ->where($keyAttrs)
                     ->update([
-                        'id_entidad'     => $co->id_entidad,
                         'periodo_tipo'   => $tipoCode,
                         'periodo_inicio' => $ini->toDateString(),
                         'periodo_fin'    => $fin->toDateString(),
@@ -832,7 +830,7 @@ class ObligacionesCumplimientoService
         $co = DB::table('camaras_obligaciones as a')
             ->join('obligaciones as o', 'o.id', '=', 'a.id_obligacion')
             ->join('tiempo_presentacion as tp', 'tp.id', '=', 'o.id_tiempo_presentacion')
-            ->join('tipo_presentacion as tpr', 'tpr.id', '=', 'o.id_tipo_presentacion')
+            ->leftJoin('tipo_presentacion as tpr', 'tpr.id', '=', 'o.id_tipo_presentacion')
             ->selectRaw("
             a.id,
             a.id_camara,
@@ -862,6 +860,7 @@ class ObligacionesCumplimientoService
             $keyAttrs = [
                 'id_camara'          => $co->id_camara,
                 'id_establecimiento' => $co->id_establecimiento,
+                'id_entidad'         => $co->id_entidad,
                 'id_obligacion'      => $co->id_obligacion,
                 'periodo_key'        => $key,
             ];
@@ -869,7 +868,6 @@ class ObligacionesCumplimientoService
             $exists = DB::table('archivos_obligaciones_camaras')->where($keyAttrs)->first();
             if (!$exists) {
                 DB::table('archivos_obligaciones_camaras')->insert($keyAttrs + [
-                    'id_entidad'     => $co->id_entidad,
                     'periodo_tipo'   => 'UNI',
                     'periodo_inicio' => $pIni->toDateString(),
                     'periodo_fin'    => $pFin->toDateString(),
@@ -885,7 +883,6 @@ class ObligacionesCumplimientoService
                 DB::table('archivos_obligaciones_camaras')
                     ->where($keyAttrs)
                     ->update([
-                        'id_entidad'     => $co->id_entidad,
                         'periodo_tipo'   => 'UNI',
                         'periodo_inicio' => $pIni->toDateString(),
                         'periodo_fin'    => $pFin->toDateString(),
@@ -915,6 +912,7 @@ class ObligacionesCumplimientoService
             $keyAttrs = [
                 'id_camara'          => $co->id_camara,
                 'id_establecimiento' => $co->id_establecimiento,
+                'id_entidad'         => $co->id_entidad,
                 'id_obligacion'      => $co->id_obligacion,
                 'periodo_key'        => $key,
             ];
@@ -923,7 +921,6 @@ class ObligacionesCumplimientoService
 
             if (!$exists) {
                 DB::table('archivos_obligaciones_camaras')->insert($keyAttrs + [
-                    'id_entidad'     => $co->id_entidad,
                     'periodo_tipo'   => $tipoCode,
                     'periodo_inicio' => $ini->toDateString(),
                     'periodo_fin'    => $fin->toDateString(),
@@ -939,7 +936,6 @@ class ObligacionesCumplimientoService
                 DB::table('archivos_obligaciones_camaras')
                     ->where($keyAttrs)
                     ->update([
-                        'id_entidad'     => $co->id_entidad,
                         'periodo_tipo'   => $tipoCode,
                         'periodo_inicio' => $ini->toDateString(),
                         'periodo_fin'    => $fin->toDateString(),

@@ -189,7 +189,6 @@ class EstablecimientoCamaraObligacionController extends Controller
     {
         /** @var \App\Models\User $user */
         $user = $request->user();
-
         $canVerTodas = $user->hasRole('Superadministrador') || $user->can('Camaras - Modulo - Ver Todas');
 
         // 1) Validación
@@ -227,11 +226,10 @@ class EstablecimientoCamaraObligacionController extends Controller
         // 3) Policy (alcance por cámara)
         $this->authorize('create', [CamaraObligacion::class, $camaraId]);
 
-        // 4) El establecimiento debe pertenecer a la cámara
+        // 4) Verificar que el establecimiento pertenezca a la cámara
         $establecimientoPertenece = Establecimiento::where('id', $data['id_establecimiento'])
             ->where('id_camara', $camaraId)
             ->exists();
-
         if (!$establecimientoPertenece) {
             return response()->json(['message' => 'El establecimiento no pertenece a la cámara seleccionada.'], 422);
         }
@@ -240,31 +238,50 @@ class EstablecimientoCamaraObligacionController extends Controller
         $data['fecha_inicio'] = !empty($data['fecha_inicio'])
             ? Carbon::createFromFormat('d/m/Y', $data['fecha_inicio'])->format('Y-m-d')
             : null;
-
         $data['fecha_presentacion'] = !empty($data['fecha_presentacion'])
             ? Carbon::createFromFormat('d/m/Y', $data['fecha_presentacion'])->format('Y-m-d')
             : null;
-
         $data['estado'] = 1;
 
         try {
             DB::beginTransaction();
 
-            // 6) Crear o reactivar asignación (idempotente)
-            $co = CamaraObligacion::where([
+            // 6) Verificar duplicados: ACTIVO o INACTIVO
+            $coActivo = CamaraObligacion::where([
                 'id_camara'          => $camaraId,
                 'id_establecimiento' => $data['id_establecimiento'],
                 'id_entidad'         => $data['id_entidad'],
                 'id_obligacion'      => $data['id_obligacion'],
+                'estado'             => 1,
             ])->first();
 
-            if ($co) {
-                $co->update([
+            if ($coActivo) {
+                // Si ya existe una obligación activa: bloquear creación
+                DB::rollBack();
+                return response()->json([
+                    'message' => 'Ya existe una obligación activa con la misma combinación (Cámara, Establecimiento, Entidad, Obligación).'
+                ], 422);
+            }
+
+            // Buscar alguna inactiva (estado=0) para reactivar
+            $coInactiva = CamaraObligacion::where([
+                'id_camara'          => $camaraId,
+                'id_establecimiento' => $data['id_establecimiento'],
+                'id_entidad'         => $data['id_entidad'],
+                'id_obligacion'      => $data['id_obligacion'],
+                'estado'             => 0,
+            ])->orderByDesc('updated_at')->first();
+
+            if ($coInactiva) {
+                // Reactivamos la más reciente inactiva
+                $coInactiva->update([
                     'fecha_inicio'       => $data['fecha_inicio'],
                     'fecha_presentacion' => $data['fecha_presentacion'],
                     'estado'             => 1,
                 ]);
+                $co = $coInactiva;
             } else {
+                // Crear nueva si no existía ni activa ni inactiva
                 $co = CamaraObligacion::create([
                     'id_camara'          => $camaraId,
                     'id_establecimiento' => $data['id_establecimiento'],
@@ -276,34 +293,33 @@ class EstablecimientoCamaraObligacionController extends Controller
                 ]);
             }
 
-            // 7) Sembrar / sincronizar períodos en OC + AOC (sin DB::raw en valores)
+            // 7) Generar o sincronizar períodos en OC y AOC
             /** @var \App\Services\ObligacionesCumplimientoService $svc */
             $svc = app(ObligacionesCumplimientoService::class);
 
             if ($co->wasRecentlyCreated) {
-                // Alta: genera AOC (placeholders por periodo) y OC espejo desde la asignación
                 $svc->seedAOCyOCDesdeAsignacionCamara((int)$co->id);
             } else {
-                // Reactivación / cambio de fechas: sincroniza ambos lados con el nuevo inicio
                 $svc->syncAOCyOCPorCambioFechaInicioCamara((int)$co->id);
             }
 
             DB::commit();
             return response()->json([
                 'message' => $co->wasRecentlyCreated
-                    ? 'Obligación registrada y períodos generados correctamente'
-                    : 'Obligación actualizada y períodos sincronizados correctamente'
+                    ? 'Obligación registrada y períodos generados correctamente.'
+                    : 'Obligación reactivada y períodos sincronizados correctamente.'
             ], $co->wasRecentlyCreated ? 201 : 200);
         } catch (QueryException $e) {
             DB::rollBack();
             Log::error("DB error registrar_obligacion_establecimiento: " . $e->getMessage());
-            return response()->json(['message' => 'Error en la base de datos'], 500);
+            return response()->json(['message' => 'Error en la base de datos.'], 500);
         } catch (\Throwable $th) {
             DB::rollBack();
             Log::error("Error registrar_obligacion_establecimiento: " . $th->getMessage());
-            return response()->json(['message' => 'Error al registrar la obligación'], 500);
+            return response()->json(['message' => 'Error al registrar la obligación.'], 500);
         }
     }
+
 
 
     // 1) Establecimientos por cámara (para el <select>)

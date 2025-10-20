@@ -887,22 +887,42 @@
                             });
                         })
                         .fail(function(res) {
+                            console.error(res.responseText);
+
+                            let mensaje = "Ocurrió un error al registrar la obligación.";
+
+                            // Extraer mensaje si Laravel lo envió
+                            if (res.responseJSON && res.responseJSON.message) {
+                                mensaje = res.responseJSON.message;
+                            }
+
                             if (res.status === 400 || res.status === 422) {
-                                let errors = res.responseJSON.errors;
-                                let errorMessages = Object.values(errors).flat().join("\n");
-                                Swal.fire({
-                                    target: document.getElementById("ModalObligacion"),
-                                    icon: "error",
-                                    title: "Error de validación",
-                                    text: errorMessages,
-                                    confirmButtonText: "Aceptar",
-                                });
+                                // Si hay errores de validación detallados
+                                if (res.responseJSON && res.responseJSON.errors) {
+                                    let errors = res.responseJSON.errors;
+                                    let errorMessages = Object.values(errors).flat().join("\n");
+                                    Swal.fire({
+                                        target: document.getElementById("ModalObligacion"),
+                                        icon: "error",
+                                        title: "Error de validación",
+                                        text: errorMessages,
+                                        confirmButtonText: "Aceptar",
+                                    });
+                                } else {
+                                    Swal.fire({
+                                        target: document.getElementById("ModalObligacion"),
+                                        icon: "warning",
+                                        title: "Aviso",
+                                        text: mensaje,
+                                        confirmButtonText: "Aceptar",
+                                    });
+                                }
                             } else if (res.status === 409) {
                                 Swal.fire({
                                     target: document.getElementById("ModalObligacion"),
                                     icon: "error",
-                                    title: "Error",
-                                    text: res.responseJSON.message,
+                                    title: "Conflicto",
+                                    text: mensaje,
                                     confirmButtonText: "Aceptar",
                                 });
                             } else {
@@ -910,11 +930,10 @@
                                     target: document.getElementById("ModalObligacion"),
                                     icon: "error",
                                     title: "Error inesperado",
-                                    text: "Ocurrió un error al registrar la obligación.",
+                                    text: mensaje,
                                     confirmButtonText: "Aceptar",
                                 });
                             }
-                            console.error(res.responseText);
                         });
                 }
             });
@@ -1229,8 +1248,7 @@
 
                 // Último update o defaults
                 const lastItem = camaraLogUpdate.length ?
-                    camaraLogUpdate[camaraLogUpdate.length - 1] :
-                    {
+                    camaraLogUpdate[camaraLogUpdate.length - 1] : {
                         created_at: null,
                         user: {
                             name: 'N/A'
