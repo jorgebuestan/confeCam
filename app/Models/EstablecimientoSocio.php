@@ -5,11 +5,12 @@ namespace App\Models;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use App\Traits\LogsActivity;
+use Illuminate\Support\Facades\DB;
 
 class EstablecimientoSocio extends Model
 {
     use HasFactory, LogsActivity;
-    protected $table = 'establecimientos_socios'; 
+    protected $table = 'establecimientos_socios';
     protected $fillable = [
         'secuencial',
         'nombre_comercial',
@@ -36,5 +37,18 @@ class EstablecimientoSocio extends Model
         'telefono_contacto',
         'email_contacto',
         'estado'
-    ]; 
+    ];
+
+    public function enUso(): bool
+    {
+        return $this->tieneObligacionesAsignadas();
+    }
+
+    public function tieneObligacionesAsignadas(): bool
+    {
+        return DB::table('socios_obligaciones')
+            ->where('id_establecimiento', $this->id)
+            ->where('estado', 1)
+            ->exists();
+    }
 }
