@@ -362,7 +362,7 @@ class ArchivoObligacionCamaraController extends Controller
             ? response()->file($fullPath, ['Content-Disposition' => 'inline; filename="' . $filename . '"'])
             : response()->download($fullPath, $filename);
 
-        // 👇 anti-caché + validadores
+        // anti-caché + validadores
         $mtime = @filemtime($fullPath) ?: time();
         $response->headers->set('Cache-Control', 'no-store, no-cache, must-revalidate, max-age=0');
         $response->headers->set('Pragma', 'no-cache');

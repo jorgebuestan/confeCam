@@ -118,7 +118,7 @@
                                 <li><a href="{{ route('admin.obligaciones_establecimientos_socio') }}"
                                         class="block text-gray-300 hover:text-white">🗃️ Obligaciones por Socios</a></li>
                             @endcan
-                            @can('Socios - Archivos Obligaciones - Ver')
+                            @can('Socios - Archivos Obligaciones - Ver Tabla')
                                 <li><a href="{{ route('socio.obligaciones.index') }}"
                                         class="block text-gray-300 hover:text-white"> 📑 Archivos de Obligaciones por Socios</a>
                                 </li>

@@ -195,9 +195,9 @@ Route::middleware(['auth', SetCurrentCamaraContext::class])->group(function () {
 
 
     /*----------------------------------------------------
-             MODULO CAMARAS - SUBMODULO MANTENIMIENTO
+            MODULO CAMARAS - SUBMODULO MANTENIMIENTO
                     MANEJO DE DOCUMENTOS DE CAMARA
-         ----------------------------------------------------*/
+        ----------------------------------------------------*/
 
     Route::get('/administrador/camara/{camara}/documentos', [DocumentoCamaraController::class, 'index'])->name('admin.camara.documentos');
     Route::get('/administrador/camara/documentos/{id}', [DocumentoCamaraController::class, 'documentos_camara'])->name('admin.documentos_camara');
@@ -214,8 +214,8 @@ Route::middleware(['auth', SetCurrentCamaraContext::class])->group(function () {
 
 
     /*----------------------------------------------------
-             MODULO CAMARAS - SUBMODULO ESTABLECIMIENTOS
-       ----------------------------------------------------*/
+            MODULO CAMARAS - SUBMODULO ESTABLECIMIENTOS
+    ----------------------------------------------------*/
 
 
     //Maestro de Establecimientos de Camara
@@ -265,9 +265,9 @@ Route::middleware(['auth', SetCurrentCamaraContext::class])->group(function () {
 
 
     /*----------------------------------------------------
-             MODULO CAMARAS - ARCHIVO DE OBLIGACIONES
+            MODULO CAMARAS - ARCHIVO DE OBLIGACIONES
                 POR CAMARA
-       ----------------------------------------------------*/
+    ----------------------------------------------------*/
 
     //Vista principal
     Route::get('/camara/archivos/obligaciones', [ArchivoObligacionCamaraController::class, 'index'])
@@ -327,8 +327,8 @@ Route::middleware(['auth', SetCurrentCamaraContext::class])->group(function () {
 
     /*----------------------------------------------------
                         MODULO SOCIOS 
-               - MANEJO DE DOCUMENTOS POR SOCIO
-       ----------------------------------------------------*/
+            - MANEJO DE DOCUMENTOS POR SOCIO
+    ----------------------------------------------------*/
 
     //Para manejo de Documentos por Socio
     Route::get('/administrador/socio/documentos/{id}', [DocumentoSocioController::class, 'documentos_socio'])->name('admin.documentos_socio');
@@ -344,9 +344,9 @@ Route::middleware(['auth', SetCurrentCamaraContext::class])->group(function () {
 
 
     /*----------------------------------------------------
-                      MODULO SOCIOS  
-                 - SUBMODULO SOLICITUDES
-       ----------------------------------------------------*/
+                    MODULO SOCIOS  
+                - SUBMODULO SOLICITUDES
+    ----------------------------------------------------*/
 
     // Vista principal (Blade)
     Route::get('administrador/solicitudes-socios', [SolicitudSocioController::class, 'index'])
@@ -385,9 +385,9 @@ Route::middleware(['auth', SetCurrentCamaraContext::class])->group(function () {
 
     /*----------------------------------------------------
                         MODULO SOCIOS 
-                  - SUBMODULO SOLICITUDES
-             Manejo de Archivos de solicitudes 
-              (listar / subir / eliminar)
+                - SUBMODULO SOLICITUDES
+            Manejo de Archivos de solicitudes 
+                (listar / subir / eliminar)
     ------------------------------------------------------*/
 
     // Listar archivos de una solicitud
@@ -413,8 +413,8 @@ Route::middleware(['auth', SetCurrentCamaraContext::class])->group(function () {
 
     /*---------------------------------------------------------
 
-                           MODULO SOCIOS 
-                 - SUBMODULO ESTABLECIMIENTOS DE SOCIOS
+                        MODULO SOCIOS 
+                - SUBMODULO ESTABLECIMIENTOS DE SOCIOS
             
         ----------------------------------------------------------*/
 
@@ -444,19 +444,10 @@ Route::middleware(['auth', SetCurrentCamaraContext::class])->group(function () {
 
     /*---------------------------------------------------------
 
-                          MODULO SOCIOS 
-                 - SUBMODULO ADHERENTES DE SOCIOS
+                        MODULO SOCIOS 
+                - SUBMODULO ADHERENTES DE SOCIOS
             
     ----------------------------------------------------------*/
-
-    //Maestro de Adherentes de Socios
-    // Route::get('/administrador/adherentes_socio', [AdherenteController::class, 'adherentes_socio'])->name('admin.adherentes_socio');
-    // Route::get('/administrador/adherentes_socio/index', [AdherenteController::class, 'index'])->name('admin.obtener_listado_adherentes_socio');
-    // Route::post('/administrador/adherente_socio/registrar_adherente_socio', [AdherenteController::class, 'store'])->name('admin.registrar_adherente_socio');
-    // Route::post('/administrador/adherente_socio/modificar', [AdherenteController::class, 'update'])->name('admin.modificar_adherente_socio');
-    // Route::post('/administrador/adherente_socio/reafiliar_adherente', [AdherenteController::class, 'reafiliarAdherente'])->name('admin.reafiliar_adherente_socio');
-    // Route::post('/administrador/adherente_socio/eliminar/{id}', [AdherenteController::class, 'eliminarAdherente'])->name('admin.eliminar_adherente_socio');
-
 
     // Vista principal
     Route::get('/administrador/adherentes_socio', [AdherenteController::class, 'adherentes_socio'])
@@ -496,8 +487,8 @@ Route::middleware(['auth', SetCurrentCamaraContext::class])->group(function () {
 
     /*---------------------------------------------------------
 
-                          MODULO SOCIOS 
-               - SUBMODULO OBLIGACIONES DE SOCIOS
+                        MODULO SOCIOS 
+            - SUBMODULO OBLIGACIONES DE SOCIOS
             
     ----------------------------------------------------------*/
 
@@ -706,18 +697,12 @@ Route::middleware(['auth', SetCurrentCamaraContext::class])->group(function () {
 
 
     //Maestro de Obligaciones de Socios
-    Route::get('/administrador/obligaciones_socio', [SocioObligacionController::class, 'obligaciones_socio'])->name('admin.obligaciones_socio');
-    Route::get('/administrador/obligaciones_socio/index', [SocioObligacionController::class, 'index'])->name('admin.obtener_listado_obligaciones_socio');
-    Route::post('/administrador/obligacion_socio/registrar_obligacion_socio', [SocioObligacionController::class, 'store'])->name('admin.registrar_obligacion_socio');
-    Route::post('/administrador/obligacion_socio/modificar', [SocioObligacionController::class, 'update'])->name('admin.modificar_obligacion_socio');
-    Route::post('/administrador/obligacion_socio/eliminar/{id}', [SocioObligacionController::class, 'eliminarObligacionSocio'])->name('admin.eliminar_obligacion_socio');
-    Route::get('/administrador/obligaciones_socio/entidades', [SocioObligacionController::class, 'getEntidadesObligaciones'])->name('admin.obtener_entidades');
-
-
-
-
-
-
+    // Route::get('/administrador/obligaciones_socio', [SocioObligacionController::class, 'obligaciones_socio'])->name('admin.obligaciones_socio');
+    // Route::get('/administrador/obligaciones_socio/index', [SocioObligacionController::class, 'index'])->name('admin.obtener_listado_obligaciones_socio');
+    // Route::post('/administrador/obligacion_socio/registrar_obligacion_socio', [SocioObligacionController::class, 'store'])->name('admin.registrar_obligacion_socio');
+    // Route::post('/administrador/obligacion_socio/modificar', [SocioObligacionController::class, 'update'])->name('admin.modificar_obligacion_socio');
+    // Route::post('/administrador/obligacion_socio/eliminar/{id}', [SocioObligacionController::class, 'eliminarObligacionSocio'])->name('admin.eliminar_obligacion_socio');
+    // Route::get('/administrador/obligaciones_socio/entidades', [SocioObligacionController::class, 'getEntidadesObligaciones'])->name('admin.obtener_entidades');
 
 
 
@@ -729,9 +714,9 @@ Route::middleware(['auth', SetCurrentCamaraContext::class])->group(function () {
     Route::post('/administrador/check-entidad-modificar', [EntidadesController::class, 'checkEntidadMod'])->name('admin.check_entidad_modificar');
 
 
-     /*---------------------------------------------------------
-                   
-                       MODULO APLICACIÓN
+    /*---------------------------------------------------------
+                
+                    MODULO APLICACIÓN
 
     ----------------------------------------------------------*/
 
