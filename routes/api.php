@@ -25,7 +25,11 @@ Route::middleware('app.api')->get('/banners', [BannerController::class, 'index']
 
 Route::middleware(['app.api', 'auth:sanctum'])->group(function () {
     Route::get('/categorias', [CategoriaController::class, 'index']);
+    Route::get('/negocios/activos', [\App\Http\Controllers\Api\NegocioController::class, 'activos']);
+    Route::get('/sucursales/{sucursal}/beneficios', [\App\Http\Controllers\Api\BeneficioController::class, 'porSucursal']);
 });
+
+
 
 
 Route::middleware('auth:sanctum')->group(function () {
@@ -37,3 +41,5 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::post('/formulario-solicitud-ingreso', [SocioController::class, 'formulario_ingreso']);
     Route::post('/estado-solicitud', [SocioController::class, 'estado_solicitud']);
 });
+
+

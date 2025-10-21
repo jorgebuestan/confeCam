@@ -4,18 +4,320 @@ namespace App\Http\Controllers;
 
 use App\Models\AppBanner;
 use App\Models\Camara;
+use App\Models\Negocio;
 use App\Models\NegocioCategoria;
 use App\Models\Noticia;
+use App\Models\Sucursal;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
-use Illuminate\View\View;
+use Illuminate\Support\Arr;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\Validator;
+use Illuminate\Validation\Rule;
+use Illuminate\View\View;
 
 class AplicacionController extends Controller
 {
-    public function negocios(): View
+    public function negocios(Request $request): View
     {
-        return view('administrador.aplicacion.negocios');
+        $q = trim((string) $request->query('q', ''));
+
+        $base = Negocio::query()
+            ->with('categoria:id,name')
+            ->withCount('sucursales')
+            ->orderByDesc('created_at');
+
+        if ($q !== '') {
+            $base->where('nombre', 'like', "%{$q}%");
+        }
+
+        // activos (paginador estándar `page`)
+        $activeNegocios = (clone $base)
+            ->where('activo', true)
+            ->paginate(12)->withQueryString();
+
+        // inactivos (paginador independiente `inactivos_page`)
+        $inactiveNegocios = (clone $base)
+            ->where('activo', false)
+            ->paginate(12, ['*'], 'inactivos_page')->withQueryString();
+
+        $categorias = NegocioCategoria::query()
+            ->where('is_active', true)
+            ->orderBy('name')
+            ->get(['id', 'name', 'icon']);
+
+        $totalNegocios = Negocio::query()
+            ->when($q !== '', fn ($query) => $query->where('nombre', 'like', "%{$q}%"))
+            ->count();
+
+        return view('administrador.aplicacion.negocios', [
+            'activeNegocios' => $activeNegocios,
+            'inactiveNegocios' => $inactiveNegocios,
+            'categorias' => $categorias,
+            'totalNegocios' => $totalNegocios,
+            'q' => $q,
+        ]);
+    }
+
+    public function guardarNegocio(Request $request): RedirectResponse
+    {
+        $payload = $this->validateNegocioPayload($request);
+
+        $negocio = Negocio::create([
+            'categoria_id' => (int) $payload['categoria_id'],
+            'nombre' => trim($payload['nombre']),
+            'descripcion' => $payload['descripcion'] ?? null,
+            'imagen_principal' => filled($payload['imagen_principal'] ?? null) ? trim($payload['imagen_principal']) : null,
+            'telefono_contacto' => filled($payload['telefono_contacto'] ?? null) ? trim($payload['telefono_contacto']) : null,
+            'logo_url' => trim($payload['logo_url']),
+            'redes' => collect($payload['redes'] ?? [])
+                ->map(fn ($valor) => is_string($valor) ? trim($valor) : $valor)
+                ->filter(fn ($valor) => filled($valor))
+                ->all(),
+            'activo' => $this->toBoolean($payload['activo'] ?? null, true),
+        ]);
+
+        return redirect()
+            ->route('admin.aplicacion_negocios')
+            ->with('success', 'Negocio creado correctamente. Ahora puedes gestionar sus sucursales desde el listado.');
+    }
+
+    public function sucursales(Negocio $negocio): View
+    {
+        $negocio->load('categoria:id,name');
+
+        $sucursales = $negocio->sucursales()
+            ->with([
+                'horarios' => fn ($query) => $query->orderBy('dia_semana'),
+                'camara:id,razon_social',
+            ])
+            ->orderByDesc('created_at')
+            ->get();
+
+        $camaras = Camara::query()
+            ->orderBy('razon_social')
+            ->get(['id', 'razon_social']);
+
+        $ciudades = \App\Models\Ciudad::where('estado', true)->orderBy('nombre')->get(['id', 'nombre']);
+
+        $beneficios = $negocio->beneficios()->orderByDesc('created_at')->get();
+        return view('administrador.aplicacion.negocios.sucursales', [
+            'negocio' => $negocio,
+            'sucursales' => $sucursales,
+            'totalSucursales' => $sucursales->count(),
+            'camaras' => $camaras,
+            'ciudades' => $ciudades,
+            'beneficios' => $beneficios,
+        ]);
+    }
+
+    public function guardarSucursal(Request $request, Negocio $negocio): RedirectResponse
+    {
+        $payload = $this->validateSucursalPayload($request);
+
+        $zonaNormalizada = filled($payload['zona'] ?? null)
+            ? strtolower(trim($payload['zona']))
+            : null;
+
+        $sucursal = $negocio->sucursales()->create([
+            'nombre' => trim($payload['nombre']),
+            'email' => strtolower(trim($payload['email'])),
+            'password' => bcrypt($payload['password']),
+            'ciudad' => filled($payload['ciudad'] ?? null) ? trim($payload['ciudad']) : null,
+            'zona' => $zonaNormalizada,
+            'id_camara' => (int) $payload['id_camara'],
+            'activo' => $this->toBoolean($payload['activo'] ?? null, true),
+        ]);
+
+        $horarios = collect($payload['horarios'] ?? [])
+            ->sortBy('dia')
+            ->values();
+
+        foreach ($horarios as $horario) {
+            $cerrado = $this->toBoolean(Arr::get($horario, 'cerrado'));
+            $abre = Arr::get($horario, 'abre');
+            $cierra = Arr::get($horario, 'cierra');
+
+            $sucursal->horarios()->create([
+                'dia_semana' => (int) Arr::get($horario, 'dia'),
+                'abre' => $cerrado ? null : (filled($abre) ? $abre : null),
+                'cierra' => $cerrado ? null : (filled($cierra) ? $cierra : null),
+                'cerrado' => $cerrado,
+            ]);
+        }
+
+        return redirect()
+            ->route('admin.aplicacion_negocios.sucursales', $negocio)
+            ->with('success', 'Sucursal creada correctamente.');
+    }
+
+    public function editarSucursal(Negocio $negocio, Sucursal $sucursal): View
+    {
+        if ($sucursal->negocio_id !== $negocio->id) {
+            abort(404);
+        }
+
+        $sucursal->load([
+            'horarios' => fn ($query) => $query->orderBy('dia_semana'),
+            'camara:id,razon_social',
+        ]);
+
+        $weekdayLabels = [
+            0 => 'Lunes',
+            1 => 'Martes',
+            2 => 'Miércoles',
+            3 => 'Jueves',
+            4 => 'Viernes',
+            5 => 'Sábado',
+            6 => 'Domingo',
+        ];
+
+        $camaras = Camara::query()
+            ->orderBy('razon_social')
+            ->get(['id', 'razon_social']);
+
+        $ciudades = \App\Models\Ciudad::where('estado', true)
+            ->orderBy('nombre')
+            ->get(['id', 'nombre']);
+
+        return view('administrador.aplicacion.negocios.sucursales.editar', [
+            'negocio' => $negocio,
+            'sucursal' => $sucursal,
+            'camaras' => $camaras,
+            'ciudades' => $ciudades,
+            'weekdayLabels' => $weekdayLabels,
+        ]);
+    }
+
+    public function actualizarSucursal(Request $request, Negocio $negocio, Sucursal $sucursal): RedirectResponse
+    {
+        if ($sucursal->negocio_id !== $negocio->id) {
+            abort(404);
+        }
+
+        $payload = $this->validateSucursalPayload($request, $sucursal);
+
+        $zonaNormalizada = filled($payload['zona'] ?? null)
+            ? strtolower(trim($payload['zona']))
+            : null;
+
+        $updateData = [
+            'nombre' => trim($payload['nombre']),
+            'email' => strtolower(trim($payload['email'])),
+            'ciudad' => filled($payload['ciudad'] ?? null) ? trim($payload['ciudad']) : null,
+            'zona' => $zonaNormalizada,
+            'id_camara' => (int) $payload['id_camara'],
+            'activo' => $this->toBoolean($payload['activo'] ?? null, $sucursal->activo),
+        ];
+
+        if (filled($payload['password'])) {
+            $updateData['password'] = $payload['password'];
+        }
+
+        $sucursal->update($updateData);
+
+        $horarios = collect($payload['horarios'] ?? [])
+            ->sortBy('dia')
+            ->values();
+
+        $sucursal->horarios()->delete();
+
+        foreach ($horarios as $horario) {
+            $cerrado = $this->toBoolean(Arr::get($horario, 'cerrado'));
+            $abre = Arr::get($horario, 'abre');
+            $cierra = Arr::get($horario, 'cierra');
+
+            $sucursal->horarios()->create([
+                'dia_semana' => (int) Arr::get($horario, 'dia'),
+                'abre' => $cerrado ? null : (filled($abre) ? $abre : null),
+                'cierra' => $cerrado ? null : (filled($cierra) ? $cierra : null),
+                'cerrado' => $cerrado,
+            ]);
+        }
+
+        return redirect()
+            ->route('admin.aplicacion_negocios.sucursales.editar', [$negocio, $sucursal])
+            ->with('success', 'Sucursal actualizada correctamente.');
+    }
+
+    public function editarNegocio(Negocio $negocio): View
+    {
+        $negocio->load('categoria:id,name');
+
+        $categorias = NegocioCategoria::query()
+            ->where('is_active', true)
+            ->orderBy('name')
+            ->get(['id', 'name', 'icon']);
+
+        return view('administrador.aplicacion.negocios.editar', [
+            'negocio' => $negocio,
+            'categorias' => $categorias,
+        ]);
+    }
+
+    public function actualizarNegocio(Request $request, Negocio $negocio): RedirectResponse
+    {
+        $payload = $this->validateNegocioPayload($request);
+
+        $negocio->update([
+            'categoria_id' => (int) $payload['categoria_id'],
+            'nombre' => trim($payload['nombre']),
+            'descripcion' => $payload['descripcion'] ?? null,
+            'imagen_principal' => filled($payload['imagen_principal'] ?? null) ? trim($payload['imagen_principal']) : null,
+            'telefono_contacto' => filled($payload['telefono_contacto'] ?? null) ? trim($payload['telefono_contacto']) : null,
+            'logo_url' => trim($payload['logo_url']),
+            'redes' => collect($payload['redes'] ?? [])
+                ->map(fn ($valor) => is_string($valor) ? trim($valor) : $valor)
+                ->filter(fn ($valor) => filled($valor))
+                ->all(),
+            'activo' => $this->toBoolean($payload['activo'] ?? null, $negocio->activo),
+        ]);
+
+        return redirect()
+            ->route('admin.aplicacion_negocios')
+            ->with('success', 'Negocio actualizado correctamente.');
+    }
+
+    public function cambiarEstadoNegocio(Request $request, Negocio $negocio): RedirectResponse
+    {
+        $payload = $request->validate([
+            'activo' => ['required', 'boolean'],
+        ]);
+
+        $negocio->update([
+            'activo' => $this->toBoolean($payload['activo']),
+        ]);
+
+        $mensaje = $negocio->activo
+            ? 'Negocio activado correctamente.'
+            : 'Negocio desactivado correctamente.';
+
+        return redirect()
+            ->route('admin.aplicacion_negocios')
+            ->with('success', $mensaje);
+    }
+
+    public function cambiarEstadoSucursal(Request $request, Negocio $negocio, Sucursal $sucursal): RedirectResponse
+    {
+        if ($sucursal->negocio_id !== $negocio->id) {
+            abort(404);
+        }
+
+        $payload = $request->validate([
+            'activo' => ['required', 'boolean'],
+        ]);
+
+        $sucursal->update([
+            'activo' => $this->toBoolean($payload['activo'], $sucursal->activo),
+        ]);
+
+        $mensaje = $sucursal->activo
+            ? 'Sucursal activada correctamente.'
+            : 'Sucursal desactivada correctamente.';
+
+        return redirect()
+            ->route('admin.aplicacion_negocios.sucursales', $negocio)
+            ->with('success', $mensaje);
     }
 
     public function banners(Request $request): View
@@ -365,5 +667,137 @@ class AplicacionController extends Controller
             ->all();
 
         $noticia->camaras()->sync($syncData);
+    }
+
+    protected function validateNegocioPayload(Request $request): array
+    {
+        $rules = [
+            'categoria_id' => ['required', 'integer', 'exists:negocios_categorias,id'],
+            'nombre' => ['required', 'string', 'max:255'],
+            'descripcion' => ['nullable', 'string'],
+            'telefono_contacto' => ['nullable', 'string', 'max:255'],
+            'imagen_principal' => ['nullable', 'url', 'max:2048'],
+            'logo_url' => ['required', 'url', 'max:2048'],
+            'activo' => ['sometimes', 'boolean'],
+            'redes' => ['nullable', 'array'],
+            'redes.facebook' => ['nullable', 'url', 'max:2048'],
+            'redes.instagram' => ['nullable', 'url', 'max:2048'],
+            'redes.whatsapp' => ['nullable', 'string', 'max:255'],
+            'redes.sitio_web' => ['nullable', 'url', 'max:2048'],
+        ];
+
+        $messages = [
+            'categoria_id.required' => 'La categoría es obligatoria.',
+            'categoria_id.exists' => 'La categoría seleccionada no es válida.',
+            'nombre.required' => 'El nombre del negocio es obligatorio.',
+            'nombre.max' => 'El nombre del negocio no puede exceder 255 caracteres.',
+            'logo_url.required' => 'El logo del negocio es obligatorio.',
+            'logo_url.url' => 'El logo debe ser una URL válida.',
+            'logo_url.max' => 'La URL del logo no puede exceder 2048 caracteres.',
+            'imagen_principal.url' => 'La imagen principal debe ser una URL válida.',
+            'imagen_principal.max' => 'La URL de la imagen principal no puede exceder 2048 caracteres.',
+            'redes.facebook.url' => 'Ingresa un enlace válido de Facebook.',
+            'redes.instagram.url' => 'Ingresa un enlace válido de Instagram.',
+            'redes.whatsapp.max' => 'El número de WhatsApp no puede exceder 255 caracteres.',
+            'redes.sitio_web.url' => 'Ingresa un enlace válido para el sitio web.',
+        ];
+
+        return Validator::make($request->all(), $rules, $messages)->validate();
+    }
+
+    protected function validateSucursalPayload(Request $request, ?Sucursal $sucursal = null): array
+    {
+        $emailRule = Rule::unique('sucursales', 'email');
+
+        if ($sucursal) {
+            $emailRule->ignore($sucursal->id);
+        }
+
+        $passwordRules = $sucursal
+            ? ['nullable', 'string', 'min:8', 'max:255', 'confirmed']
+            : ['required', 'string', 'min:8', 'max:255', 'confirmed'];
+
+        $rules = [
+            'nombre' => ['required', 'string', 'max:255'],
+            'email' => ['required', 'email', 'max:255', $emailRule],
+            'password' => $passwordRules,
+            'ciudad' => ['nullable', 'string', 'max:255'],
+            'zona' => ['nullable', 'string', 'max:255'],
+            'id_camara' => ['required', 'integer', 'exists:camaras,id'],
+            'activo' => ['sometimes', 'boolean'],
+            'horarios' => ['required', 'array', 'size:7'],
+            'horarios.*.dia' => ['required', 'integer', 'between:0,6'],
+            'horarios.*.cerrado' => ['sometimes', 'boolean'],
+            'horarios.*.abre' => ['nullable', 'date_format:H:i'],
+            'horarios.*.cierra' => ['nullable', 'date_format:H:i'],
+        ];
+
+        $messages = [
+            'nombre.required' => 'El nombre de la sucursal es obligatorio.',
+            'email.required' => 'El correo de la sucursal es obligatorio.',
+            'email.email' => 'El correo de la sucursal debe ser válido.',
+            'email.unique' => 'El correo de la sucursal ya está registrado.',
+            'password.required' => 'La contraseña de la sucursal es obligatoria.',
+            'password.confirmed' => 'La confirmación de contraseña no coincide.',
+            'zona.max' => 'La zona no puede exceder 255 caracteres.',
+            'id_camara.required' => 'Selecciona la cámara a la que pertenece la sucursal.',
+            'id_camara.exists' => 'La cámara seleccionada no es válida.',
+            'horarios.required' => 'Debes definir los horarios para la sucursal.',
+            'horarios.size' => 'Debes definir los horarios para los siete días.',
+            'horarios.*.dia.required' => 'Cada horario debe incluir el día correspondiente.',
+            'horarios.*.dia.between' => 'El día del horario debe estar entre lunes y domingo.',
+            'horarios.*.abre.date_format' => 'El formato de apertura debe ser HH:mm.',
+            'horarios.*.cierra.date_format' => 'El formato de cierre debe ser HH:mm.',
+        ];
+
+        $validator = Validator::make($request->all(), $rules, $messages);
+
+        $validator->after(function ($validator) use ($request) {
+            $horarios = $request->input('horarios', []);
+
+            foreach ($horarios as $dia => $horario) {
+                $cerrado = filter_var(Arr::get($horario, 'cerrado'), FILTER_VALIDATE_BOOL, FILTER_NULL_ON_FAILURE);
+                if (! $cerrado) {
+                    $abre = Arr::get($horario, 'abre');
+                    $cierra = Arr::get($horario, 'cierra');
+
+                    if (! filled($abre) || ! filled($cierra)) {
+                        $validator->errors()->add("horarios.$dia", 'Debes indicar la hora de apertura y cierre o marcar como cerrado.');
+                    }
+
+                    if (filled($abre) && filled($cierra) && $cierra <= $abre) {
+                        $validator->errors()->add("horarios.$dia", 'La hora de cierre debe ser posterior a la de apertura.');
+                    }
+                }
+            }
+        });
+
+        return $validator->validate();
+    }
+
+    protected function toBoolean($value, bool $default = false): bool
+    {
+        if ($value === null) {
+            return $default;
+        }
+
+        if (is_bool($value)) {
+            return $value;
+        }
+
+        if (is_int($value)) {
+            return $value !== 0;
+        }
+
+        if (is_string($value)) {
+            $value = trim($value);
+            if ($value === '') {
+                return $default;
+            }
+        }
+
+        $filtered = filter_var($value, FILTER_VALIDATE_BOOL, FILTER_NULL_ON_FAILURE);
+
+        return $filtered ?? $default;
     }
 }
