@@ -5,6 +5,7 @@ namespace App\Models;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use App\Traits\LogsActivity;
+use App\Models\AppBanner;
 
 class Camara extends Model
 {
@@ -57,5 +58,10 @@ class Camara extends Model
     public function noticiasCamaras()
     {
         return $this->hasMany(NoticiaCamara::class, 'camara_id');
+    }
+
+    public function appBanners()
+    {
+        return $this->hasMany(AppBanner::class, 'camara_id');
     }
 }

@@ -65,6 +65,7 @@ class RolesAndPermissionsSeeder extends Seeder
                     'Noticias' => ['Ver', 'Crear', 'Editar', 'Eliminar'],
                     'Negocios' => ['Ver', 'Crear', 'Editar', 'Eliminar'],
                     'Categorias' => ['Ver', 'Crear', 'Editar', 'Eliminar'],
+                    'Banners' => ['Ver', 'Crear', 'Editar', 'Eliminar'],
                 ],
             ];
 
@@ -220,6 +221,10 @@ class RolesAndPermissionsSeeder extends Seeder
                 'Aplicación - Categorias - Crear',
                 'Aplicación - Categorias - Editar',
                 'Aplicación - Categorias - Eliminar',
+                'Aplicación - Banners - Ver',
+                'Aplicación - Banners - Crear',
+                'Aplicación - Banners - Editar',
+                'Aplicación - Banners - Eliminar',
             ];
             $administrador->syncPermissions($adminAllows);
 

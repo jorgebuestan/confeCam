@@ -200,6 +200,11 @@
                                         class="block text-gray-300 hover:text-white"><i class="fa fa-tags" style="color:rgb(81, 200, 255); margin-right: 0.5rem;"></i> Categorías</a>
                                 </li>
                             @endcan
+                            @can('Aplicación - Banners - Ver')
+                                <li><a href="{{ route('admin.aplicacion_banners') }}"
+                                        class="block text-gray-300 hover:text-white"><i class="fa fa-flag" style="color:rgb(81, 200, 255); margin-right: 0.5rem;"></i> Banners</a>
+                                </li>
+                            @endcan
                             @can('Aplicación - Negocios - Ver')
                                 <li><a href="{{ route('admin.aplicacion_negocios') }}"
                                         class="block text-gray-300 hover:text-white"><i class="fa fa-briefcase" style="color:rgb(81, 200, 255); margin-right: 0.5rem;" class="mr-2"></i> Negocios</a>
