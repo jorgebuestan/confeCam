@@ -564,6 +564,10 @@ Route::middleware(['auth', SetCurrentCamaraContext::class])->group(function () {
 
         Route::get('/administrador/socios/archivos-obligaciones/obligaciones-por-socio', [ArchivoObligacionSocioController::class, 'obligacionesActivasPorSocio'])
             ->name('socio.obligaciones.activas.por.socio');
+
+        // === Períodos (listar) ===
+        Route::get('/socio/obligaciones/periodos', [ArchivoObligacionSocioController::class, 'periodos'])
+            ->name('socio.obligaciones.periodos.listar');
     });
 
     /*---------------------------------------------------------
@@ -736,7 +740,6 @@ Route::middleware(['auth', SetCurrentCamaraContext::class])->group(function () {
     Route::patch('/administrador/aplicacion/categorias/{categoria}/estado', [AplicacionController::class, 'actualizarEstado'])
         ->middleware('auth')
         ->name('admin.aplicacion_categorias.estado');
-
 });
 
 require __DIR__ . '/auth.php';

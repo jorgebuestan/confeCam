@@ -963,7 +963,7 @@ class ObligacionesCumplimientoService
     // FLUJO PARA SOCIOS
     // ===========================================
 
-    public function seedAOCyOCDesdeAsignacionSocio(int $soId): int
+    public function seedAOSyOCDesdeAsignacionSocio(int $soId): int
     {
         $so = DB::table('socios_obligaciones as a')
             ->join('obligaciones as o', 'o.id', '=', 'a.id_obligacion')
@@ -1115,7 +1115,7 @@ class ObligacionesCumplimientoService
         return $n;
     }
 
-    public function syncAOCyOCPorCambioFechaInicioSocio(int $soId): int
+    public function syncAOSyOCPorCambioFechaInicioSocio(int $soId): int
     {
         // 1) Primero OC
         $insertedOC = $this->syncPorCambioFechaInicio('socio', $soId);

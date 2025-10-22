@@ -72,10 +72,10 @@
                                         <table class="table table-bordered table-striped mb-0 w-100" id="dataTable"
                                             {{-- Rutas existentes para tu flujo actual --}} data-url-rows="{{ route('socio.obligaciones.rows') }}"
                                             data-url-periodos-upload="{{ route('socio.obligaciones.archivo.subir') }}"
-                                            data-url-view-base="{{ route('socio.obligaciones.archivo.ver', ['id' => '__ID__']) }}"
-                                            data-url-delete-base="{{ route('socio.obligaciones.archivo.eliminar', ['id' => '__ID__']) }}"
-                                            {{-- NUEVOS endpoints para períodos (revisar y ajustar a tu controlador/rutas) --}} {{-- data-url-periodos-list="{{ route('socio.obligaciones.periodos.listar') }}" --}} {{-- data-url-periodos-upload="{{ route('socio.obligaciones.periodos.subir') }}" --}}
-                                            {{-- data-url-periodos-view-base="{{ route('socio.obligaciones.periodos.ver', ['id' => '__ID__']) }}" --}} {{-- data-url-periodos-delete-base="{{ route('socio.obligaciones.periodos.eliminar', ['id' => '__ID__']) }}" --}}>
+                                            data-url-periodos-view-base="{{ route('socio.obligaciones.archivo.ver', ['id' => '__ID__']) }}"
+                                            data-url-periodos-delete-base="{{ route('socio.obligaciones.archivo.eliminar', ['id' => '__ID__']) }}"
+                                            data-url-periodos-list="{{ route('socio.obligaciones.periodos.listar') }}"
+                                            {{-- data-url-periodos-upload="{{ route('socio.obligaciones.periodos.subir') }}" --}} {{-- data-url-periodos-view-base="{{ route('socio.obligaciones.periodos.ver', ['id' => '__ID__']) }}" --}} {{-- data-url-periodos-delete-base="{{ route('socio.obligaciones.periodos.eliminar', ['id' => '__ID__']) }}" --}}>
                                             <thead>
                                                 <tr>
                                                     <th>Establecimiento</th>
@@ -517,10 +517,61 @@
                 FLUJO DE VISUALIZACIÓN DE ARCHIVO 
             ---------------------------------------*/
 
+            $modal.on('click', '.btn-modal-ver', function() {
+                const aosId = $(this).data('aos');
+                if (!aosId) return;
+                const url = String(URL_VIEW_BASE || '').replace('__ID__', aosId);
+                window.open(url, '_blank');
+            });
+
 
             /*------------------------------------- 
                 FLUJO DE ELIMINACIÓN DE ARCHIVO 
             ---------------------------------------*/
+
+            $modal.on('click', '.btn-modal-eliminar', async function() {
+                const aosId = $(this).data('aos');
+                if (!aosId) return;
+
+                const {
+                    isConfirmed
+                } = await Swal.fire({
+                    title: '¿Eliminar archivo?',
+                    text: 'Esta acción no se puede deshacer.',
+                    icon: 'warning',
+                    showCancelButton: true,
+                    confirmButtonText: 'Eliminar',
+                    cancelButtonText: 'Cancelar'
+                });
+                if (!isConfirmed) return;
+
+                const url = String(URL_DELETE_BASE || '').replace('__ID__', aosId);
+                try {
+                    await $.ajax({
+                        url,
+                        method: 'DELETE',
+                        headers: {
+                            'X-CSRF-TOKEN': $('meta[name="csrf-token"]').attr('content')
+                        }
+                    });
+                    Swal.fire({
+                        icon: 'success',
+                        title: 'Archivo eliminado',
+                        timer: 1200,
+                        showConfirmButton: false
+                    });
+                    loadPeriodosSocios();
+                    // refrescar tabla principal (estado)
+                    $('#dataTable').DataTable().ajax.reload(null, false);
+                } catch (err) {
+                    console.error('Delete error (socios):', err);
+                    Swal.fire({
+                        icon: 'error',
+                        title: 'No se pudo eliminar',
+                        confirmButtonText: 'Aceptar'
+                    });
+                }
+            });
 
 
         });

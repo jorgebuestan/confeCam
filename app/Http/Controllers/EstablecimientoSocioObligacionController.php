@@ -218,83 +218,137 @@ class EstablecimientoSocioObligacionController extends Controller
 
     public function registrar_obligacion_establecimiento_socio(Request $request)
     {
-        $this->authorize('create', SocioObligacion::class);
+        /** @var \App\Models\User $user */
+        $user = $request->user();
+        $canVerTodas = $user->hasRole('Superadministrador') || $user->can('Camaras - Modulo - Ver Todas');
+
+        // 1) Validación (con exists, como en Cámaras)
+        $validator = Validator::make($request->all(), [
+            'id_socio'            => ['required', 'integer', 'exists:socios,id'],
+            'id_establecimiento'  => ['required', 'integer', 'exists:establecimientos_socios,id'],
+            'id_entidad'          => ['required', 'integer', 'exists:entidades,id'],
+            'id_obligacion'       => ['required', 'integer', 'exists:obligaciones,id'],
+            'fecha_inicio'        => ['sometimes', 'nullable', 'date_format:d/m/Y'],
+            'fecha_presentacion'  => ['sometimes', 'nullable', 'date_format:d/m/Y'],
+        ], [], [
+            'id_socio'           => 'socio',
+            'id_establecimiento' => 'establecimiento',
+        ]);
+
+        if ($validator->fails()) {
+            return response()->json([
+                'message' => 'Datos incorrectos',
+                'errors'  => $validator->errors()
+            ], 422);
+        }
+
+        $data = $validator->validated();
+
+        // 2) Policy de creación (igual que ya tenías)
+        $this->authorize('create', \App\Models\SocioObligacion::class);
+
+        // 3) Alcance por cámara: si NO puede ver todas, el socio debe pertenecer a su cámara
+        if (!$canVerTodas) {
+            $pertenece = DB::table('camaras_socios')
+                ->where('estado', 1)
+                ->where('id_camara', $user->camara_id)
+                ->where('id_socio', $data['id_socio'])
+                ->exists();
+            if (!$pertenece) {
+                return response()->json(['message' => 'El socio no pertenece a su cámara.'], 422);
+            }
+        }
+
+        // 4) Normalizar fechas
+        $data['fecha_inicio'] = !empty($data['fecha_inicio'])
+            ? \Carbon\Carbon::createFromFormat('d/m/Y', $data['fecha_inicio'])->format('Y-m-d')
+            : null;
+
+        $data['fecha_presentacion'] = !empty($data['fecha_presentacion'])
+            ? \Carbon\Carbon::createFromFormat('d/m/Y', $data['fecha_presentacion'])->format('Y-m-d')
+            : null;
+
+        $data['estado'] = 1;
 
         try {
-            $validator = Validator::make($request->all(), [
-                'id_socio'          => 'required|integer',
-                'id_establecimiento' => 'required|integer',
-                'id_entidad'        => 'required|integer',
-                'id_obligacion'     => 'required|integer',
-                'fecha_inicio'      => 'sometimes|nullable|date_format:d/m/Y',
-                'fecha_presentacion' => 'sometimes|nullable|date_format:d/m/Y',
-            ]);
-
-            if ($validator->fails()) {
-                return response()->json(['message' => 'Datos incorrectos', 'errors' => $validator->errors()], 422);
-            }
-
-            $data = $validator->validated();
-
             DB::beginTransaction();
 
-            $data['fecha_inicio'] = !empty($data['fecha_inicio'])
-                ? Carbon::createFromFormat('d/m/Y', $data['fecha_inicio'])->format('Y-m-d') : null;
+            // 5) Duplicados como en Cámaras:
+            //    - Si hay ACTIVA => error 422
+            //    - Si hay INACTIVA => reactivar la más reciente
+            $soActiva = \App\Models\SocioObligacion::where([
+                'id_socio'           => $data['id_socio'],
+                'id_establecimiento' => $data['id_establecimiento'],
+                'id_entidad'         => $data['id_entidad'],
+                'id_obligacion'      => $data['id_obligacion'],
+                'estado'             => 1,
+            ])->first();
 
-            $data['fecha_presentacion'] = !empty($data['fecha_presentacion'])
-                ? Carbon::createFromFormat('d/m/Y', $data['fecha_presentacion'])->format('Y-m-d') : null;
-
-            $data['estado'] = 1;
-
-            $existente = SocioObligacion::query()
-                ->where('id_socio', $data['id_socio'])
-                ->where('id_establecimiento', $data['id_establecimiento'])
-                ->where('id_entidad', $data['id_entidad'])
-                ->where('id_obligacion', $data['id_obligacion'])
-                ->first();
-
-            if ($existente) {
-                $existente->fecha_inicio       = $data['fecha_inicio'];
-                $existente->fecha_presentacion = $data['fecha_presentacion'];
-                $existente->estado             = 1;
-                $existente->save();
-
-                $archivo = ArchivoObligacionSocio::query()
-                    ->where('id_socio', $data['id_socio'])
-                    ->where('id_establecimiento', $data['id_establecimiento'])
-                    ->where('id_entidad', $data['id_entidad'])
-                    ->where('id_obligacion', $data['id_obligacion'])
-                    ->first();
-
-                if ($archivo) {
-                    $archivo->estado = 1;
-                    $archivo->save();
-                }
-
-                DB::commit();
-                return response()->json(['message' => 'Obligación registrada con éxito'], 200);
+            if ($soActiva) {
+                DB::rollBack();
+                return response()->json([
+                    'message' => 'Ya existe una obligación activa con la misma combinación (Socio, Establecimiento, Entidad, Obligación).'
+                ], 422);
             }
 
-            $nuevo = SocioObligacion::create($data);
+            $soInactiva = \App\Models\SocioObligacion::where([
+                'id_socio'           => $data['id_socio'],
+                'id_establecimiento' => $data['id_establecimiento'],
+                'id_entidad'         => $data['id_entidad'],
+                'id_obligacion'      => $data['id_obligacion'],
+                'estado'             => 0,
+            ])->orderByDesc('updated_at')->first();
 
-            ArchivoObligacionSocio::create([
-                'id_socio'         => $nuevo->id_socio,
-                'id_establecimiento' => $nuevo->id_establecimiento,
-                'id_entidad'       => $nuevo->id_entidad,
-                'id_obligacion'    => $nuevo->id_obligacion,
-                'ruta_archivo'     => '',
-                'validado'         => 0,
-                'estado'           => 0,
-            ]);
+            if ($soInactiva) {
+                // Reactivar
+                $soInactiva->update([
+                    'fecha_inicio'       => $data['fecha_inicio'],
+                    'fecha_presentacion' => $data['fecha_presentacion'],
+                    'estado'             => 1,
+                ]);
+                $so = $soInactiva;
+            } else {
+                // Crear nueva
+                $so = \App\Models\SocioObligacion::create([
+                    'id_socio'           => $data['id_socio'],
+                    'id_establecimiento' => $data['id_establecimiento'],
+                    'id_entidad'         => $data['id_entidad'],
+                    'id_obligacion'      => $data['id_obligacion'],
+                    'fecha_inicio'       => $data['fecha_inicio'],
+                    'fecha_presentacion' => $data['fecha_presentacion'],
+                    'estado'             => 1,
+                ]);
+            }
+
+            // 6) Generar/sincronizar períodos (ANÁLOGO A CÁMARAS, pero para SOCIOS)
+            /** @var \App\Services\ObligacionesCumplimientoService $svc */
+            $svc = app(\App\Services\ObligacionesCumplimientoService::class);
+
+            if ($so->wasRecentlyCreated) {
+                // Sembrar AOS + OC desde la asignación de socio
+                $svc->seedAOSyOCDesdeAsignacionSocio((int) $so->id);
+                $msg = 'Obligación registrada y períodos generados correctamente.';
+                $status = 201;
+            } else {
+                // Sincronizar por cambio de fecha de inicio
+                $svc->syncAOSyOCPorCambioFechaInicioSocio((int) $so->id);
+                $msg = 'Obligación reactivada y períodos sincronizados correctamente.';
+                $status = 200;
+            }
 
             DB::commit();
-            return response()->json(['message' => 'Obligación registrada con éxito'], 201);
+            return response()->json(['message' => $msg], $status);
+        } catch (\Illuminate\Database\QueryException $e) {
+            DB::rollBack();
+            Log::error("DB error registrar_obligacion_establecimiento_socio: " . $e->getMessage());
+            return response()->json(['message' => 'Error en la base de datos.'], 500);
         } catch (\Throwable $th) {
             DB::rollBack();
-            Log::error($th);
-            return response()->json(['message' => 'Error al registrar la obligación'], 500);
+            Log::error("Error registrar_obligacion_establecimiento_socio: " . $th->getMessage());
+            return response()->json(['message' => 'Error al registrar la obligación.'], 500);
         }
     }
+
 
     public function detalle_obligacion_establecimiento_socio($id)
     {
@@ -401,7 +455,7 @@ class EstablecimientoSocioObligacionController extends Controller
     public function eliminarObligacionEstablecimientoSocio($id)
     {
         $s = SocioObligacion::findOrFail($id);
-        $this->authorize('delete', $s); 
+        $this->authorize('delete', $s);
 
         try {
             DB::beginTransaction();

@@ -260,23 +260,32 @@ class ArchivoObligacionSocioController extends Controller
     public function upload(Request $request)
     {
         $validator = Validator::make($request->all(), [
-            'archivo'           => 'required|file|mimes:jpg,jpeg,png,pdf,xls,xlsx,doc,docx,zip|max:5120',
-            'id_socio'          => 'required|integer|exists:socios,id',
-            'id_establecimiento' => 'required|integer|exists:establecimientos_socios,id',
-            'id_entidad'        => 'required|integer|exists:entidades,id',
-            'id_obligacion'     => 'required|integer|exists:obligaciones,id',
+            'archivo'             => 'required|file|mimes:jpg,jpeg,png,pdf,xls,xlsx,doc,docx,zip|max:5120',
+            'id_socio'            => 'required|integer|exists:socios,id',
+            'id_establecimiento'  => 'required|integer|exists:establecimientos_socios,id',
+            'id_entidad'          => 'required|integer|exists:entidades,id',
+            'id_obligacion'       => 'required|integer|exists:obligaciones,id',
+            // ✅ NUEVO: igual que en Cámaras
+            'periodo_key'         => [
+                'required',
+                'string',
+                'max:20',
+                'regex:/^(M:\d{4}-\d{2}|B:\d{4}-[1-6]|T:\d{4}-Q[1-4]|S:\d{4}-H[12]|A:\d{4}|U:UNICA)$/i'
+            ],
         ], [
             'archivo.required'  => 'Debes seleccionar un archivo.',
             'archivo.mimes'     => 'Tipo de archivo no permitido.',
             'archivo.max'       => 'El archivo no debe superar 5MB.',
+            'periodo_key.required' => 'Debes indicar el período.',
+            'periodo_key.regex'    => 'Formato de período inválido.',
         ]);
 
         if ($validator->fails()) {
             return response()->json(['errors' => $validator->errors()], 422);
         }
         $data = $validator->validated();
+        $periodoKey = strtoupper($data['periodo_key']); // normalizamos
 
-        // Restringir por cámara si no puede ver todas
         /** @var \App\Models\User|\Spatie\Permission\Traits\HasRoles $u */
         $u = auth()->user();
         $canVerTodas = $u->hasRole('Superadministrador') || $u->can('Camaras - Modulo - Ver Todas');
@@ -291,10 +300,12 @@ class ArchivoObligacionSocioController extends Controller
             }
         }
 
+        // ✅ Cambiamos el upsert para que sea por PERÍODO
         $archivo = ArchivoObligacionSocio::where('id_socio', $data['id_socio'])
             ->where('id_establecimiento', $data['id_establecimiento'])
             ->where('id_entidad', $data['id_entidad'])
             ->where('id_obligacion', $data['id_obligacion'])
+            ->where('periodo_key', $periodoKey)
             ->first();
 
         if ($archivo) {
@@ -306,9 +317,10 @@ class ArchivoObligacionSocioController extends Controller
                 'id_establecimiento' => $data['id_establecimiento'],
                 'id_entidad'         => $data['id_entidad'],
                 'id_obligacion'      => $data['id_obligacion'],
+                'periodo_key'        => $periodoKey,     // ✅ guarda el período
                 'ruta_archivo'       => '',
                 'validado'           => 0,
-                'estado'             => 0, // empieza sin archivo
+                'estado'             => 0,
                 'subido_por'         => null,
             ]);
         }
@@ -321,32 +333,34 @@ class ArchivoObligacionSocioController extends Controller
         $destino = 'archivos/documentos/socios/socio_obligaciones/' . $socio->identificacion;
         $ruta    = $file->storeAs($destino, $nombre, $disk);
 
-        // Actualizar registro: ahora sí hay archivo
+        // Actualizar registro
         $archivo->subido_por   = $u->id;
         $archivo->ruta_archivo = $ruta;
         $archivo->validado     = 1;
         $archivo->estado       = 1;
         $archivo->save();
 
-        // === Registrar cumplimiento (origen: socio) al subir/reemplazar archivo ===
+        //Service: alimentar por período (análogo a Cámaras)
         try {
-            // fecha real de carga (luego de guardar, updated_at refleja esta operación)
-
             app(\App\Services\ObligacionesCumplimientoService::class)
-                ->alimentarDesdeArchivoSocio(
-                    (int)$data['id_socio'],
-                    (int)$data['id_establecimiento'], // OJO: establecimientos_socios.id
-                    (int)$data['id_entidad'],
-                    (int)$data['id_obligacion'],
-                    $archivo->ruta_archivo ?: null,
+                ->alimentarDesdeArchivoSocioPorPeriodoKey(
+                    (int) $data['id_socio'],
+                    (int) $data['id_establecimiento'],
+                    (int) $data['id_entidad'],
+                    (int) $data['id_obligacion'],
+                    $periodoKey,
+                    $ruta,
+                    now()
                 );
         } catch (\Throwable $e) {
-            Log::warning('No se pudo alimentar cumplimiento (socio): ' . $e->getMessage());
+            Log::warning('No se pudo alimentar cumplimiento (socio/periodo): ' . $e->getMessage(), [
+                'periodo_key' => $periodoKey
+            ]);
         }
-
 
         return response()->json(['message' => 'Archivo subido correctamente.']);
     }
+
 
     /**
      * Ver/streamear archivo
@@ -399,18 +413,37 @@ class ArchivoObligacionSocioController extends Controller
             }
         }
 
+        // Borra archivo físico si existe
         $disk = 'public';
         if ($archivo->ruta_archivo && Storage::disk($disk)->exists($archivo->ruta_archivo)) {
             Storage::disk($disk)->delete($archivo->ruta_archivo);
         }
 
+        // Dejar el registro como "sin archivo"
         $archivo->ruta_archivo = '';
-        $archivo->validado = 0;
-        $archivo->estado = 0;
+        $archivo->validado     = 0;
+        $archivo->estado       = 0;
         $archivo->save();
+
+        // Reflejar en obligaciones_cumplimientos para ese MISMO período (service, igual que Cámaras)
+        try {
+            app(\App\Services\ObligacionesCumplimientoService::class)->anularArchivoSocioPorPeriodoKey(
+                (int) $archivo->id_socio,
+                (int) $archivo->id_establecimiento,
+                (int) $archivo->id_entidad,
+                (int) $archivo->id_obligacion,
+                (string) $archivo->periodo_key
+            );
+        } catch (\Throwable $e) {
+            Log::warning('No se pudo anular OC del período al eliminar archivo (socio): ' . $e->getMessage(), [
+                'aos_id'      => $archivo->id,
+                'periodo_key' => $archivo->periodo_key,
+            ]);
+        }
 
         return response()->json(['message' => 'Archivo eliminado correctamente.']);
     }
+
 
     /**
      * AJAX: socios por cámara (select dependiente)
@@ -469,5 +502,163 @@ class ArchivoObligacionSocioController extends Controller
         $obligs = $rows->map(fn($r) => ['id' => $r->id, 'nombre' => $r->obligacion])->values();
 
         return response()->json(['obligaciones' => $obligs]);
+    }
+
+    public function periodos(Request $request)
+    {
+        // Parámetros del modal (Socios)
+        $idCamara = $request->query('id_camara');
+        $idSocio  = (int) $request->query('id_socio');
+        $idEst    = (int) $request->query('id_establecimiento');
+        $idEnt    = (int) $request->query('id_entidad');
+        $idObl    = (int) $request->query('id_obligacion');
+        $year     = (int) $request->query('year', date('Y'));
+
+        // Validaciones básicas
+        abort_if($year < 2000 || $year > 2100, 422, 'Año inválido');
+        abort_if(!$idSocio || !$idEst || !$idEnt || !$idObl, 422, 'Parámetros incompletos');
+
+        // 1) Asignación + policy
+        // Traemos la "asignación" de socio-obligación (so) y metadatos necesarios
+        $so = DB::table('socios_obligaciones as so')
+            ->join('obligaciones as o', 'o.id', '=', 'so.id_obligacion')
+            ->join('tiempo_presentacion as tp', 'tp.id', '=', 'o.id_tiempo_presentacion')
+            ->leftJoin('tipo_presentacion as tpr', 'tpr.id', '=', 'o.id_tipo_presentacion')
+            ->join('establecimientos_socios as es', 'es.id', '=', 'so.id_establecimiento')
+            ->select([
+                'so.id                       as so_id',
+                'so.id_socio',
+                'so.id_establecimiento',
+                'so.id_entidad',
+                'so.id_obligacion',
+                'o.id_tiempo_presentacion',
+                'o.id_tipo_presentacion',
+                'tp.descripcion              as tiempo_desc',
+                'tpr.descripcion             as tipo_desc',
+                'es.secuencial               as est_codigo',
+            ])
+            ->where('so.id_socio', $idSocio)
+            ->where('so.id_establecimiento', $idEst)
+            ->where('so.id_entidad', $idEnt)
+            ->where('so.id_obligacion', $idObl)
+            ->where('so.estado', 1)
+            ->first();
+
+        abort_unless($so, 404, 'Asignación no encontrada');
+
+        // Si viene cámara, autoriza por cámara (igual que en cámaras)
+        if ($idCamara) {
+            $this->authorize('viewByCamaraId', [ArchivoObligacionSocio::class, $idCamara]);
+        } else {
+            // Si no viene, al menos autoriza a ver en general
+            $this->authorize('viewAny', ArchivoObligacionSocio::class);
+        }
+
+        $isUnicaVez = str_contains(mb_strtolower($so->tiempo_desc ?? ''), 'única')
+            || str_contains(mb_strtolower($so->tiempo_desc ?? ''), 'unica');
+
+        /** @var \App\Models\User $user */
+        $user = auth()->user();
+
+        $canVer      = $user->can('Socios - Archivos Obligaciones - Ver');
+        $canGuardar  = $user->can('Socios - Archivos Obligaciones - Guardar');
+        $canEliminar = $user->can('Socios - Archivos Obligaciones - Eliminar');
+
+        // 2) Períodos existentes (OC) para el año (ORIGEN = 'socio')
+        // Igual que cámaras, pero filtrando por la asignación de socios (so_id)
+        $cumpl = DB::table('obligaciones_cumplimientos as oc')
+            ->where('oc.origen', 'socio')             // clave: origen socio
+            ->where('oc.id_asignacion', $so->so_id)   // usamos el id de la asignación socio-obligación
+            ->when(!$isUnicaVez, function ($q) use ($year) {
+                $q->whereYear('oc.periodo_inicio', $year);
+            })
+            ->orderBy('oc.periodo_inicio')
+            ->get();
+
+        // 3) AOS por periodo_key (trae TODO y decidimos en PHP si hay archivo)
+        // Tabla de archivos de SOCIOS (equivalente a AOC de cámaras)
+        $aosRows = DB::table('archivos_obligaciones_socios as aos')
+            ->where('aos.id_socio', $so->id_socio)
+            ->where('aos.id_establecimiento', $so->id_establecimiento)
+            ->where('aos.id_entidad', $so->id_entidad)
+            ->where('aos.id_obligacion', $so->id_obligacion)
+            ->select('aos.id', 'aos.periodo_key', 'aos.estado', 'aos.ruta_archivo', 'aos.validado')
+            ->get()
+            ->keyBy('periodo_key');
+
+        // 4) Formateo de etiqueta por tipo (idéntico a cámaras)
+        $toLabel = function ($tipo, $key, $ini, $fin) {
+            $tipo = strtoupper((string)$tipo);
+            try {
+                $iniC = \Illuminate\Support\Carbon::parse($ini);
+            } catch (\Throwable $e) {
+                $iniC = null;
+            }
+            if ($tipo === 'MEN' && $iniC) return $iniC->translatedFormat('M Y');
+            if ($tipo === 'BIM' && $iniC) return 'Bim ' . ceil($iniC->month / 2) . ' ' . $iniC->year;
+            if ($tipo === 'TRI' && $iniC) return 'T' . ceil($iniC->month / 3) . ' ' . $iniC->year;
+            if ($tipo === 'SEM' && $iniC) return 'H' . ($iniC->month <= 6 ? 1 : 2) . ' ' . $iniC->year;
+            if ($tipo === 'ANU' && $iniC) return (string)$iniC->year;
+            if ($tipo === 'UNI')         return 'Única vez';
+            return $key;
+        };
+
+        // 5) Construcción de respuesta
+        $rows = [];
+        foreach ($cumpl as $c) {
+            $aos = $aosRows->get($c->periodo_key);
+
+            // "hay archivo" SOLO si estado=1 y ruta no vacía (idéntico a cámaras)
+            $hasArchivo = $aos && (int)$aos->estado === 1 && !empty($aos->ruta_archivo);
+
+            $rows[] = [
+                'periodo_key' => $c->periodo_key,
+                'label'       => $toLabel($c->periodo_tipo, $c->periodo_key, $c->periodo_inicio, $c->periodo_fin),
+
+                // binario 0/1 para el badge del modal
+                'estado'      => $hasArchivo ? 1 : 0,
+
+                // habilita Ver/Eliminar solo si hay archivo
+                // (en el front este campo se llama aos_id, igual que aoc_id en cámaras)
+                'aos_id'      => $hasArchivo ? (int)$aos->id : null,
+
+                // extras útiles para UI
+                'validado'    => $hasArchivo ? (int)$aos->validado : 0,
+                'ini'         => $c->periodo_inicio,
+                'fin'         => $c->periodo_fin,
+                'estado_calc' => $c->estado_calc,
+            ];
+        }
+
+        // Fallback "Única vez" si no hay OC creada (mismo criterio que cámaras)
+        if ($isUnicaVez && $rows === []) {
+            $aos = DB::table('archivos_obligaciones_socios')
+                ->where('id_socio', $so->id_socio)
+                ->where('id_establecimiento', $so->id_establecimiento)
+                ->where('id_entidad', $so->id_entidad)
+                ->where('id_obligacion', $so->id_obligacion)
+                ->where('periodo_key', 'U:UNICA')
+                ->first();
+
+            if ($aos) {
+                $rows[] = [
+                    'periodo_key' => 'U:UNICA',
+                    'label'       => 'Única vez',
+                    'estado'      => ($aos->estado == 1 && $aos->ruta_archivo) ? 1 : 0,
+                    'aos_id'      => $aos->id ?? null,
+                    'validado'    => (int) ($aos->validado ?? 0),
+                    'ini'         => $aos->periodo_inicio ?? null,
+                    'fin'         => $aos->periodo_fin ?? null,
+                    'estado_calc' => null,
+                ];
+            }
+        }
+
+        return response()->json([
+            'periodos'     => $rows,
+            'canVer'       => $canVer,
+            'canGuardar'   => $canGuardar,
+            'canEliminar'  => $canEliminar,
+        ]);
     }
 }
