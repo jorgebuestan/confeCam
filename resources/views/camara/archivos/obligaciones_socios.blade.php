@@ -12,6 +12,7 @@
             z-index: 200000 !important;
         }
     </style>
+    <link href="https://cdn.jsdelivr.net/npm/select2@4.1.0-rc.0/dist/css/select2.min.css" rel="stylesheet" />
 @endpush
 
 
@@ -34,8 +35,7 @@
                             <div class="row g-3">
                                 <div class="col-lg-4">
                                     <label for="camara">Selecciona la Cámara:</label>
-                                    <select id="camara" name="camara" data-plugin-selectTwo
-                                        class="form-control populate">
+                                    <select id="camara" name="camara" class="form-control populate">
                                         <option value="-1">Seleccionar</option>
                                         @foreach ($camaras as $id => $descripcion)
                                             <option value="{{ $id }}">{{ $descripcion }}</option>
@@ -45,8 +45,7 @@
 
                                 <div class="col-lg-4">
                                     <label for="socio">Selecciona el Socio:</label>
-                                    <select id="socio" name="socio" data-plugin-selectTwo
-                                        class="form-control populate">
+                                    <select id="socio" name="socio" class="form-control populate">
                                         <option value="-1">Seleccionar</option>
                                         @foreach ($socios as $id => $descripcion)
                                             <option value="{{ $id }}">{{ $descripcion }}</option>
@@ -55,27 +54,16 @@
                                 </div>
                             </div>
 
-                            {{-- Hidden de contexto general (se conservan) --}}
-                            <input type="hidden" id="camara_id" name="camara_id" value="">
-                            <input type="hidden" id="socio_id" name="socio_id" value="">
-
-                            {{-- Hidden con el contexto de la fila seleccionada (se conservan) --}}
-                            <input type="hidden" id="id_socio_h">
-                            <input type="hidden" id="id_establecimiento_h">
-                            <input type="hidden" id="id_entidad_h">
-                            <input type="hidden" id="id_obligacion_h">
-
-                            {{-- Tabla inferior (unificada a la estructura de Cámaras) --}}
+                            {{-- Tabla inferior --}}
                             <div class="row mt-4">
                                 <div class="col-12">
                                     <div class="table-responsive">
                                         <table class="table table-bordered table-striped mb-0 w-100" id="dataTable"
-                                            {{-- Rutas existentes para tu flujo actual --}} data-url-rows="{{ route('socio.obligaciones.rows') }}"
+                                            data-url-rows="{{ route('socio.obligaciones.rows') }}"
                                             data-url-periodos-upload="{{ route('socio.obligaciones.archivo.subir') }}"
                                             data-url-periodos-view-base="{{ route('socio.obligaciones.archivo.ver', ['id' => '__ID__']) }}"
                                             data-url-periodos-delete-base="{{ route('socio.obligaciones.archivo.eliminar', ['id' => '__ID__']) }}"
-                                            data-url-periodos-list="{{ route('socio.obligaciones.periodos.listar') }}"
-                                            {{-- data-url-periodos-upload="{{ route('socio.obligaciones.periodos.subir') }}" --}} {{-- data-url-periodos-view-base="{{ route('socio.obligaciones.periodos.ver', ['id' => '__ID__']) }}" --}} {{-- data-url-periodos-delete-base="{{ route('socio.obligaciones.periodos.eliminar', ['id' => '__ID__']) }}" --}}>
+                                            data-url-periodos-list="{{ route('socio.obligaciones.periodos.listar') }}">
                                             <thead>
                                                 <tr>
                                                     <th>Establecimiento</th>
@@ -151,59 +139,78 @@
     <script src="https://cdn.datatables.net/1.13.8/js/jquery.dataTables.min.js"></script>
     <script src="https://cdn.datatables.net/1.13.8/js/dataTables.bootstrap5.min.js"></script>
     <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
-
-    <!-- Select2 -->
-    <link href="https://cdn.jsdelivr.net/npm/select2@4.0.13/dist/css/select2.min.css" rel="stylesheet" />
-    <script src="https://cdn.jsdelivr.net/npm/select2@4.0.13/dist/js/select2.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/select2@4.1.0-rc.0/dist/js/select2.min.js"></script>
 
 
     <script>
         $(document).ready(function() {
 
-            Swal.fire({
-                title: 'Cargando',
-                text: 'Por favor espere',
-                icon: 'info',
-                allowOutsideClick: false,
-                didOpen: () => {
-                    Swal.showLoading()
-                }
+            $('.populate').select2({
+                placeholder: "Seleccionar",
+                allowClear: true,
+                width: '100%'
             });
+
+            // Swal.fire({
+            //     title: 'Cargando',
+            //     text: 'Por favor espere',
+            //     icon: 'info',
+            //     allowOutsideClick: false,
+            //     didOpen: () => {
+            //         Swal.showLoading()
+            //     }
+            // });
 
             // === Helpers ===
             function cargarSociosPorCamara(idCamara) {
-                $('#socio').empty().append('<option value="-1">Seleccionar</option>');
-                if (!idCamara || idCamara === '-1') return;
+                const $socio = $('#socio');
+
+                // Vaciar el select y reiniciar las opciones
+                $socio.empty().append('<option value="-1">Seleccionar</option>');
+
+                // Si no hay cámara seleccionada, reseteamos Select2 y salimos
+                if (!idCamara || idCamara === '-1') {
+                    $socio.val('-1').trigger('change'); // Notificar a Select2
+                    return;
+                }
 
                 $.get("{{ route('socio.obligaciones.socios.por.camara') }}", {
                         id_camara: idCamara
                     })
                     .done(function(res) {
                         (res.socios || []).forEach(function(s) {
-                            $('#socio').append(`<option value="${s.id}">${s.nombre}</option>`);
+                            $socio.append(`<option value="${s.id}">${s.nombre}</option>`);
                         });
+
+                        // Avisar a Select2 que se actualizaron las opciones
+                        $socio.trigger('change.select2');
                     })
                     .fail(function(xhr) {
                         console.error('Error cargando socios:', xhr?.responseText || xhr);
                     });
             }
 
+
+
             // === Eventos de filtros ===
             $('#camara').on('change', function() {
                 const idCamara = $(this).val();
+
+                // Cargar socios según cámara seleccionada
                 cargarSociosPorCamara(idCamara);
-                $('#socio').val('-1').trigger('change');
-                $('#filtro_archivo').val('').trigger('change'); // Todos
+
+                // Reiniciar select de socios visualmente
+                $('#socio').val('-1').trigger('change.select2');
+
+                // Recargar la tabla
                 table.ajax.reload();
             });
 
             $('#socio').on('change', function() {
-                // Evita pedir datos si aún no has seleccionado socio válido
                 const v = $(this).val();
-                if (!v || v === '-1') return;
+                if (!v || v === '-1') return; // no hacer nada si no hay socio seleccionado
                 table.ajax.reload();
             });
-
 
             // Helper para escapar textos en atributos/data
             function esc(s) {
@@ -212,10 +219,13 @@
             }
 
 
-            // =============== DataTable (SOCIOS) ===============
+            // =============== DataTable===============
             var table = $('#dataTable').DataTable({
                 destroy: true,
-                processing: true,
+                /*processing: true,
+                language: {
+                    processing: "Cargando datos...."
+                },*/
                 serverSide: true,
                 ajax: {
                     url: "{{ route('socio.obligaciones.rows') }}",
@@ -230,9 +240,7 @@
                         console.error("Error al cargar los datos:", xhr?.responseText || xhr);
                         Swal.close();
                     },
-                    complete: function() {
-                        Swal.close();
-                    },
+                    complete: function() {},
                 },
                 pageLength: 10,
                 columns: [{ // Establecimiento
@@ -290,6 +298,21 @@
                     [0, "asc"]
                 ]
             });
+
+            $('#dataTable').on('preXhr.dt', function() {
+                    Swal.fire({
+                        title: 'Cargando',
+                        text: 'Por favor espere…',
+                        allowOutsideClick: false,
+                        didOpen: () => Swal.showLoading()
+                    });
+                })
+                .on('xhr.dt', function() {
+                    Swal.close();
+                })
+                .on('error.dt', function() {
+                    Swal.close();
+                });
 
             // Abrir MODAL desde "Detalles"
             $(document).off('click', '.btn-detalles').on('click', '.btn-detalles', function(e) {
@@ -474,14 +497,20 @@
                 if (!file) return;
 
                 const fd = new FormData();
-                fd.append('id_camara', ctx.idCam || ($cam.val() || ''));
                 fd.append('id_socio', ctx.idSoc);
                 fd.append('id_establecimiento', ctx.idEst);
                 fd.append('id_entidad', ctx.idEnt);
                 fd.append('id_obligacion', ctx.idObl);
-                fd.append('year', $modalYear.val() || ctx.year);
                 fd.append('periodo_key', ctx.periodo_key);
-                fd.append('file', file);
+                fd.append('archivo', file); // clave correcta para el backend
+
+                // Loader mientras sube
+                Swal.fire({
+                    title: 'Subiendo archivo',
+                    text: 'Por favor espera…',
+                    allowOutsideClick: false,
+                    didOpen: () => Swal.showLoading()
+                });
 
                 try {
                     await $.ajax({
@@ -494,24 +523,45 @@
                             'X-CSRF-TOKEN': $('meta[name="csrf-token"]').attr('content')
                         }
                     });
-                    Swal.fire({
+
+                    // Cierra loader y muestra confirmación
+                    Swal.close();
+                    await Swal.fire({
                         icon: 'success',
-                        title: 'Archivo cargado',
-                        timer: 1200,
-                        showConfirmButton: false
+                        title: 'Archivo subido correctamente',
+                        confirmButtonText: 'Aceptar',
+                        allowOutsideClick: false
                     });
+
+                    // Recargar modal y tabla principal
                     loadPeriodosSocios();
-                    // refrescar tabla principal (estado)
                     $('#dataTable').DataTable().ajax.reload(null, false);
+
                 } catch (err) {
-                    console.error('Upload error (socios):', err);
-                    Swal.fire({
+                    Swal.close();
+
+                    // Mensaje detallado si viene desde el validador (422)
+                    let msg = 'No se pudo subir el archivo.';
+                    if (err?.status === 422 && err.responseJSON?.errors) {
+                        const errs = err.responseJSON.errors;
+                        msg = (errs.archivo?.join('\n')) ||
+                            Object.values(errs).flat().join('\n') ||
+                            msg;
+                    } else if (err?.responseJSON?.message) {
+                        msg = err.responseJSON.message;
+                    }
+
+                    await Swal.fire({
                         icon: 'error',
-                        title: 'No se pudo cargar el archivo',
-                        confirmButtonText: 'Aceptar'
+                        title: 'Error',
+                        text: msg,
+                        confirmButtonText: 'Aceptar',
+                        allowOutsideClick: false
                     });
                 }
             });
+
+
 
             /*------------------------------------- 
                 FLUJO DE VISUALIZACIÓN DE ARCHIVO 
@@ -572,8 +622,6 @@
                     });
                 }
             });
-
-
         });
     </script>
 @endpush

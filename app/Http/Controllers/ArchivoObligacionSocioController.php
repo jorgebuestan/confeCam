@@ -265,7 +265,6 @@ class ArchivoObligacionSocioController extends Controller
             'id_establecimiento'  => 'required|integer|exists:establecimientos_socios,id',
             'id_entidad'          => 'required|integer|exists:entidades,id',
             'id_obligacion'       => 'required|integer|exists:obligaciones,id',
-            // ✅ NUEVO: igual que en Cámaras
             'periodo_key'         => [
                 'required',
                 'string',
@@ -300,7 +299,6 @@ class ArchivoObligacionSocioController extends Controller
             }
         }
 
-        // ✅ Cambiamos el upsert para que sea por PERÍODO
         $archivo = ArchivoObligacionSocio::where('id_socio', $data['id_socio'])
             ->where('id_establecimiento', $data['id_establecimiento'])
             ->where('id_entidad', $data['id_entidad'])
@@ -317,7 +315,7 @@ class ArchivoObligacionSocioController extends Controller
                 'id_establecimiento' => $data['id_establecimiento'],
                 'id_entidad'         => $data['id_entidad'],
                 'id_obligacion'      => $data['id_obligacion'],
-                'periodo_key'        => $periodoKey,     // ✅ guarda el período
+                'periodo_key'        => $periodoKey,
                 'ruta_archivo'       => '',
                 'validado'           => 0,
                 'estado'             => 0,
@@ -518,8 +516,35 @@ class ArchivoObligacionSocioController extends Controller
         abort_if($year < 2000 || $year > 2100, 422, 'Año inválido');
         abort_if(!$idSocio || !$idEst || !$idEnt || !$idObl, 422, 'Parámetros incompletos');
 
+        /** @var \App\Models\User|\Spatie\Permission\Traits\HasRoles $u */
+        $u = auth()->user();
+        $canVerTodas = $u->hasRole('Superadministrador') || $u->can('Camaras - Modulo - Ver Todas');
+
+        // Si NO puede ver todas: forzar su cámara y validar pertenencia del socio
+        if (!$canVerTodas) {
+            $userCam = (int)($u->camara_id ?? 0);
+            abort_unless($userCam > 0, 403, 'Usuario sin cámara asignada.');
+            if ($idCamara && $idCamara !== $userCam) {
+                abort(403, 'No autorizado para operar en otra cámara.');
+            }
+            $idCamara = $userCam;
+
+            $pertenece = DB::table('camaras_socios')
+                ->where('estado', 1)
+                ->where('id_camara', $idCamara)
+                ->where('id_socio', $idSocio)
+                ->exists();
+            abort_unless($pertenece, 403, 'El socio no pertenece a su cámara.');
+        }
+
+        // Autoriza por cámara
+        if ($idCamara) {
+            $this->authorize('viewByCamaraId', [ArchivoObligacionSocio::class, $idCamara]);
+        } else {
+            $this->authorize('viewAny', ArchivoObligacionSocio::class);
+        }
+
         // 1) Asignación + policy
-        // Traemos la "asignación" de socio-obligación (so) y metadatos necesarios
         $so = DB::table('socios_obligaciones as so')
             ->join('obligaciones as o', 'o.id', '=', 'so.id_obligacion')
             ->join('tiempo_presentacion as tp', 'tp.id', '=', 'o.id_tiempo_presentacion')
@@ -545,14 +570,6 @@ class ArchivoObligacionSocioController extends Controller
             ->first();
 
         abort_unless($so, 404, 'Asignación no encontrada');
-
-        // Si viene cámara, autoriza por cámara (igual que en cámaras)
-        if ($idCamara) {
-            $this->authorize('viewByCamaraId', [ArchivoObligacionSocio::class, $idCamara]);
-        } else {
-            // Si no viene, al menos autoriza a ver en general
-            $this->authorize('viewAny', ArchivoObligacionSocio::class);
-        }
 
         $isUnicaVez = str_contains(mb_strtolower($so->tiempo_desc ?? ''), 'única')
             || str_contains(mb_strtolower($so->tiempo_desc ?? ''), 'unica');

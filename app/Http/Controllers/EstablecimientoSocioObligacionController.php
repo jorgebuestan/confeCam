@@ -350,51 +350,172 @@ class EstablecimientoSocioObligacionController extends Controller
     }
 
 
+    // public function detalle_obligacion_establecimiento_socio($id)
+    // {
+    //     $this->authorize('viewAny', SocioObligacion::class);
+
+    //     $socioObl = SocioObligacion::with(['socio', 'entidad', 'obligacion', 'establecimientos'])->find($id);
+    //     if (!$socioObl) {
+    //         return response()->json(['error' => 'Registro no encontrado'], 404);
+    //     }
+
+    //     $logIns = LogActivity::with('user')->where('record_id', $id)->where('table_name', 'socios_obligaciones')->where('action', 'insert')->get();
+    //     $logUpd = LogActivity::with('user')->where('record_id', $id)->where('table_name', 'socios_obligaciones')->where('action', 'update')->get();
+
+    //     $ins = $logIns->map(function ($log) {
+    //         return [
+    //             'created_at' => $log->created_at,
+    //             'user_id'    => $log->user_id,
+    //             'user'       => [
+    //                 'name' => $log->user->name,
+    //                 'email' => $log->user->email,
+    //                 'username' => $log->user->username
+    //             ]
+    //         ];
+    //     });
+
+    //     $upd = $logUpd->map(function ($log) {
+    //         return [
+    //             'created_at' => $log->created_at,
+    //             'user_id'    => $log->user_id,
+    //             'user'       => [
+    //                 'name' => $log->user->name,
+    //                 'email' => $log->user->email,
+    //                 'username' => $log->user->username
+    //             ]
+    //         ];
+    //     });
+
+    //     $out = array_merge($socioObl->toArray(), [
+    //         'insert' => $ins[0] ?? null,
+    //         'update' => $upd ?? null,
+    //     ]);
+
+    //     return response()->json($out);
+    // }
+
     public function detalle_obligacion_establecimiento_socio($id)
     {
-        $this->authorize('viewAny', SocioObligacion::class);
+        // 1) Carga instancia y policy por registro
+        $socioObl = SocioObligacion::findOrFail($id);
+        Log::info("Detalle obligiacion establecimiento socio ID: {$id}");
+        $this->authorize('view', $socioObl);
 
-        $socioObl = SocioObligacion::with(['socio', 'entidad', 'obligacion', 'establecimientos'])->find($id);
+        // 2) Carga relaciones
+        $socioObl->load(['socio', 'entidad', 'obligacion', 'establecimientos']);
         if (!$socioObl) {
             return response()->json(['error' => 'Registro no encontrado'], 404);
         }
 
-        $logIns = LogActivity::with('user')->where('record_id', $id)->where('table_name', 'socios_obligaciones')->where('action', 'insert')->get();
-        $logUpd = LogActivity::with('user')->where('record_id', $id)->where('table_name', 'socios_obligaciones')->where('action', 'update')->get();
+        // 3) Logs sin hardcodear la tabla y usando optional()
+        $table = (new SocioObligacion)->getTable();
 
-        $ins = $logIns->map(function ($log) {
-            return [
-                'created_at' => $log->created_at,
-                'user_id'    => $log->user_id,
-                'user'       => [
-                    'name' => $log->user->name,
-                    'email' => $log->user->email,
-                    'username' => $log->user->username
-                ]
-            ];
-        });
+        $logIns = LogActivity::with('user')
+            ->where('record_id', $id)->where('table_name', $table)->where('action', 'insert')
+            ->orderBy('created_at')->get()->map(function ($log) {
+                return [
+                    'created_at' => optional($log->created_at)->toDateTimeString(),
+                    'user_id'    => $log->user_id,
+                    'user'       => [
+                        'name'     => optional($log->user)->name,
+                        'email'    => optional($log->user)->email,
+                        'username' => optional($log->user)->username,
+                    ],
+                ];
+            });
 
-        $upd = $logUpd->map(function ($log) {
-            return [
-                'created_at' => $log->created_at,
-                'user_id'    => $log->user_id,
-                'user'       => [
-                    'name' => $log->user->name,
-                    'email' => $log->user->email,
-                    'username' => $log->user->username
-                ]
-            ];
-        });
+        $logUpd = LogActivity::with('user')
+            ->where('record_id', $id)->where('table_name', $table)->where('action', 'update')
+            ->orderBy('created_at')->get()->map(function ($log) {
+                return [
+                    'created_at' => optional($log->created_at)->toDateTimeString(),
+                    'user_id'    => $log->user_id,
+                    'user'       => [
+                        'name'     => optional($log->user)->name,
+                        'email'    => optional($log->user)->email,
+                        'username' => optional($log->user)->username,
+                    ],
+                ];
+            });
 
         $out = array_merge($socioObl->toArray(), [
-            'insert' => $ins[0] ?? null,
-            'update' => $upd ?? null,
+            'insert' => $logIns[0] ?? null,
+            'update' => $logUpd ?? null,
         ]);
 
         return response()->json($out);
     }
 
+
     public function modificar_obligacion_establecimiento_socio(Request $request)
+    {
+        try {
+            $validator = Validator::make($request->all(), [
+                'id'                 => 'required|integer', // opcional: |exists:socios_obligaciones,id
+                'fecha_inicio'       => 'sometimes|nullable|date_format:d/m/Y',
+                'fecha_presentacion' => 'sometimes|nullable|date_format:d/m/Y',
+            ]);
+
+            if ($validator->fails()) {
+                return response()->json(['message' => 'Datos incorrectos', 'errors' => $validator->errors()], 422);
+            }
+
+            $data = $validator->validated();
+
+            /** @var \App\Models\SocioObligacion $s */
+            $s = SocioObligacion::findOrFail($data['id']);
+            $this->authorize('update', $s);
+
+            DB::beginTransaction();
+
+            // Normalización d/m/Y -> Y-m-d
+            $nuevaFechaInicio = !empty($data['fecha_inicio'])
+                ? Carbon::createFromFormat('d/m/Y', $data['fecha_inicio'])->format('Y-m-d')
+                : null;
+
+            $nuevaFechaPresentacion = !empty($data['fecha_presentacion'])
+                ? Carbon::createFromFormat('d/m/Y', $data['fecha_presentacion'])->format('Y-m-d')
+                : null;
+
+            // Detectar cambio respecto a los valores actuales
+            $cambioFechas = ($s->fecha_inicio !== $nuevaFechaInicio)
+                || ($s->fecha_presentacion !== $nuevaFechaPresentacion);
+
+            // Actualizar
+            $s->update([
+                'fecha_inicio'       => $nuevaFechaInicio,
+                'fecha_presentacion' => $nuevaFechaPresentacion,
+            ]);
+
+            // Sincronizar períodos AOS/OC SOLO si cambió alguna fecha (igual que en Cámaras)
+            if ($cambioFechas) {
+                try {
+                    app(\App\Services\ObligacionesCumplimientoService::class)
+                        ->syncAOSyOCPorCambioFechaInicioSocio((int) $s->id);
+                } catch (\Throwable $e) {
+                    // No romper la actualización por un problema en el service; solo loguea
+                    Log::warning('syncAOSyOCPorCambioFechaInicioSocio fallo: ' . $e->getMessage(), ['socio_obl_id' => $s->id]);
+                }
+            }
+
+            DB::commit();
+            return response()->json(['message' => 'Obligación actualizada correctamente'], 200);
+        } catch (\Throwable $th) {
+            DB::rollBack();
+            Log::error($th);
+
+            $debug = config('app.debug') ? [
+                'error_detail' => $th->getMessage(),
+                'error_line'   => $th->getLine(),
+                'error_file'   => $th->getFile(),
+            ] : [];
+
+            return response()->json(array_merge(['message' => 'Error al actualizar la obligación'], $debug), 500);
+        }
+    }
+
+
+    /*public function modificar_obligacion_establecimiento_socio(Request $request)
     {
 
         try {
@@ -450,7 +571,7 @@ class EstablecimientoSocioObligacionController extends Controller
 
             return response()->json(array_merge(['message' => 'Error al actualizar la obligación'], $debug), 500);
         }
-    }
+    }*/
 
     public function eliminarObligacionEstablecimientoSocio($id)
     {
