@@ -17,6 +17,7 @@ class Cupon extends Model
 
     protected $casts = [
         'expira_en' => 'datetime',
+        'estado' => 'integer',
     ];
 
     public function beneficio()
