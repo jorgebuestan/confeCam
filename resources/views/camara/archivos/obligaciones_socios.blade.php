@@ -234,7 +234,7 @@
                         d.start = d.start || 0;
                         d.length = d.length || 10;
                         d.id_camara = $('#camara').val();
-                        d.id_socio = $('#socio').val() || $('#socio_id').val();
+                        d.id_socio = $('#socio').val();
                     },
                     error: function(xhr) {
                         console.error("Error al cargar los datos:", xhr?.responseText || xhr);

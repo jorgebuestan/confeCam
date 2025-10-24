@@ -54,6 +54,206 @@ class ArchivoObligacionSocioController extends Controller
      * DataTables (server-side)
      * Filtros: id_camara (op), id_socio (req), con_archivo ('1'|'0'|null)
      */
+
+
+    // public function rows(Request $request)
+    // {
+    //     $this->authorize('viewAny', ArchivoObligacionSocio::class);
+
+    //     /** @var \App\Models\User|\Spatie\Permission\Traits\HasRoles $u */
+    //     $u = auth()->user();
+    //     $canVerTodas = $u->hasRole('Superadministrador') || $u->can('Camaras - Modulo - Ver Todas');
+
+    //     $draw        = (int) $request->input('draw', 1);
+    //     $start       = (int) $request->input('start', 0);
+    //     $length      = (int) $request->input('length', 10);
+    //     $idCamaraReq = $request->input('id_camara');
+    //     $idSocio     = $request->input('id_socio');
+    //     $search      = trim((string) $request->input('search.value', ''));
+
+    //     if (!$idSocio || (string)$idSocio === '-1') {
+    //         return response()->json([
+    //             'draw' => $draw,
+    //             'recordsTotal' => 0,
+    //             'recordsFiltered' => 0,
+    //             'data' => [],
+    //         ]);
+    //     }
+
+    //     // Scoping cámara
+    //     $idCamara = $canVerTodas ? $idCamaraReq : $u->camara_id;
+
+    //     $base = DB::table('socios_obligaciones as so')
+    //         ->join('establecimientos_socios as es', 'es.id', '=', 'so.id_establecimiento')
+    //         ->leftJoin('entidades as en', 'en.id', '=', 'so.id_entidad')
+    //         ->join('obligaciones as o', 'o.id', '=', 'so.id_obligacion')
+    //         ->leftJoin('archivos_obligaciones_socios as aos', function ($j) {
+    //             $j->on('aos.id_socio', '=', 'so.id_socio')
+    //                 ->on('aos.id_establecimiento', '=', 'so.id_establecimiento')
+    //                 ->on('aos.id_entidad', '=', 'so.id_entidad')
+    //                 ->on('aos.id_obligacion', '=', 'so.id_obligacion');
+    //         })
+    //         ->join('socios as s', 's.id', '=', 'so.id_socio')
+    //         ->where('so.estado', 1)
+    //         ->where('s.estado', 1)
+    //         ->whereIn('s.id_tipo_personeria', [2, 3])
+    //         ->where('so.id_socio', $idSocio);
+
+    //     if ($idCamara && (string)$idCamara !== '-1') {
+    //         $base->join('camaras_socios as cs', function ($j) use ($idCamara) {
+    //             $j->on('cs.id_socio', '=', 'so.id_socio')
+    //                 ->where('cs.estado', 1)
+    //                 ->where('cs.id_camara', $idCamara);
+    //         });
+    //     } elseif (!$canVerTodas) {
+    //         $base->join('camaras_socios as cs', function ($j) use ($u) {
+    //             $j->on('cs.id_socio', '=', 'so.id_socio')
+    //                 ->where('cs.estado', 1)
+    //                 ->where('cs.id_camara', $u->camara_id);
+    //         });
+    //     }
+
+    //     // Filtro de búsqueda
+    //     if ($search !== '') {
+    //         $base->where(function ($q) use ($search) {
+    //             $q->where('en.entidad', 'like', "%{$search}%")
+    //                 ->orWhere('o.obligacion', 'like', "%{$search}%")
+    //                 ->orWhere('es.secuencial', 'like', "%{$search}%");
+    //         });
+    //     }
+
+    //     $selectAgg = [
+    //         'so.id_socio',
+    //         'so.id_establecimiento',
+    //         'so.id_entidad',
+    //         'so.id_obligacion',
+    //         'es.secuencial as establecimiento_codigo',
+    //         'en.entidad',
+    //         'o.obligacion',
+    //         DB::raw('COUNT(aos.periodo_key) as total_periodos'),
+    //         DB::raw("SUM(CASE WHEN aos.estado = 1 AND aos.ruta_archivo IS NOT NULL AND aos.ruta_archivo <> '' THEN 1 ELSE 0 END) as con_archivo"),
+    //         DB::raw(($idCamara && (string)$idCamara !== '-1') ? (int)$idCamara . ' as id_camara' : 'NULL as id_camara'),
+    //         // Para preferir un id existente como co_id (si hay un archivo cualquiera), o construir una clave compuesta
+    //         DB::raw('MAX(aos.id) as any_archivo_id'),
+    //     ];
+
+    //     $groupCols = [
+    //         'so.id_socio',
+    //         'so.id_establecimiento',
+    //         'so.id_entidad',
+    //         'so.id_obligacion',
+    //         'es.secuencial',
+    //         'en.entidad',
+    //         'o.obligacion',
+    //     ];
+
+    //     $grouped = (clone $base)
+    //         ->groupBy($groupCols)
+    //         ->select($selectAgg);
+
+    //     // Conteos para DataTables
+    //     // recordsTotal = número de grupos sin filtro de búsqueda (reconstruimos base sin búsqueda)
+    //     $baseForTotal = DB::table('socios_obligaciones as so')
+    //         ->join('establecimientos_socios as es', 'es.id', '=', 'so.id_establecimiento')
+    //         ->leftJoin('entidades as en', 'en.id', '=', 'so.id_entidad')
+    //         ->join('obligaciones as o', 'o.id', '=', 'so.id_obligacion')
+    //         ->leftJoin('archivos_obligaciones_socios as aos', function ($j) {
+    //             $j->on('aos.id_socio', '=', 'so.id_socio')
+    //                 ->on('aos.id_establecimiento', '=', 'so.id_establecimiento')
+    //                 ->on('aos.id_entidad', '=', 'so.id_entidad')
+    //                 ->on('aos.id_obligacion', '=', 'so.id_obligacion');
+    //         })
+    //         ->join('socios as s', 's.id', '=', 'so.id_socio')
+    //         ->where('so.estado', 1)
+    //         ->where('s.estado', 1)
+    //         ->whereIn('s.id_tipo_personeria', [2, 3])
+    //         ->where('so.id_socio', $idSocio);
+
+    //     if ($idCamara && (string)$idCamara !== '-1') {
+    //         $baseForTotal->join('camaras_socios as cs', function ($j) use ($idCamara) {
+    //             $j->on('cs.id_socio', '=', 'so.id_socio')
+    //                 ->where('cs.estado', 1)
+    //                 ->where('cs.id_camara', $idCamara);
+    //         });
+    //     } elseif (!$canVerTodas) {
+    //         $baseForTotal->join('camaras_socios as cs', function ($j) use ($u) {
+    //             $j->on('cs.id_socio', '=', 'so.id_socio')
+    //                 ->where('cs.estado', 1)
+    //                 ->where('cs.id_camara', $u->camara_id);
+    //         });
+    //     }
+
+    //     $recordsTotal = (clone $baseForTotal)->groupBy($groupCols)->count();
+    //     $recordsFiltered = (clone $grouped)->count();
+
+    //     // Orden (0: Establecimiento | 1: Entidad | 2: Obligación | 3: Estado)
+    //     $orderIdx = (int) $request->input('order.0.column', 0);
+    //     $orderDir = $request->input('order.0.dir', 'asc') === 'desc' ? 'desc' : 'asc';
+
+    //     // Expresión de estado "Al día" (1/0) con agregados, para usar en ORDER BY
+    //     $alDiaOrderExpr = "CASE WHEN COUNT(aos.periodo_key) > 0
+    //                         AND SUM(CASE WHEN aos.estado = 1 AND aos.ruta_archivo IS NOT NULL AND aos.ruta_archivo <> '' THEN 1 ELSE 0 END) = COUNT(aos.periodo_key)
+    //                         THEN 1 ELSE 0 END";
+
+    //     // Para ordenar por columnas reales/agregadas
+    //     $orderable = [
+    //         0 => 'es.secuencial',
+    //         1 => 'en.entidad',
+    //         2 => 'o.obligacion',
+    //         3 => DB::raw($alDiaOrderExpr),
+    //     ];
+    //     $orderCol = $orderable[$orderIdx] ?? 'es.secuencial';
+
+    //     // Paginación
+    //     $rows = (clone $base)
+    //         ->groupBy($groupCols)
+    //         ->select($selectAgg)
+    //         ->orderBy($orderCol, $orderDir)
+    //         ->skip($start)
+    //         ->take($length)
+    //         ->get();
+
+    //     // Permiso para el botón "Detalles"
+    //     $permDetalles = $u->can('Socios - Archivos Obligaciones - Detalles');
+
+    //     // Mapear filas al formato DataTables esperado por el front
+    //     $data = $rows->map(function ($r) use ($permDetalles) {
+
+    //         $total  = (int)($r->total_periodos ?? 0);
+    //         $conArc = (int)($r->con_archivo ?? 0);
+    //         $alDia  = $total > 0 && $conArc === $total;
+
+    //         return [
+    //             'establecimiento_codigo' => $r->establecimiento_codigo !== null
+    //                 ? str_pad((string)$r->establecimiento_codigo, 3, '0', STR_PAD_LEFT)
+    //                 : '—',
+    //             'entidad'                => $r->entidad ?? '—',
+    //             'obligacion'             => $r->obligacion,
+    //             'al_dia'                 => $alDia, // para los badges en la UI
+
+    //             // Contexto para el modal
+    //             'id_camara'              => $r->id_camara,
+    //             'id_socio'               => $r->id_socio,
+    //             'id_establecimiento'     => $r->id_establecimiento,
+    //             'id_entidad'             => $r->id_entidad,
+    //             'id_obligacion'          => $r->id_obligacion,
+
+    //             // co_id similar a cámaras: usa un id de archivo si existe, o clave compuesta
+    //             'co_id'                  => $r->any_archivo_id
+    //                 ?: sprintf('%s-%s-%s-%s', $r->id_socio, $r->id_establecimiento, $r->id_entidad, $r->id_obligacion),
+
+    //             'can_detalles'           => (bool) $permDetalles,
+    //         ];
+    //     });
+
+    //     return response()->json([
+    //         'draw'            => $draw,
+    //         'recordsTotal'    => $recordsTotal,
+    //         'recordsFiltered' => $recordsFiltered,
+    //         'data'            => $data,
+    //     ]);
+    // }
+
     public function rows(Request $request)
     {
         $this->authorize('viewAny', ArchivoObligacionSocio::class);
@@ -78,25 +278,21 @@ class ArchivoObligacionSocioController extends Controller
             ]);
         }
 
-        // Scoping cámara
+        // Alcance por cámara
         $idCamara = $canVerTodas ? $idCamaraReq : $u->camara_id;
 
+        // -------- BASE COMÚN SIN AOS (para no multiplicar filas) --------
         $base = DB::table('socios_obligaciones as so')
             ->join('establecimientos_socios as es', 'es.id', '=', 'so.id_establecimiento')
             ->leftJoin('entidades as en', 'en.id', '=', 'so.id_entidad')
             ->join('obligaciones as o', 'o.id', '=', 'so.id_obligacion')
-            ->leftJoin('archivos_obligaciones_socios as aos', function ($j) {
-                $j->on('aos.id_socio', '=', 'so.id_socio')
-                    ->on('aos.id_establecimiento', '=', 'so.id_establecimiento')
-                    ->on('aos.id_entidad', '=', 'so.id_entidad')
-                    ->on('aos.id_obligacion', '=', 'so.id_obligacion');
-            })
             ->join('socios as s', 's.id', '=', 'so.id_socio')
             ->where('so.estado', 1)
             ->where('s.estado', 1)
             ->whereIn('s.id_tipo_personeria', [2, 3])
             ->where('so.id_socio', $idSocio);
 
+        // Pivot cámara
         if ($idCamara && (string)$idCamara !== '-1') {
             $base->join('camaras_socios as cs', function ($j) use ($idCamara) {
                 $j->on('cs.id_socio', '=', 'so.id_socio')
@@ -111,30 +307,27 @@ class ArchivoObligacionSocioController extends Controller
             });
         }
 
-        // Filtro de búsqueda
+        // Búsqueda
+        $filteredBase = clone $base;
         if ($search !== '') {
-            $base->where(function ($q) use ($search) {
+            $filteredBase->where(function ($q) use ($search) {
                 $q->where('en.entidad', 'like', "%{$search}%")
                     ->orWhere('o.obligacion', 'like', "%{$search}%")
                     ->orWhere('es.secuencial', 'like', "%{$search}%");
             });
         }
 
-        $selectAgg = [
-            'so.id_socio',
-            'so.id_establecimiento',
-            'so.id_entidad',
-            'so.id_obligacion',
-            'es.secuencial as establecimiento_codigo',
-            'en.entidad',
-            'o.obligacion',
-            DB::raw('COUNT(aos.periodo_key) as total_periodos'),
-            DB::raw("SUM(CASE WHEN aos.estado = 1 AND aos.ruta_archivo IS NOT NULL AND aos.ruta_archivo <> '' THEN 1 ELSE 0 END) as con_archivo"),
-            DB::raw(($idCamara && (string)$idCamara !== '-1') ? (int)$idCamara . ' as id_camara' : 'NULL as id_camara'),
-            // Para preferir un id existente como co_id (si hay un archivo cualquiera), o construir una clave compuesta
-            DB::raw('MAX(aos.id) as any_archivo_id'),
-        ];
+        // ---- Conteos correctos (DISTINCT por asignación; SIN AOS) ----
+        $distinctExpr = "CONCAT_WS('-', so.id_socio, so.id_establecimiento, so.id_entidad, so.id_obligacion)";
+        $recordsTotal = (clone $base)
+            ->select(DB::raw("COUNT(DISTINCT {$distinctExpr}) as c"))
+            ->value('c');
 
+        $recordsFiltered = (clone $filteredBase)
+            ->select(DB::raw("COUNT(DISTINCT {$distinctExpr}) as c"))
+            ->value('c');
+
+        // -------- DATA: ahora sí unimos AOS, agregamos y agrupamos --------
         $groupCols = [
             'so.id_socio',
             'so.id_establecimiento',
@@ -145,55 +338,40 @@ class ArchivoObligacionSocioController extends Controller
             'o.obligacion',
         ];
 
-        $grouped = (clone $base)
-            ->groupBy($groupCols)
-            ->select($selectAgg);
+        $selectAgg = [
+            'so.id_socio',
+            'so.id_establecimiento',
+            'so.id_entidad',
+            'so.id_obligacion',
+            'es.secuencial as establecimiento_codigo',
+            'en.entidad',
+            'o.obligacion',
+            // métricas para el badge
+            DB::raw('COUNT(aos.periodo_key) as total_periodos'),
+            DB::raw("SUM(CASE WHEN aos.estado = 1 AND aos.ruta_archivo IS NOT NULL AND aos.ruta_archivo <> '' THEN 1 ELSE 0 END) as con_archivo"),
+            DB::raw(($idCamara && (string)$idCamara !== '-1') ? (int)$idCamara . ' as id_camara' : 'NULL as id_camara'),
+            DB::raw('MAX(aos.id) as any_archivo_id'),
+        ];
 
-        // Conteos para DataTables
-        // recordsTotal = número de grupos sin filtro de búsqueda (reconstruimos base sin búsqueda)
-        $baseForTotal = DB::table('socios_obligaciones as so')
-            ->join('establecimientos_socios as es', 'es.id', '=', 'so.id_establecimiento')
-            ->leftJoin('entidades as en', 'en.id', '=', 'so.id_entidad')
-            ->join('obligaciones as o', 'o.id', '=', 'so.id_obligacion')
+        $dataQ = (clone $filteredBase)
             ->leftJoin('archivos_obligaciones_socios as aos', function ($j) {
                 $j->on('aos.id_socio', '=', 'so.id_socio')
                     ->on('aos.id_establecimiento', '=', 'so.id_establecimiento')
                     ->on('aos.id_entidad', '=', 'so.id_entidad')
                     ->on('aos.id_obligacion', '=', 'so.id_obligacion');
             })
-            ->join('socios as s', 's.id', '=', 'so.id_socio')
-            ->where('so.estado', 1)
-            ->where('s.estado', 1)
-            ->whereIn('s.id_tipo_personeria', [2, 3])
-            ->where('so.id_socio', $idSocio);
-
-        if ($idCamara && (string)$idCamara !== '-1') {
-            $baseForTotal->join('camaras_socios as cs', function ($j) use ($idCamara) {
-                $j->on('cs.id_socio', '=', 'so.id_socio')
-                    ->where('cs.estado', 1)
-                    ->where('cs.id_camara', $idCamara);
-            });
-        } elseif (!$canVerTodas) {
-            $baseForTotal->join('camaras_socios as cs', function ($j) use ($u) {
-                $j->on('cs.id_socio', '=', 'so.id_socio')
-                    ->where('cs.estado', 1)
-                    ->where('cs.id_camara', $u->camara_id);
-            });
-        }
-
-        $recordsTotal = (clone $baseForTotal)->groupBy($groupCols)->count();
-        $recordsFiltered = (clone $grouped)->count();
+            ->groupBy($groupCols)
+            ->select($selectAgg);
 
         // Orden (0: Establecimiento | 1: Entidad | 2: Obligación | 3: Estado)
         $orderIdx = (int) $request->input('order.0.column', 0);
         $orderDir = $request->input('order.0.dir', 'asc') === 'desc' ? 'desc' : 'asc';
 
-        // Expresión de estado "Al día" (1/0) con agregados, para usar en ORDER BY
+        // expresión para ordenar por estado "Al día"
         $alDiaOrderExpr = "CASE WHEN COUNT(aos.periodo_key) > 0
-                            AND SUM(CASE WHEN aos.estado = 1 AND aos.ruta_archivo IS NOT NULL AND aos.ruta_archivo <> '' THEN 1 ELSE 0 END) = COUNT(aos.periodo_key)
-                            THEN 1 ELSE 0 END";
+                         AND SUM(CASE WHEN aos.estado = 1 AND aos.ruta_archivo IS NOT NULL AND aos.ruta_archivo <> '' THEN 1 ELSE 0 END) = COUNT(aos.periodo_key)
+                       THEN 1 ELSE 0 END";
 
-        // Para ordenar por columnas reales/agregadas
         $orderable = [
             0 => 'es.secuencial',
             1 => 'en.entidad',
@@ -202,21 +380,16 @@ class ArchivoObligacionSocioController extends Controller
         ];
         $orderCol = $orderable[$orderIdx] ?? 'es.secuencial';
 
-        // Paginación
-        $rows = (clone $base)
-            ->groupBy($groupCols)
-            ->select($selectAgg)
+        $rows = $dataQ
             ->orderBy($orderCol, $orderDir)
             ->skip($start)
             ->take($length)
             ->get();
 
-        // Permiso para el botón "Detalles"
+        // Permiso botón "Detalles"
         $permDetalles = $u->can('Socios - Archivos Obligaciones - Detalles');
 
-        // Mapear filas al formato DataTables esperado por el front
         $data = $rows->map(function ($r) use ($permDetalles) {
-
             $total  = (int)($r->total_periodos ?? 0);
             $conArc = (int)($r->con_archivo ?? 0);
             $alDia  = $total > 0 && $conArc === $total;
@@ -227,7 +400,7 @@ class ArchivoObligacionSocioController extends Controller
                     : '—',
                 'entidad'                => $r->entidad ?? '—',
                 'obligacion'             => $r->obligacion,
-                'al_dia'                 => $alDia, // para los badges en la UI
+                'al_dia'                 => $alDia,
 
                 // Contexto para el modal
                 'id_camara'              => $r->id_camara,
@@ -236,7 +409,7 @@ class ArchivoObligacionSocioController extends Controller
                 'id_entidad'             => $r->id_entidad,
                 'id_obligacion'          => $r->id_obligacion,
 
-                // co_id similar a cámaras: usa un id de archivo si existe, o clave compuesta
+                // id “co_id” auxiliar
                 'co_id'                  => $r->any_archivo_id
                     ?: sprintf('%s-%s-%s-%s', $r->id_socio, $r->id_establecimiento, $r->id_entidad, $r->id_obligacion),
 
@@ -246,11 +419,12 @@ class ArchivoObligacionSocioController extends Controller
 
         return response()->json([
             'draw'            => $draw,
-            'recordsTotal'    => $recordsTotal,
-            'recordsFiltered' => $recordsFiltered,
+            'recordsTotal'    => (int) $recordsTotal,
+            'recordsFiltered' => (int) $recordsFiltered,
             'data'            => $data,
         ]);
     }
+
 
 
     /**
