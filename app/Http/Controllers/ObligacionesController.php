@@ -14,28 +14,10 @@ use Carbon\Carbon;
 
 class ObligacionesController extends Controller
 {
+
     public function maestro_obligaciones()
     {
-        $this->authorize('viewAny', Obligacion::class);
-
-        $tiempo_presentacion = TiempoPresentacion::pluck('descripcion', 'id');
-        $tipo_presentacion   = TipoPresentacion::pluck('descripcion', 'id');
-
-        // Flags para renderizar botones en Blade/JS si los necesitas
-
-        /** @var \App\Models\User|\Spatie\Permission\Traits\HasRoles $u */
-        $u = Auth::user();
-        $canCreate  = $u->can('Obligaciones Legales - Obligaciones - Crear');
-        $canEdit    = $u->can('Obligaciones Legales - Obligaciones - Editar');
-        $canDelete  = $u->can('Obligaciones Legales - Obligaciones - Eliminar');
-
-        return view('administrador.obligaciones.maestro_obligaciones', compact(
-            'tiempo_presentacion',
-            'tipo_presentacion',
-            'canCreate',
-            'canEdit',
-            'canDelete'
-        ));
+        return redirect()->route('admin.obligaciones_legales.index', ['tab' => 'obligaciones_mto']);
     }
 
     public function obtener_listado_obligaciones(Request $request)
@@ -100,10 +82,10 @@ class ObligacionesController extends Controller
             if ((int)$request->input('tipo_boton') === 1) {
                 $acciones = [];
                 if ($canEdit) {
-                    $acciones[] = '<button class="btn btn-outline-warning mb-3 btn-sm rounded-pill open-modal" title="Modificar" data-id="' . $obligacion->id . '">&nbsp;<i class="fa fa-pen"></i>&nbsp;</button>';
+                    $acciones[] = '<button class="btn btn-outline-warning mb-3 btn-sm rounded-pill open-modal-obligaciones" title="Modificar" data-id="' . $obligacion->id . '">&nbsp;<i class="fa fa-pen"></i>&nbsp;</button>';
                 }
                 if ($canDelete) {
-                    $acciones[] = '<button class="btn btn-outline-danger btn-sm rounded-pill mb-3 delete-obligacion" title="Eliminar" data-id="' . $obligacion->id . '">&nbsp;<i class="fa fa-trash"></i></button>';
+                    $acciones[] = '<button class="btn btn-outline-danger btn-sm rounded-pill mb-3 delete-obligacion-mto" title="Eliminar" data-id="' . $obligacion->id . '">&nbsp;<i class="fa fa-trash"></i></button>';
                 }
                 $boton = '<div class="d-flex justify-content-center align-items-center gap-2">' . implode('', $acciones) . '</div>';
             }

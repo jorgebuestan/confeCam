@@ -632,6 +632,10 @@ Route::middleware(['auth', SetCurrentCamaraContext::class])->group(function () {
 
     ----------------------------------------------------------*/
 
+    Route::get('/administrador/obligaciones', function () {
+        return redirect()->route('admin.obligaciones_legales.index', ['tab' => 'obligaciones_mto']);
+    })->name('admin.maestro_obligaciones');
+
     // Vista
     Route::get('/administrador/maestro_obligaciones', [ObligacionesController::class, 'maestro_obligaciones'])
         ->name('admin.maestro_obligaciones');
@@ -731,7 +735,7 @@ Route::middleware(['auth', SetCurrentCamaraContext::class])->group(function () {
     Route::get('/administrador/aplicacion/negocios/{negocio}/editar', [AplicacionController::class, 'editarNegocio'])->middleware('auth')->name('admin.aplicacion_negocios.edit');
     Route::put('/administrador/aplicacion/negocios/{negocio}', [AplicacionController::class, 'actualizarNegocio'])->middleware('auth')->name('admin.aplicacion_negocios.update');
     Route::patch('/administrador/aplicacion/negocios/{negocio}/estado', [AplicacionController::class, 'cambiarEstadoNegocio'])->middleware('auth')->name('admin.aplicacion_negocios.estado');
-    
+
     //Manejo de Negocios - Sucursales
     Route::get('/administrador/aplicacion/negocios/{negocio}/sucursales/{sucursal}/editar', [AplicacionController::class, 'editarSucursal'])->middleware('auth')->name('admin.aplicacion_negocios.sucursales.editar');
     Route::get('/administrador/aplicacion/negocios/{negocio}/sucursales', [AplicacionController::class, 'sucursales'])->middleware('auth')->name('admin.aplicacion_negocios.sucursales');
@@ -743,7 +747,7 @@ Route::middleware(['auth', SetCurrentCamaraContext::class])->group(function () {
     Route::post('/administrador/aplicacion/negocios/{negocio}/beneficios', [\App\Http\Controllers\Administrador\BeneficioController::class, 'store'])->middleware('auth')->name('admin.aplicacion_negocios.beneficios.store');
     Route::get('/administrador/aplicacion/negocios/{negocio}/beneficios/{beneficio}/edit', [\App\Http\Controllers\Administrador\BeneficioController::class, 'edit'])->middleware('auth')->name('admin.aplicacion_negocios.beneficios.edit');
     Route::put('/administrador/aplicacion/negocios/{negocio}/beneficios/{beneficio}', [\App\Http\Controllers\Administrador\BeneficioController::class, 'update'])->middleware('auth')->name('admin.aplicacion_negocios.beneficios.update');
-    
+
     //Manejo de Banners
     Route::get('/administrador/aplicacion/banners', [AplicacionController::class, 'banners'])->middleware('auth')->name('admin.aplicacion_banners');
     Route::post('/administrador/aplicacion/banners', [AplicacionController::class, 'guardarBanner'])->middleware('auth')->name('admin.aplicacion_banners.store');

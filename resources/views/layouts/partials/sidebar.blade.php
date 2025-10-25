@@ -143,18 +143,15 @@
                             @canany([
                                 'Obligaciones Legales - Entidades - Ver',
                                 'Obligaciones Legales - Obligaciones por Entidad - Ver',
+                                'Obligaciones Legales - Obligaciones - Ver'
                                 ])
                                 <li>
                                     <a href="{{ route('admin.obligaciones_legales.index') }}"
                                         class="block text-gray-300 hover:text-white">
-                                        💼 Entidades y Obligaciones Legales
+                                        💼 Mantenimiento de Entidades y Obligaciones
                                     </a>
                                 </li>
                             @endcanany
-                            @can('Obligaciones Legales - Obligaciones - Ver')
-                                <li><a href="{{ route('admin.maestro_obligaciones') }}"
-                                        class="block text-gray-300 hover:text-white">🪛 Mantenimiento de Obligaciones</a></li>
-                            @endcan
                         </ul>
                     </details>
                 </li>

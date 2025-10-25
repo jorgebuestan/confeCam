@@ -279,16 +279,6 @@
     </div>
     <!-- Modal -->
 
-    <div id="carga"
-        style="display: none; text-align: center; position: fixed; top: 0; left: 0; width: 100%; height: 100%; background-color: rgba(0, 0, 0, 0.5); z-index: 9999;">
-        <div style="position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%);">
-            <img src="{{ asset('storage/loading/loading_256.gif') }}" alt="Cargando..."
-                style="width: 50px; height: 50px;">
-            <p style="color: white;">Procesando petición, por favor espera...</p>
-        </div>
-    </div>
-
-
 
     <!-- jQuery (una sola vez y versión completa) -->
     <script src="https://code.jquery.com/jquery-3.6.0.min.js"></script>
