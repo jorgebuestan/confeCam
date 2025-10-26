@@ -26,6 +26,7 @@ use App\Models\DocumentoCamara;
 use Illuminate\Validation\ValidationException;
 use Spatie\Permission\Models\Role;
 use Spatie\Permission\PermissionRegistrar;
+use Illuminate\Support\Facades\File;
 
 class CamaraController extends Controller
 {
@@ -83,6 +84,48 @@ class CamaraController extends Controller
         ));
     }
 
+    /**
+     * Store camera logos in a consistent directory, replacing previous files when present.
+     */
+    private function storeLogoFile(UploadedFile $file, string $rawRuc, ?string $existingPath = null): string
+    {
+        $normalized = preg_replace('/[^A-Za-z0-9]/', '', strtoupper($rawRuc));
+        if (empty($normalized)) {
+            $normalized = Str::slug($rawRuc) ?: 'camara';
+        }
+
+        $relativeDirectory = "logos/{$normalized}";
+        $publicDirectory = public_path("storage/{$relativeDirectory}");
+
+        if ($existingPath) {
+            $existingPublicPath = public_path('storage/' . ltrim($existingPath, '/'));
+            if (File::exists($existingPublicPath)) {
+                File::delete($existingPublicPath);
+            }
+        }
+
+        if (!File::isDirectory($publicDirectory)) {
+            File::makeDirectory($publicDirectory, 0755, true, true);
+        }
+
+        $extension = strtolower($file->getClientOriginalExtension() ?: $file->extension() ?: 'png');
+        $timestamp = now()->format('YmdHis');
+        $filename = "{$normalized}_{$timestamp}.{$extension}";
+
+        $file->move($publicDirectory, $filename);
+
+        $storedPath = "{$relativeDirectory}/{$filename}";
+
+        Log::info('Logo de cámara actualizado', [
+            'camara_ruc' => $rawRuc,
+            'normalized_ruc' => $normalized,
+            'path' => $storedPath,
+            'size' => File::exists("{$publicDirectory}/{$filename}") ? File::size("{$publicDirectory}/{$filename}") : null,
+        ]);
+
+        return $storedPath;
+    }
+
 
     public function obtener_listado_camaras(Request $request)
     {
@@ -120,8 +163,7 @@ class CamaraController extends Controller
                 'camaras.ruc',
                 'camaras.razon_social',
                 'camaras.cedula_representante_legal',
-                'camaras.nombres_representante_legal',
-                'camaras.apellidos_representante_legal',
+                'camaras.representante_legal',
                 'camaras.estado_confecam',
                 'camaras.fecha_desafiliacion',
                 'camaras.motivo_desafiliacion'
@@ -160,8 +202,7 @@ class CamaraController extends Controller
                 $q->where('camaras.ruc', 'LIKE', "%{$search}%")
                     ->orWhere('camaras.razon_social', 'LIKE', "%{$search}%")
                     ->orWhere('camaras.cedula_representante_legal', 'LIKE', "%{$search}%")
-                    ->orWhere('camaras.nombres_representante_legal', 'LIKE', "%{$search}%")
-                    ->orWhere('camaras.apellidos_representante_legal', 'LIKE', "%{$search}%");
+                    ->orWhere('camaras.representante_legal', 'LIKE', "%{$search}%");
             });
         }
 
@@ -184,7 +225,7 @@ class CamaraController extends Controller
 
         // Pintado de acciones con permisos
         $data = $camaras->map(function ($camara) use ($canEditar, $canAfiliar, $canArchivos) {
-            $representante_legal = trim(($camara->nombres_representante_legal ?? '') . ' ' . ($camara->apellidos_representante_legal ?? ''));
+            $representante_legal = $camara->representante_legal ?? '';
 
             $estadoBadge = ((int)$camara->estado_confecam === 1)
                 ? '<span class="badge bg-success">AFILIADO</span>'
@@ -247,8 +288,7 @@ class CamaraController extends Controller
             'ruc'                         => ['required', 'string', 'max:13', 'unique:camaras,ruc'],
             'razon_social'                => ['required', 'string', 'max:255'],
             'cedula_representante_legal'  => ['required', 'regex:/^\d{10}$/'],
-            'nombres_representante_legal' => ['required', 'string', 'max:255'],
-            'apellidos_representante_legal' => ['required', 'string', 'max:255'],
+            'representante_legal'         => ['required', 'string', 'max:255'],
             'telefono_representante_legal' => ['nullable', 'string', 'max:50'],
             'correo_representante_legal'  => ['required', 'email', 'max:255', 'unique:users,email'], // creas un user
             'cargo_representante_legal'   => ['nullable', 'string', 'max:255'],
@@ -290,11 +330,10 @@ class CamaraController extends Controller
             // Logo (opcional)
             $rutaLogo = 'default/default_logo.png';
             if ($request->hasFile('file')) {
-                $ruc          = $request->input('ruc');
-                $archivoLogo  = $request->file('file');
-                $nombreArchivo = "{$ruc}." . $archivoLogo->getClientOriginalExtension();
-                $rutaLogo     = "logos/{$ruc}/{$nombreArchivo}";
-                $archivoLogo->storeAs("logos/{$ruc}", $nombreArchivo, 'public');
+                $rutaLogo = $this->storeLogoFile(
+                    $request->file('file'),
+                    (string) $request->input('ruc')
+                );
             }
 
             // Crear Cámara
@@ -303,12 +342,11 @@ class CamaraController extends Controller
                 'fecha_ingreso'                 => $fechaIngreso,
                 'ruc'                           => strtoupper($request->input('ruc')),
                 'razon_social'                  => strtoupper($request->input('razon_social')),
-                'cedula_representante_legal'    => strtoupper($request->input('cedula_representante_legal')),
-                'nombres_representante_legal'   => strtoupper($request->input('nombres_representante_legal')),
-                'apellidos_representante_legal' => strtoupper($request->input('apellidos_representante_legal')),
-                'telefono_representante_legal'  => strtoupper($request->input('telefono_representante_legal')),
-                'correo_representante_legal'    => strtolower($request->input('correo_representante_legal')),
-                'cargo_representante_legal'     => strtoupper($request->input('cargo_representante_legal')),
+                'cedula_representante_legal'   => strtoupper($request->input('cedula_representante_legal')),
+                'representante_legal'          => strtoupper($request->input('representante_legal')),
+                'telefono_representante_legal' => strtoupper($request->input('telefono_representante_legal')),
+                'correo_representante_legal'   => strtolower($request->input('correo_representante_legal')),
+                'cargo_representante_legal'    => strtoupper($request->input('cargo_representante_legal')),
                 'direccion_representante_legal' => strtoupper($request->input('direccion_representante_legal')),
                 'estado'                        => 1,
             ]);
@@ -583,8 +621,7 @@ class CamaraController extends Controller
                 'ruc_mod'                          => ['required', 'string', 'max:13', "unique:camaras,ruc,{$camara->id}"],
                 'razon_social_mod'                 => ['required', 'string', 'max:255'],
                 'cedula_representante_legal_mod'   => ['required', 'regex:/^\d{10}$/'],
-                'nombres_representante_legal_mod'  => ['required', 'string', 'max:255'],
-                'apellidos_representante_legal_mod' => ['required', 'string', 'max:255'],
+                'representante_legal_mod'          => ['required', 'string', 'max:255'],
                 'telefono_representante_legal_mod' => ['nullable', 'string', 'max:50'],
                 'correo_representante_legal_mod'   => ['required', 'email', 'max:255'],
                 'cargo_representante_legal_mod'    => ['nullable', 'string', 'max:255'],
@@ -627,10 +664,11 @@ class CamaraController extends Controller
             $newRuc = preg_replace('/\D/', '', (string) $request->input('ruc_mod'));
             $rutaLogo = $camara->logo;
             if ($request->hasFile('file_mod')) {
-                $archivoLogo   = $request->file('file_mod');
-                $nombreArchivo = "{$newRuc}." . $archivoLogo->getClientOriginalExtension();
-                $rutaLogo      = "logos/{$newRuc}/{$nombreArchivo}";
-                $archivoLogo->storeAs("logos/{$newRuc}", $nombreArchivo, 'public');
+                $rutaLogo = $this->storeLogoFile(
+                    $request->file('file_mod'),
+                    (string) $request->input('ruc_mod', $camara->ruc),
+                    $camara->logo
+                );
             }
 
             // 5) Update Cámara
@@ -640,8 +678,7 @@ class CamaraController extends Controller
                 'ruc'                          => $newRuc,
                 'razon_social'                 => strtoupper($request->input('razon_social_mod')),
                 'cedula_representante_legal'   => strtoupper($request->input('cedula_representante_legal_mod')),
-                'nombres_representante_legal'  => strtoupper($request->input('nombres_representante_legal_mod')),
-                'apellidos_representante_legal' => strtoupper($request->input('apellidos_representante_legal_mod')),
+                'representante_legal'          => strtoupper($request->input('representante_legal_mod')),
                 'telefono_representante_legal' => strtoupper($request->input('telefono_representante_legal_mod')),
                 'correo_representante_legal'   => strtolower($request->input('correo_representante_legal_mod')),
                 'cargo_representante_legal'    => strtoupper($request->input('cargo_representante_legal_mod')),

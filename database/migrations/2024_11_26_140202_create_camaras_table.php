@@ -18,8 +18,7 @@ return new class extends Migration
             $table->string('ruc')->unique();
             $table->string('razon_social');
             $table->string('cedula_representante_legal');
-            $table->text('nombres_representante_legal');
-            $table->text('apellidos_representante_legal');
+            $table->string('representante_legal');
             $table->text('telefono_representante_legal');
             $table->text('correo_representante_legal');
             $table->text('cargo_representante_legal');

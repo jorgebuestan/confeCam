@@ -26,31 +26,45 @@
                                                 href="#datos_tributarios_mod" data-bs-toggle="tab">Datos
                                                 Tributarios</a>
                                         </li>
+                                        <li class="nav-item">
+                                            <a class="nav-link" data-bs-target="#datos_tributarios_mod"
+                                                href="#datos_tributarios_mod" data-bs-toggle="tab">Establecimientos</a>
+                                        </li>
                                     </ul>
                                     <div class="tab-content">
                                         <div id="datos_generales_mod" class="tab-pane active">
+                                            <div class="row my-2 mt-2">
+                                                <div class="col-md-12">
+                                                    <h2 class="card-title">Datos Generales</h2>
+                                                </div>
+                                            </div>
                                             <div class="row mb-2">
-                                                <div class="col-md-6 gap-1">
+                                                <div class="col-md-4 gap-1">
                                                     <label>Fecha de Inscripción/Afiliación</label>
                                                     <input type="text" data-plugin-datepicker class="form-control"
                                                         name="fecha_ingreso_mod" id="fecha_ingreso_mod"
                                                         placeholder="Fecha de Inscripción/Afiliación">
                                                     <input type="hidden" id="camara_id" name="camara_id">
                                                 </div>
-                                                <div class="col-md-6 gap-1">
+                                                <div class="col-md-4 gap-1">
                                                     <label>RUC</label>
                                                     <input type="text" class="form-control" name="ruc_mod"
                                                         id="ruc_mod" placeholder="RUC de la Cámara">
                                                     <div id="error-ruc-mod" style="color: red; display: none;">El RUC
                                                         debe tener 13 dígitos.</div>
                                                 </div>
-                                            </div>
-                                            <div class="row mb-2">
-                                                <div class="col-md-6 gap-1">
+                                                <div class="col-md-4 gap-1">
                                                     <label>Razón Social</label>
                                                     <input type="text" class="form-control" name="razon_social_mod"
                                                         id="razon_social_mod" placeholder="Razón Social">
                                                 </div>
+                                            </div>
+                                            <div class="row my-2 mt-4">
+                                                <div class="col-md-12">
+                                                    <h2 class="card-title">Información del Representante Legal</h2>
+                                                </div>
+                                            </div>
+                                            <div class="row mb-2">
                                                 <div class="col-md-6 gap-1">
                                                     <label>Cédula Representante Legal</label>
                                                     <input type="text" class="form-control"
@@ -60,21 +74,12 @@
                                                     <div id="error-cedula-mod" style="color: red; display: none;">La
                                                         Cédula debe tener 10 dígitos.</div>
                                                 </div>
-                                            </div>
-                                            <div class="row mb-2">
                                                 <div class="col-md-6 gap-1">
-                                                    <label>Nombres Representante Legal</label>
+                                                    <label>Nombre Completo Representante Legal</label>
                                                     <input type="text" class="form-control"
-                                                        name="nombres_representante_legal_mod"
-                                                        id="nombres_representante_legal_mod"
-                                                        placeholder="Nombres Representante Legal">
-                                                </div>
-                                                <div class="col-md-6 gap-1">
-                                                    <label>Apellidos Representante Legal</label>
-                                                    <input type="text" class="form-control"
-                                                        name="apellidos_representante_legal_mod"
-                                                        id="apellidos_representante_legal_mod"
-                                                        placeholder="Apellidos Representante Legal">
+                                                        name="representante_legal_mod"
+                                                        id="representante_legal_mod"
+                                                        placeholder="Nombre completo del Representante Legal">
                                                 </div>
                                             </div>
                                             <div class="row mb-2">
@@ -112,34 +117,43 @@
                                                 </div>
                                             </div>
                                             <div class="row mb-2">
-                                                <div class="col-md-6">
+                                                <div class="col-md-12">
                                                     <label>Logo</label>
-                                                    <input type="file" class="form-control-file" id="file_mod"
-                                                        name="file_mod">
-                                                    <input type="hidden" name="tipoDoc" value="1">
-                                                </div>
-                                                <div class="col-md-6">
-                                                    <!-- <div id="image-container">
-                                                                                                            <a href="{{ asset('storage/logos/0922489968001/0922489968001.png') }}" data-lightbox="example" target="_blank">
-                                                                                                                <img src="{{ asset('storage/logos/0922489968001/0922489968001.png') }}" alt="Imagen reducida" style="max-width: 100%; height: auto;">
-                                                                                                                
-                                                                                                            </a>
-                                                                                                        </div> -->
-
-                                                    <div id="image-container">
-                                                        <a id="image-link" href="#" data-lightbox="example"
-                                                            target="_blank">
-                                                            <img id="image-preview" src="#"
-                                                                alt="Imagen reducida"
-                                                                style="max-width: 200px; height: auto;">
-                                                        </a>
+                                                    <div class="logo-upload-wrapper">
+                                                        <div class="logo-dropzone" id="logo-dropzone-mod">
+                                                            <input type="file" class="logo-input" id="file_mod"
+                                                                name="file_mod" accept="image/*">
+                                                            <input type="hidden" name="tipoDoc" value="1">
+                                                            <div class="logo-placeholder">
+                                                                <i class="fas fa-cloud-upload-alt logo-icon"></i>
+                                                                <p class="logo-placeholder-title">
+                                                                    Arrastra el logo o <span
+                                                                        class="logo-highlight">haz clic aquí</span>
+                                                                </p>
+                                                                <p class="logo-placeholder-note">
+                                                                    Formatos permitidos: JPG, PNG, SVG. Tamaño máximo
+                                                                    10&nbsp;MB.
+                                                                </p>
+                                                            </div>
+                                                            <a class="logo-preview-link d-none" href="#"
+                                                                target="_blank" rel="noopener">
+                                                                <img class="logo-preview" src="#"
+                                                                    alt="Vista previa del logo">
+                                                            </a>
+                                                        </div>
                                                     </div>
                                                 </div>
                                             </div>
                                         </div>
+                                        
                                         <div id="datos_tributarios_mod" class="tab-pane">
+                                            <div class="row my-2">
+                                                <div class="col-md-12">
+                                                    <h2 class="card-title">Datos Principales</h2>
+                                                </div>
+                                            </div>
                                             <div class="row mb-2">
-                                                <div class="col-md-6 gap-1">
+                                                <div class="col-md-4 gap-1">
                                                     <label>Tipo de Régimen</label>
                                                     <select id="tipo_regimen_mod" name="tipo_regimen_mod"
                                                         class="form-control populate">
@@ -150,36 +164,7 @@
                                                         @endforeach
                                                     </select>
                                                 </div>
-                                                <div class="col-md-6 gap-1">
-                                                    <label>Fecha de Inicio de Actividades</label>
-                                                    <input type="text" data-plugin-datepicker class="form-control"
-                                                        name="fecha_registro_mod" id="fecha_registro_mod"
-                                                        placeholder="Fecha de Inicio de Actividades">
-                                                </div>
-                                            </div>
-                                            <div class="row mb-2">
-                                                <div class="col-md-6 gap-1">
-                                                    <label>Fecha de Constitución</label>
-                                                    <input type="text" data-plugin-datepicker class="form-control"
-                                                        name="fecha_constitucion_mod" id="fecha_constitucion_mod"
-                                                        placeholder="Fecha de Constitución">
-                                                    <div id="error-fecha-constitucion-mod"
-                                                        style="color: red; display: none;">La fecha de constitución
-                                                        debe ser menor a la fecha de registro.</div>
-                                                </div>
-                                                <div class="col-md-6 gap-1">
-                                                    <label>Años de Creación</label>
-                                                    <small class="text-info d-block"><i
-                                                            class="fas fa-info-circle"></i>
-                                                        Se calcula automáticamente al ingresar la fecha de constitución.
-                                                    </small>
-                                                    <input type="text" class="form-control"
-                                                        name="anios_creacion_mod" id="anios_creacion_mod"
-                                                        placeholder="Años de Creación" disabled>
-                                                </div>
-                                            </div>
-                                            <div class="row mb-2">
-                                                <div class="col-md-6 gap-1">
+                                                <div class="col-md-4 gap-1">
                                                     <label>Agente de Retención</label>
                                                     <select id="agente_retencion_mod" name="agente_retencion_mod"
                                                         class="form-control populate">
@@ -188,8 +173,8 @@
                                                         <option value=2>No</option>
                                                     </select>
                                                 </div>
-                                                <div class="col-md-6 gap-1">
-                                                    <label>Contributente Especial</label>
+                                                <div class="col-md-4 gap-1">
+                                                    <label>Contribuyente Especial</label>
                                                     <select id="contribuyente_especial_mod"
                                                         name="contribuyente_especial_mod"
                                                         class="form-control populate">
@@ -199,19 +184,32 @@
                                                     </select>
                                                 </div>
                                             </div>
-                                            <div class="row">
-                                                <div class="col-md-12">
-                                                    &nbsp;
+                                            <div class="row mb-2">
+                                                <div class="col-md-4 gap-1">
+                                                    <label>Fecha de Inicio de Actividades</label>
+                                                    <input type="text" data-plugin-datepicker class="form-control"
+                                                        name="fecha_registro_mod" id="fecha_registro_mod"
+                                                        placeholder="Fecha de Inicio de Actividades">
+                                                </div>
+                                                <div class="col-md-4 gap-1">
+                                                    <label>Fecha de Constitución</label>
+                                                    <input type="text" data-plugin-datepicker class="form-control"
+                                                        name="fecha_constitucion_mod" id="fecha_constitucion_mod"
+                                                        placeholder="Fecha de Constitución">
+                                                    <div id="error-fecha-constitucion-mod"
+                                                        style="color: red; display: none;">La fecha de constitución
+                                                        debe ser menor a la fecha de registro.</div>
+                                                </div>
+                                                <div class="col-md-4 gap-1">
+                                                    <label>Años de Creación</label>
+                                                    <input type="text" class="form-control"
+                                                        name="anios_creacion_mod" id="anios_creacion_mod"
+                                                        placeholder="Años de Creación" disabled>
                                                 </div>
                                             </div>
-                                            <div class="row my-2">
+                                            <div class="row my-2 mt-4">
                                                 <div class="col-md-12">
                                                     <h2 class="card-title">Dirección Principal</h2>
-                                                </div>
-                                            </div>
-                                            <div class="row">
-                                                <div class="col-md-12">
-                                                    &nbsp;
                                                 </div>
                                             </div>
                                             <div class="row mb-2">

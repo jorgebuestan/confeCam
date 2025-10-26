@@ -3,6 +3,92 @@
     <form enctype="multipart/form-data" class="modal fade" id="ModalCamara" tabindex="-1" aria-labelledby="ModalCamaraLabel"
         aria-hidden="true">
         @csrf
+        @once
+            <style>
+                .logo-upload-wrapper {
+                    position: relative;
+                }
+
+                .logo-dropzone {
+                    position: relative;
+                    border: 2px dashed #ced4da;
+                    border-radius: 0.75rem;
+                    padding: 1.75rem 1.5rem;
+                    text-align: center;
+                    background-color: #f8f9fa;
+                    cursor: pointer;
+                    transition: border-color 0.2s ease, background-color 0.2s ease, box-shadow 0.2s ease;
+                    min-height: 220px;
+                    display: flex;
+                    align-items: center;
+                    justify-content: center;
+                }
+
+                .logo-dropzone:hover,
+                .logo-dropzone.is-dragover {
+                    border-color: #0d6efd;
+                    background-color: #edf4ff;
+                    box-shadow: 0 0.5rem 1.5rem rgba(13, 110, 253, 0.15);
+                }
+
+                .logo-dropzone input[type="file"] {
+                    position: absolute;
+                    inset: 0;
+                    width: 100%;
+                    height: 100%;
+                    opacity: 0;
+                    cursor: pointer;
+                }
+
+                .logo-placeholder {
+                    color: #6c757d;
+                    display: flex;
+                    flex-direction: column;
+                    align-items: center;
+                    gap: 0.75rem;
+                    max-width: 280px;
+                }
+
+                .logo-icon {
+                    font-size: 2.5rem;
+                    color: #0d6efd;
+                }
+
+                .logo-placeholder-title {
+                    margin: 0;
+                    font-weight: 600;
+                    font-size: 1rem;
+                }
+
+                .logo-highlight {
+                    color: #0d6efd;
+                }
+
+                .logo-placeholder-note {
+                    margin: 0;
+                    font-size: 0.85rem;
+                    color: #6c757d;
+                }
+
+                .logo-preview-link {
+                    display: block;
+                }
+
+                .logo-dropzone.has-preview {
+                    border-style: solid;
+                    background-color: #fff;
+                }
+
+                .logo-preview {
+                    max-width: 220px;
+                    max-height: 220px;
+                    width: 100%;
+                    object-fit: contain;
+                    border-radius: 0.75rem;
+                    box-shadow: 0 0.85rem 2rem rgba(15, 23, 42, 0.12);
+                }
+            </style>
+        @endonce
         <div class="modal-dialog modal-xl">
             <div class="modal-content">
                 <div class="modal-header">
@@ -63,19 +149,12 @@
                                                 </div>
                                             </div>
                                             <div class="row mb-2">
-                                                <div class="col-md-6 gap-1">
-                                                    <label>Nombres Representante Legal</label>
+                                                <div class="col-md-12 gap-1">
+                                                    <label>Nombre Completo Representante Legal</label>
                                                     <input type="text" class="form-control"
-                                                        name="nombres_representante_legal"
-                                                        id="nombres_representante_legal"
-                                                        placeholder="Nombres Representante Legal">
-                                                </div>
-                                                <div class="col-md-6 gap-1">
-                                                    <label>Apellidos Representante Legal</label>
-                                                    <input type="text" class="form-control"
-                                                        name="apellidos_representante_legal"
-                                                        id="apellidos_representante_legal"
-                                                        placeholder="Apellidos Representante Legal">
+                                                        name="representante_legal"
+                                                        id="representante_legal"
+                                                        placeholder="Nombre completo del Representante Legal">
                                                 </div>
                                             </div>
                                             <div class="row mb-2">
@@ -112,11 +191,31 @@
                                                 </div>
                                             </div>
                                             <div class="row mb-2">
-                                                <div class="col-md-12 flex flex-col gap-1">
+                                                <div class="col-md-12">
                                                     <label>Logo</label>
-                                                    <input type="file" class="form-control-file" id="logoFile"
-                                                        name="file">
-                                                    <input type="hidden" name="tipoDoc" value="1">
+                                                    <div class="logo-upload-wrapper">
+                                                        <div class="logo-dropzone" id="logo-dropzone">
+                                                            <input type="file" class="logo-input" id="logoFile"
+                                                                name="file" accept="image/*">
+                                                            <input type="hidden" name="tipoDoc" value="1">
+                                                            <div class="logo-placeholder">
+                                                                <i class="fas fa-cloud-upload-alt logo-icon"></i>
+                                                                <p class="logo-placeholder-title">
+                                                                    Arrastra el logo o <span
+                                                                        class="logo-highlight">haz clic aquí</span>
+                                                                </p>
+                                                                <p class="logo-placeholder-note">
+                                                                    Formatos permitidos: JPG, PNG, SVG. Tamaño máximo
+                                                                    10&nbsp;MB.
+                                                                </p>
+                                                            </div>
+                                                            <a class="logo-preview-link d-none" href="#"
+                                                                target="_blank" rel="noopener">
+                                                                <img class="logo-preview" src="#"
+                                                                    alt="Vista previa del logo">
+                                                            </a>
+                                                        </div>
+                                                    </div>
                                                 </div>
                                             </div>
                                         </div>

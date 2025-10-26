@@ -1,6 +1,131 @@
 <script>
     console.log('utils.js cargado... Contiene funciones comunes.');
 
+    window.logoDropzones = window.logoDropzones || {};
+
+    function attachLogoDropzone(selector) {
+        const $zone = $(selector);
+        if (!$zone.length) {
+            return null;
+        }
+
+        const $input = $zone.find('input[type="file"]');
+        const $placeholder = $zone.find('.logo-placeholder');
+        const $previewLink = $zone.find('.logo-preview-link');
+        const $previewImage = $zone.find('.logo-preview');
+
+        function setPreview(src, options = {}) {
+            const preserveInput = Boolean(options.preserveInput);
+            if (!src) {
+                $zone.removeClass('has-preview');
+                $placeholder.removeClass('d-none');
+                $previewLink.addClass('d-none').attr('href', '#');
+                $previewImage.attr('src', '');
+                if (!options.keepInputValue && $input.length) {
+                    $input.val('');
+                }
+                return;
+            }
+
+            $zone.addClass('has-preview');
+            $placeholder.addClass('d-none');
+            $previewImage.attr('src', src);
+            $previewLink.attr('href', src).removeClass('d-none');
+            if (!preserveInput && $input.length) {
+                $input.val('');
+            }
+        }
+
+        function reset(options = {}) {
+            setPreview(null, {
+                keepInputValue: Boolean(options.keepInputValue)
+            });
+        }
+
+        function handleSelectedFiles(files) {
+            if (!files || !files.length) {
+                reset();
+                return;
+            }
+
+            const file = files[0];
+            if (!file || (file.type && !file.type.startsWith('image/'))) {
+                reset();
+                return;
+            }
+
+            const reader = new FileReader();
+            reader.onload = function(event) {
+                setPreview(event.target?.result || '', {
+                    preserveInput: true
+                });
+            };
+            reader.readAsDataURL(file);
+        }
+
+        $input.on('change', function() {
+            handleSelectedFiles(this.files);
+        });
+
+        $zone.on('drag dragstart dragend dragover dragenter dragleave drop', function(e) {
+            e.preventDefault();
+            e.stopPropagation();
+        });
+
+        $zone.on('dragover dragenter', function() {
+            $zone.addClass('is-dragover');
+        });
+
+        $zone.on('dragleave dragend drop', function() {
+            $zone.removeClass('is-dragover');
+        });
+
+        $zone.on('drop', function(e) {
+            const files = e.originalEvent?.dataTransfer?.files;
+            if (files && files.length && $input.length) {
+                if (window.DataTransfer) {
+                    const dt = new DataTransfer();
+                    dt.items.add(files[0]);
+                    $input[0].files = dt.files;
+                    handleSelectedFiles($input[0].files);
+                } else {
+                    handleSelectedFiles(files);
+                }
+            }
+        });
+
+        $zone.on('click', function(e) {
+            const isInput = $(e.target).is('input[type="file"]');
+            if (!isInput) {
+                $input.trigger('click');
+            }
+        });
+
+        const api = {
+            setPreview,
+            reset,
+            input: $input[0] || null
+        };
+
+        window.logoDropzones[selector] = api;
+        return api;
+    }
+
+    const logoDropzoneCreate = attachLogoDropzone('#logo-dropzone');
+    const logoDropzoneEdit = attachLogoDropzone('#logo-dropzone-mod');
+
+    $('#ModalCamara').on('hidden.bs.modal', function() {
+        if (logoDropzoneCreate) {
+            logoDropzoneCreate.reset();
+        }
+    });
+
+    $('#ModalModificarCamara').on('hidden.bs.modal', function() {
+        if (logoDropzoneEdit) {
+            logoDropzoneEdit.reset();
+        }
+    });
+
     /***********************************************************************************
      *                                                                                 *
      *              FUNCIONES UTILIZADAS PARA LOS SELECTORES DE FECHA                  *
@@ -886,8 +1011,7 @@
         const camposMayusculas = [
             // Campos del formulario de creación
             '#razon_social',
-            '#nombres_representante_legal',
-            '#apellidos_representante_legal',
+            '#representante_legal',
             '#cargo_representante_legal',
             '#direccion_representante_legal',
             '#calle',
@@ -898,8 +1022,7 @@
 
             // Campos del formulario de edición
             '#razon_social_mod',
-            '#nombres_representante_legal_mod',
-            '#apellidos_representante_legal_mod',
+            '#representante_legal_mod',
             '#cargo_representante_legal_mod',
             '#direccion_representante_legal_mod',
             '#calle_mod',
@@ -974,16 +1097,10 @@
                 input: '#cedula_representante_legal'
             },
             {
-                cond: $('#nombres_representante_legal').val() == "",
-                msg: 'Debe ingresar los Nombres del Representante Legal',
+                cond: $('#representante_legal').val() == "",
+                msg: 'Debe ingresar el Nombre completo del Representante Legal',
                 tab: '#datos_generales',
-                input: '#nombres_representante_legal'
-            },
-            {
-                cond: $('#apellidos_representante_legal').val() == "",
-                msg: 'Debe ingresar los Apellidos del Representante Legal',
-                tab: '#datos_generales',
-                input: '#apellidos_representante_legal'
+                input: '#representante_legal'
             },
             {
                 cond: $('#telefono_representante_legal').val() == "",

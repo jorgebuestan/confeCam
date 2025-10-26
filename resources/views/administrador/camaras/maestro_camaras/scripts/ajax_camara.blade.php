@@ -45,10 +45,7 @@
                     $('#razon_social_mod').val(response.razon_social);
                     $('#cedula_representante_legal_mod').val(response
                         .cedula_representante_legal);
-                    $('#nombres_representante_legal_mod').val(response
-                        .nombres_representante_legal);
-                    $('#apellidos_representante_legal_mod').val(response
-                        .apellidos_representante_legal);
+                    $('#representante_legal_mod').val(response.representante_legal);
                     $('#telefono_representante_legal_mod').val(response
                         .telefono_representante_legal);
                     $('#correo_representante_legal_mod').val(response
@@ -183,9 +180,15 @@
                     $('#referencia_mod').val(response.dato_tributario.referencia);
 
                     // Logo
-                    const logoFullPath = "{{ asset('storage') }}/" + response.logo;
-                    $('#image-link').attr('href', logoFullPath);
-                    $('#image-preview').attr('src', logoFullPath);
+                    const dropzoneEdit = window.logoDropzones ? window.logoDropzones['#logo-dropzone-mod'] : null;
+                    if (dropzoneEdit) {
+                        if (response.logo) {
+                            const logoFullPath = "{{ asset('storage') }}/" + response.logo;
+                            dropzoneEdit.setPreview(logoFullPath);
+                        } else {
+                            dropzoneEdit.reset();
+                        }
+                    }
 
                     // ACTIVIDADES ECONÓMICAS
                     let actividadesEconomicas = response.dato_tributario
@@ -355,33 +358,17 @@
                 return;
             }
 
-            if ($('#nombres_representante_legal_mod').val() == "") {
-                //alert('Debe ingresar los Nombres del Representante Legal');
+            if ($('#representante_legal_mod').val() == "") {
                 await Swal.fire({
                     target: document.getElementById('ModalModificarCamara'),
                     icon: 'error',
                     title: 'Error',
-                    text: 'Debe ingresar los Nombres del Representante Legal',
+                    text: 'Debe ingresar el Nombre completo del Representante Legal',
                     confirmButtonText: 'Aceptar',
                     allowOutsideClick: false
                 });
                 $('.nav-tabs a[href="#datos_generales_mod"]').tab('show');
-                $('#nombres_representante_legal_mod').focus();
-                return;
-            }
-
-            if ($('#apellidos_representante_legal_mod').val() == "") {
-                //alert('Debe ingresar los Apellidos del Representante Legal');
-                await Swal.fire({
-                    target: document.getElementById('ModalModificarCamara'),
-                    icon: 'error',
-                    title: 'Error',
-                    text: 'Debe ingresar los Apellidos del Representante Legal',
-                    confirmButtonText: 'Aceptar',
-                    allowOutsideClick: false
-                });
-                $('.nav-tabs a[href="#datos_generales_mod"]').tab('show');
-                $('#apellidos_representante_legal_mod').focus();
+                $('#representante_legal_mod').focus();
                 return;
             }
 
