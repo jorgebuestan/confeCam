@@ -663,125 +663,172 @@
                 };
 
                 const $sel = $('#' + selectId);
-                if (!$sel.length || $sel.data('ms-wired')) return;
-                $sel.data('ms-wired', true);
+                if (!$sel.length || $sel.data('ms-wired')) {
+                    return;
+                }
 
+                $sel.data('ms-wired', true);
                 $sel.addClass('ms-hidden');
 
                 const $wrap = $('<div class="ms"></div>');
                 const $control = $(`
-      <div class="ms-control" tabindex="0">
+      <div class="ms-control" tabindex="0" role="combobox" aria-haspopup="listbox" aria-expanded="false">
         <input class="ms-input" type="text" placeholder="${placeholder || 'Buscar…'}" aria-label="Buscar">
       </div>
     `);
-                const $drop = $('<div class="ms-dropdown"></div>');
+                const $drop = $('<div class="ms-dropdown" role="listbox"></div>');
 
                 $sel.after($wrap.append($control, $drop));
                 const $input = $control.find('.ms-input');
 
                 function renderDropdown() {
                     const html = $sel.find('option').map(function() {
+                        if (this.disabled || $(this).hasClass('d-none')) {
+                            return '';
+                        }
                         const val = this.value;
-                        const label = $(this).text();
+                        const label = ($(this).text() || '').trim();
                         const checked = this.selected ? ' checked' : '';
                         return `
           <div class="ms-option${checked}" data-value="${val}" data-label="${label.toLowerCase()}">
             <span>${label}</span>
           </div>`;
                     }).get().join('');
-                    $drop.html(html);
+
+                    $drop.html(html || `
+          <div class="ms-option ms-empty" data-value="">
+            <span>Sin opciones disponibles</span>
+          </div>`);
                 }
+
+                function syncChecksFromSelect() {
+                    $sel.find('option').each(function() {
+                        const value = this.value;
+                        const $option = $drop.find(`.ms-option[data-value="${CSS.escape(value)}"]`);
+                        $option.toggleClass('checked', this.selected);
+                    });
+                }
+
+                function filter(q = '') {
+                    const query = (q || '').toString().trim().toLowerCase();
+                    $drop.children('.ms-option').each(function() {
+                        if ($(this).hasClass('ms-empty')) {
+                            this.style.display = query ? 'none' : '';
+                            return;
+                        }
+                        const match = $(this).data('label')?.indexOf(query) !== -1;
+                        this.style.display = match ? '' : 'none';
+                    });
+                }
+
+                function open() {
+                    $drop.addClass('show');
+                    $control.attr('aria-expanded', 'true');
+                    $input.trigger('focus');
+                }
+
+                function close() {
+                    $drop.removeClass('show');
+                    $control.attr('aria-expanded', 'false');
+                    $input.val('');
+                    filter('');
+                }
+
+                function rebuild() {
+                    const wasOpen = $drop.hasClass('show');
+                    const currentQuery = $input.val();
+                    renderDropdown();
+                    syncChecksFromSelect();
+                    if (currentQuery) {
+                        filter(currentQuery);
+                    }
+                    if (wasOpen) {
+                        open();
+                    } else {
+                        close();
+                    }
+                }
+
                 renderDropdown();
+                syncChecksFromSelect();
+
+                $sel.data('msApi', {
+                    rebuild,
+                    open,
+                    close
+                });
+                $sel.on('ms:rebuild', rebuild);
 
                 $control.on('click', function() {
-                    $drop.addClass('show');
-                    $input.trigger('focus');
+                    if ($drop.hasClass('show')) {
+                        close();
+                    } else {
+                        open();
+                    }
                 });
-                $(document).on('click', function(e) {
-                    if (!$.contains($wrap[0], e.target)) $drop.removeClass('show');
+
+                $(document).on('click.confecam-ms-' + selectId, function(e) {
+                    if (!$.contains($wrap[0], e.target)) {
+                        close();
+                    }
                 });
 
                 $input.on('input', function() {
-                    const q = this.value.trim().toLowerCase();
-                    $drop.children('.ms-option').each(function() {
-                        const match = $(this).data('label').indexOf(q) !== -1;
-                        this.style.display = match ? '' : 'none';
-                    });
+                    filter($(this).val());
                 });
 
                 $drop.on('click', '.ms-option', function() {
+                    if ($(this).hasClass('ms-empty')) {
+                        return;
+                    }
                     const val = $(this).data('value') + '';
                     const opt = $sel.find(`option[value="${CSS.escape(val)}"]`)[0];
-                    if (!opt) return;
+                    if (!opt) {
+                        return;
+                    }
 
                     const wasSelected = !!opt.selected;
                     opt.selected = !wasSelected;
                     $(this).toggleClass('checked', opt.selected);
 
-                    if (opt.selected) {
-                        // Igual que esperaba tu código
-                        $sel.trigger({
-                            type: 'select2:select',
-                            params: {
-                                data: {
-                                    id: val,
-                                    text: opt.text
-                                }
+                    $sel.trigger({
+                        type: opt.selected ? 'select2:select' : 'select2:unselect',
+                        params: {
+                            data: {
+                                id: val,
+                                text: opt.text
                             }
-                        });
-
-                        // Cerrar tras seleccionar (no al deseleccionar)
-                        if (settings.closeOnSelect) {
-                            $drop.removeClass('show');
-                            $input.val('');
-                            // blur opcional si quieres ocultar teclado en móvil:
-                            // $control.trigger('blur');
                         }
-                    } else {
-                        $sel.trigger({
-                            type: 'select2:unselect',
-                            params: {
-                                data: {
-                                    id: val,
-                                    text: opt.text
-                                }
-                            }
-                        });
+                    });
+
+                    if (opt.selected && settings.closeOnSelect) {
+                        close();
                     }
 
                     $sel.trigger('change');
                 });
 
-                $sel.on('change', function() {
-                    $sel.find('option').each(function() {
-                        const row = $drop.find(
-                            `.ms-option[data-value="${CSS.escape(this.value)}"]`);
-                        row.toggleClass('checked', this.selected);
-                    });
+                $sel.on('change', syncChecksFromSelect);
+            }
+
+            function initMultiSelects() {
+                wireConfecamSelect('actividad_economica', 'Busca actividades…', {
+                    closeOnSelect: true
+                });
+                wireConfecamSelect('actividad_economica_mod', 'Busca actividades…', {
+                    closeOnSelect: true
+                });
+                wireConfecamSelect('actividad_economica_est', 'Busca actividades…', {
+                    closeOnSelect: false
                 });
             }
 
-            // Auto-init
-            $(function() {
-                wireConfecamSelect('actividad_economica', 'Busca actividades…', {
-                    closeOnSelect: true
-                });
-                wireConfecamSelect('actividad_economica_mod', 'Busca actividades…', {
-                    closeOnSelect: true
-                });
-            });
+            $(initMultiSelects);
 
-            // En modales (por si el DOM se renderiza allí)
-            $('#ModalCrearCamara').on('shown.bs.modal', () =>
-                wireConfecamSelect('actividad_economica', 'Busca actividades…', {
-                    closeOnSelect: true
-                })
-            );
-            $('#ModalModificarCamara').on('shown.bs.modal', () =>
-                wireConfecamSelect('actividad_economica_mod', 'Busca actividades…', {
-                    closeOnSelect: true
-                })
-            );
+            $('#ModalCrearCamara').on('shown.bs.modal', initMultiSelects);
+            $('#ModalModificarCamara').on('shown.bs.modal', initMultiSelects);
+
+            window.initConfecamSelect = wireConfecamSelect;
         })();
 
         console.log('configuracion_validaciones.js cargado... Contiene validaciones de campos.');

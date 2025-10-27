@@ -73,6 +73,10 @@
             ignoreActividadChange = true;
             $('#actividad_economica_est').val([]).trigger('change');
             ignoreActividadChange = false;
+            const estMsApi = $('#actividad_economica_est').data('msApi');
+            if (estMsApi && typeof estMsApi.close === 'function') {
+                estMsApi.close();
+            }
             prevSeleccionActividadesEst = [];
             $('#selectedList_est').empty();
             $('#actividad_economica_seleccionados_est').val('');
@@ -135,6 +139,11 @@
             ignoreActividadChange = false;
             prevSeleccionActividadesEst = $select.val() || [];
             renderActividadesSeleccionadasEst();
+
+            const msApi = $select.data('msApi');
+            if (msApi && typeof msApi.rebuild === 'function') {
+                msApi.rebuild();
+            }
 
             const $alert = $('#alerta-actividades-establecimiento');
             if (!hasAllowed) {
