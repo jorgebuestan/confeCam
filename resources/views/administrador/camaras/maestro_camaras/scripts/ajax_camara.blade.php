@@ -1,6 +1,990 @@
 <script>
     $(document).ready(function() {
 
+        let camaraIdActual = null;
+        let actividadesPermitidas = [];
+        let prevSeleccionActividadesEst = [];
+        let ignoreActividadChange = false;
+        let modoEstablecimiento = 'create';
+        let establecimientoEditandoId = null;
+
+        const detalleEstablecimientoUrl = "{{ route('admin.detalle_establecimiento', ['id' => '__ID__']) }}";
+        const eliminarEstablecimientoUrl = "{{ route('admin.eliminar_establecimiento', ['id' => '__ID__']) }}";
+        const modificarEstablecimientoUrl = "{{ route('admin.modificar_establecimiento') }}";
+        const registrarEstablecimientoUrl = "{{ route('admin.registrar_establecimiento') }}";
+        const csrfToken = $('meta[name="csrf-token"]').attr('content');
+
+        const actividadesCatalog = {};
+        $('#actividad_economica_mod option, #actividad_economica_est option').each(function() {
+            const val = $(this).val();
+            if (val !== undefined && val !== null && val !== '') {
+                actividadesCatalog[val] = $(this).text();
+            }
+        });
+
+        function toggleEstablecimientosForm(showForm) {
+            const $list = $('#establecimientos-list-view');
+            const $form = $('#establecimientos-form-view');
+
+            if (!$list.length || !$form.length) {
+                return;
+            }
+
+            if (showForm) {
+                $list.stop(true, true).fadeOut(200, function() {
+                    $list.addClass('d-none');
+                    $form.removeClass('d-none').hide().fadeIn(200);
+                });
+            } else {
+                $form.stop(true, true).fadeOut(200, function() {
+                    $form.addClass('d-none');
+                    $list.removeClass('d-none').hide().fadeIn(200);
+                });
+            }
+        }
+
+        function setModoEstablecimiento(mode) {
+            modoEstablecimiento = mode === 'edit' ? 'edit' : 'create';
+            const isEdit = modoEstablecimiento === 'edit';
+
+            $('#modo_establecimiento').val(modoEstablecimiento);
+            $('#titulo-form-establecimiento').text(isEdit ? 'Editar Establecimiento' : 'Nuevo Establecimiento');
+            $('#btn-guardar-establecimiento')
+                .html(isEdit ? '<i class="fas fa-save"></i> Guardar Cambios' : '<i class="fas fa-save"></i> Guardar Establecimiento');
+        }
+
+        function resetEstablecimientoForm() {
+            $('#establecimientos-form-view').find('input[type="text"], input[type="email"], textarea').not('#nuevo_camara_hidden').val('');
+            $('#error-correo-est, #error-correo-contacto-est').addClass('d-none');
+
+            $('#nuevo_pais').val('-1');
+            $('#nuevo_provincia').empty().append('<option value="-1">Seleccionar</option>');
+            $('#nuevo_canton').empty().append('<option value="-1">Seleccionar</option>');
+            $('#nuevo_parroquia').empty().append('<option value="-1">Seleccionar</option>');
+
+            $('#nuevo_estado').val('1');
+            $('#nuevo_fecha_cese_actividades').val('');
+            $('#nuevo_fecha_reinicio_actividades').val('');
+
+            establecimientoEditandoId = null;
+            $('#establecimiento_id_mod').val('');
+            setModoEstablecimiento('create');
+
+            ignoreActividadChange = true;
+            $('#actividad_economica_est').val([]).trigger('change');
+            ignoreActividadChange = false;
+            prevSeleccionActividadesEst = [];
+            $('#selectedList_est').empty();
+            $('#actividad_economica_seleccionados_est').val('');
+            $('#alerta-actividades-establecimiento').addClass('d-none');
+        }
+
+        function renderActividadesSeleccionadasEst() {
+            const $select = $('#actividad_economica_est');
+            const $list = $('#selectedList_est');
+            if (!$select.length || !$list.length) {
+                return;
+            }
+
+            const seleccionadas = $select.val() || [];
+            $list.empty();
+
+            seleccionadas.forEach(function(id) {
+                const text = actividadesCatalog[id] || $select.find(`option[value="${id}"]`).text();
+                if (!text) {
+                    return;
+                }
+                $list.append(`
+                    <span class="badge bg-primary me-2 selected-item" data-id="${id}">
+                        ${text}
+                        <span class="remove-item" role="button">&times;</span>
+                    </span>
+                `);
+            });
+
+            $('#actividad_economica_seleccionados_est').val(seleccionadas.join(','));
+        }
+
+        function actualizarOpcionesActividadesEst(allowedIds) {
+            const $select = $('#actividad_economica_est');
+            if (!$select.length) {
+                return;
+            }
+
+            const allowedArray = (allowedIds || []).map(function(id) {
+                const parsed = parseInt(id, 10);
+                return Number.isNaN(parsed) ? null : parsed;
+            }).filter(function(id) {
+                return id !== null;
+            });
+            const allowedSet = new Set(allowedArray.map(id => String(id)));
+            const hasAllowed = allowedSet.size > 0;
+
+            $select.find('option').each(function() {
+                const value = String(this.value);
+                const isAllowed = hasAllowed && allowedSet.has(value);
+                $(this).prop('disabled', !isAllowed);
+                $(this).toggleClass('d-none', !isAllowed);
+                if (!isAllowed && this.selected) {
+                    this.selected = false;
+                }
+            });
+
+            ignoreActividadChange = true;
+            $select.trigger('change');
+            ignoreActividadChange = false;
+            prevSeleccionActividadesEst = $select.val() || [];
+            renderActividadesSeleccionadasEst();
+
+            const $alert = $('#alerta-actividades-establecimiento');
+            if (!hasAllowed) {
+                $alert.removeClass('d-none');
+            } else {
+                $alert.addClass('d-none');
+            }
+        }
+
+        function validarCorreo(valor) {
+            if (!valor) {
+                return false;
+            }
+            return /^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[A-Za-z]{2,}$/.test(valor.trim());
+        }
+
+        function formatearFechaDMY(fechaISO) {
+            if (!fechaISO || typeof fechaISO !== 'string') {
+                return '';
+            }
+            const partes = fechaISO.split('-');
+            if (partes.length !== 3) {
+                return fechaISO;
+            }
+            const [anio, mes, dia] = partes;
+            if (!anio || !mes || !dia) {
+                return fechaISO;
+            }
+            return `${dia.padStart(2, '0')}/${mes.padStart(2, '0')}/${anio}`;
+        }
+
+        function normalizarTexto(valor) {
+            return (valor || '').toString().trim().toUpperCase();
+        }
+
+        function cargarProvinciasNuevo(paisId, selectedId) {
+            const $prov = $('#nuevo_provincia');
+            const $cant = $('#nuevo_canton');
+            const $parr = $('#nuevo_parroquia');
+
+            $prov.empty().append('<option value="-1">Seleccionar</option>');
+            $cant.empty().append('<option value="-1">Seleccionar</option>');
+            $parr.empty().append('<option value="-1">Seleccionar</option>');
+
+            if (!paisId || String(paisId) === '-1') {
+                return $.Deferred().resolve();
+            }
+
+            return $.ajax({
+                url: "{{ route('funciones_generales.get_provincias') }}",
+                method: 'GET',
+                data: {
+                    id_pais: paisId
+                }
+            }).done(function(resp) {
+                (resp.provincias || []).forEach(function(provincia) {
+                    $prov.append(`<option value="${provincia.id}">${provincia.nombre}</option>`);
+                });
+
+                if (selectedId) {
+                    $prov.val(String(selectedId));
+                }
+            });
+        }
+
+        function cargarCantonesNuevo(paisId, provinciaId, selectedId) {
+            const $cant = $('#nuevo_canton');
+            const $parr = $('#nuevo_parroquia');
+
+            $cant.empty().append('<option value="-1">Seleccionar</option>');
+            $parr.empty().append('<option value="-1">Seleccionar</option>');
+
+            if (!paisId || String(paisId) === '-1' || !provinciaId || String(provinciaId) === '-1') {
+                return $.Deferred().resolve();
+            }
+
+            return $.ajax({
+                url: "{{ route('funciones_generales.get_cantones') }}",
+                method: 'GET',
+                data: {
+                    id_pais: paisId,
+                    id_provincia: provinciaId
+                }
+            }).done(function(resp) {
+                (resp.cantones || []).forEach(function(canton) {
+                    $cant.append(`<option value="${canton.id}">${canton.nombre}</option>`);
+                });
+
+                if (selectedId) {
+                    $cant.val(String(selectedId));
+                }
+            });
+        }
+
+        function cargarParroquiasNuevo(paisId, provinciaId, cantonId, selectedId) {
+            const $parr = $('#nuevo_parroquia');
+            $parr.empty().append('<option value="-1">Seleccionar</option>');
+
+            if (!paisId || String(paisId) === '-1' || !provinciaId || String(provinciaId) === '-1' || !cantonId || String(cantonId) === '-1') {
+                return $.Deferred().resolve();
+            }
+
+            return $.ajax({
+                url: "{{ route('funciones_generales.get_parroquias') }}",
+                method: 'GET',
+                data: {
+                    id_pais: paisId,
+                    id_provincia: provinciaId,
+                    id_canton: cantonId
+                }
+            }).done(function(resp) {
+                (resp.parroquias || []).forEach(function(parroquia) {
+                    $parr.append(`<option value="${parroquia.id}">${parroquia.nombre}</option>`);
+                });
+
+                if (selectedId) {
+                    $parr.val(String(selectedId));
+                }
+            });
+        }
+
+        function prepararFormularioNuevoEstablecimiento() {
+            if (!camara_selected || !camara_selected.id) {
+                Swal.fire({
+                    icon: 'warning',
+                    title: 'Atención',
+                    text: 'Debes seleccionar una cámara antes de registrar un establecimiento.',
+                    confirmButtonText: 'Aceptar',
+                    allowOutsideClick: false
+                });
+                return false;
+            }
+
+            resetEstablecimientoForm();
+            setModoEstablecimiento('create');
+
+            const datoTrib = camara_selected.dato_tributario || {};
+            const paisId = datoTrib.id_pais ?? '-1';
+            const provinciaId = datoTrib.id_provincia ?? '-1';
+            const cantonId = datoTrib.id_canton ?? '-1';
+            const parroquiaId = datoTrib.id_parroquia ?? '-1';
+
+            $('#nuevo_camara_hidden').val(camara_selected.id);
+            $('#nuevo_nombre_camara').text(camara_selected.razon_social || '');
+            $('#nuevo_pais').val(String(paisId));
+            $('#nuevo_estado').val('1');
+
+            return cargarProvinciasNuevo(paisId, provinciaId)
+                .then(function() {
+                    return cargarCantonesNuevo(paisId, provinciaId, cantonId);
+                })
+                .then(function() {
+                    return cargarParroquiasNuevo(paisId, provinciaId, cantonId, parroquiaId);
+                })
+                .always(function() {
+                    actualizarOpcionesActividadesEst(actividadesPermitidas);
+                });
+        }
+
+        function prepararFormularioEditarEstablecimiento(establecimientoId) {
+            if (!establecimientoId) {
+                return;
+            }
+
+            Swal.fire({
+                title: 'Cargando establecimiento',
+                text: 'Por favor espere',
+                icon: 'info',
+                allowOutsideClick: false,
+                didOpen: () => Swal.showLoading()
+            });
+
+            $.ajax({
+                url: detalleEstablecimientoUrl.replace('__ID__', establecimientoId),
+                method: 'GET'
+            }).done(function(response) {
+                resetEstablecimientoForm();
+                setModoEstablecimiento('edit');
+
+                establecimientoEditandoId = response.id;
+                $('#establecimiento_id_mod').val(response.id);
+
+                const camaraId = response.id_camara;
+                $('#nuevo_camara_hidden').val(camaraId);
+                $('#nuevo_nombre_camara').text(response.camara?.razon_social || camara_selected?.razon_social || '');
+
+                $('#nuevo_nombre_comercial').val(response.nombre_comercial || '');
+                $('#nuevo_fecha_inicio_actividades').val(formatearFechaDMY(response.fecha_inicio_actividades));
+                $('#nuevo_fecha_cese_actividades').val(formatearFechaDMY(response.fecha_cese_actividades));
+                $('#nuevo_fecha_reinicio_actividades').val(formatearFechaDMY(response.fecha_reinicio_actividades));
+                $('#nuevo_estado').val(String(response.estado ?? 1));
+
+                $('#nuevo_calle').val(response.calle || '');
+                $('#nuevo_manzana').val(response.manzana || '');
+                $('#nuevo_numero').val(response.numero || '');
+                $('#nuevo_interseccion').val(response.interseccion || '');
+                $('#nuevo_referencia').val(response.referencia || '');
+
+                $('#nuevo_correo').val((response.correo || '').toLowerCase());
+                $('#nuevo_telefono1').val(response.telefono1 || '');
+                $('#nuevo_telefono2').val(response.telefono2 || '');
+                $('#nuevo_telefono3').val(response.telefono3 || '');
+                $('#nuevo_nombres_contacto').val(response.nombres_contacto || '');
+                $('#nuevo_apellidos_contacto').val(response.apellidos_contacto || '');
+                $('#nuevo_telefono_contacto').val(response.telefono_contacto || '');
+                $('#nuevo_email_contacto').val((response.email_contacto || '').toLowerCase());
+
+                const paisId = response.id_pais ?? '-1';
+                const provinciaId = response.id_provincia ?? '-1';
+                const cantonId = response.id_canton ?? '-1';
+                const parroquiaId = response.id_parroquia ?? '-1';
+
+                $('#nuevo_pais').val(String(paisId));
+
+                cargarProvinciasNuevo(paisId, provinciaId)
+                    .then(function() {
+                        return cargarCantonesNuevo(paisId, provinciaId, cantonId);
+                    })
+                    .then(function() {
+                        return cargarParroquiasNuevo(paisId, provinciaId, cantonId, parroquiaId);
+                    })
+                    .always(function() {
+                        actualizarOpcionesActividadesEst(actividadesPermitidas);
+
+                        let actividadesSeleccionadas = response.actividades_economicas;
+                        if (typeof actividadesSeleccionadas === 'string') {
+                            try {
+                                actividadesSeleccionadas = JSON.parse(actividadesSeleccionadas);
+                            } catch (_) {
+                                actividadesSeleccionadas = [];
+                            }
+                        }
+                        if (!Array.isArray(actividadesSeleccionadas)) {
+                            actividadesSeleccionadas = [];
+                        }
+
+                        const allowedSet = new Set(actividadesPermitidas.map(id => String(id)));
+                        const seleccionadas = actividadesSeleccionadas
+                            .map(id => parseInt(id, 10))
+                            .filter(id => !Number.isNaN(id))
+                            .map(id => String(id))
+                            .filter(id => allowedSet.size === 0 || allowedSet.has(id));
+
+                        ignoreActividadChange = true;
+                        $('#actividad_economica_est').val(seleccionadas).trigger('change');
+                        ignoreActividadChange = false;
+                        prevSeleccionActividadesEst = seleccionadas.slice();
+                        renderActividadesSeleccionadasEst();
+
+                        toggleEstablecimientosForm(true);
+                    });
+            }).fail(function(xhr) {
+                Swal.close();
+                let mensaje = 'No se pudo cargar la información del establecimiento.';
+                if (xhr.responseJSON?.error) {
+                    mensaje = xhr.responseJSON.error;
+                }
+                Swal.fire({
+                    icon: 'error',
+                    title: 'Error',
+                    text: mensaje,
+                    confirmButtonText: 'Aceptar',
+                    allowOutsideClick: false
+                });
+            }).always(function() {
+                Swal.close();
+            });
+        }
+
+        function refrescarKPIs(camaraId) {
+            if (!camaraId) {
+                return $.Deferred().resolve();
+            }
+
+            return $.ajax({
+                url: "{{ route('admin.detalle_camara', ':id') }}".replace(':id', camaraId),
+                method: 'GET'
+            }).done(function(resp) {
+                $('#abiertos-count').text(resp.establecimientos?.abiertos ?? 0);
+                $('#cerrados-count').text(resp.establecimientos?.cerrados ?? 0);
+            });
+        }
+
+        async function guardarEstablecimiento() {
+            const esEdicion = modoEstablecimiento === 'edit';
+            const camaraId = camara_selected?.id || $('#nuevo_camara_hidden').val();
+
+            if (!camaraId) {
+                await Swal.fire({
+                    icon: 'warning',
+                    title: 'Atención',
+                    text: 'Debes seleccionar una cámara antes de operar sobre establecimientos.',
+                    confirmButtonText: 'Aceptar',
+                    allowOutsideClick: false
+                });
+                return;
+            }
+
+            if (esEdicion && !establecimientoEditandoId) {
+                await Swal.fire({
+                    icon: 'warning',
+                    title: 'Atención',
+                    text: 'No se identificó el establecimiento a editar.',
+                    confirmButtonText: 'Aceptar',
+                    allowOutsideClick: false
+                });
+                return;
+            }
+
+            if (actividadesPermitidas.length === 0) {
+                await Swal.fire({
+                    icon: 'warning',
+                    title: 'Sin actividades',
+                    text: 'No puedes gestionar establecimientos hasta definir actividades económicas para la cámara.',
+                    confirmButtonText: 'Aceptar',
+                    allowOutsideClick: false
+                });
+                return;
+            }
+
+            const camposRequeridos = [{
+                    selector: '#nuevo_nombre_comercial',
+                    mensaje: 'Debe ingresar el Nombre Comercial.'
+                },
+                {
+                    selector: '#nuevo_fecha_inicio_actividades',
+                    mensaje: 'Debe ingresar la Fecha de inicio de actividades.'
+                },
+                {
+                    selector: '#nuevo_calle',
+                    mensaje: 'Debe ingresar la Calle.'
+                },
+                {
+                    selector: '#nuevo_manzana',
+                    mensaje: 'Debe ingresar la Manzana.'
+                },
+                {
+                    selector: '#nuevo_numero',
+                    mensaje: 'Debe ingresar el Número.'
+                },
+                {
+                    selector: '#nuevo_interseccion',
+                    mensaje: 'Debe ingresar la Intersección.'
+                },
+                {
+                    selector: '#nuevo_referencia',
+                    mensaje: 'Debe ingresar la Referencia de ubicación.'
+                },
+                {
+                    selector: '#nuevo_correo',
+                    mensaje: 'Debe ingresar un correo válido.'
+                },
+                {
+                    selector: '#nuevo_telefono1',
+                    mensaje: 'Debe ingresar el Teléfono 1.'
+                },
+                {
+                    selector: '#nuevo_nombres_contacto',
+                    mensaje: 'Debe ingresar los nombres del contacto.'
+                },
+                {
+                    selector: '#nuevo_apellidos_contacto',
+                    mensaje: 'Debe ingresar los apellidos del contacto.'
+                },
+                {
+                    selector: '#nuevo_telefono_contacto',
+                    mensaje: 'Debe ingresar el teléfono del contacto.'
+                },
+                {
+                    selector: '#nuevo_email_contacto',
+                    mensaje: 'Debe ingresar el correo del contacto.'
+                }
+            ];
+
+            for (const campo of camposRequeridos) {
+                const $el = $(campo.selector);
+                if (!$el.length) continue;
+                if (!$el.val() || !$el.val().trim()) {
+                    $el.focus();
+                    await Swal.fire({
+                        icon: 'error',
+                        title: 'Error',
+                        text: campo.mensaje,
+                        confirmButtonText: 'Aceptar',
+                        allowOutsideClick: false
+                    });
+                    return;
+                }
+            }
+
+            if ($('#nuevo_pais').val() === '-1') {
+                $('#nuevo_pais').focus();
+                await Swal.fire({
+                    icon: 'error',
+                    title: 'Error',
+                    text: 'Debe seleccionar un País.',
+                    confirmButtonText: 'Aceptar',
+                    allowOutsideClick: false
+                });
+                return;
+            }
+
+            if ($('#nuevo_provincia').val() === '-1') {
+                $('#nuevo_provincia').focus();
+                await Swal.fire({
+                    icon: 'error',
+                    title: 'Error',
+                    text: 'Debe seleccionar una Provincia.',
+                    confirmButtonText: 'Aceptar',
+                    allowOutsideClick: false
+                });
+                return;
+            }
+
+            if ($('#nuevo_canton').val() === '-1') {
+                $('#nuevo_canton').focus();
+                await Swal.fire({
+                    icon: 'error',
+                    title: 'Error',
+                    text: 'Debe seleccionar un Cantón.',
+                    confirmButtonText: 'Aceptar',
+                    allowOutsideClick: false
+                });
+                return;
+            }
+
+            if ($('#nuevo_parroquia').val() === '-1') {
+                $('#nuevo_parroquia').focus();
+                await Swal.fire({
+                    icon: 'error',
+                    title: 'Error',
+                    text: 'Debe seleccionar una Parroquia.',
+                    confirmButtonText: 'Aceptar',
+                    allowOutsideClick: false
+                });
+                return;
+            }
+
+            const correoPrincipal = $('#nuevo_correo').val();
+            if (!validarCorreo(correoPrincipal)) {
+                $('#error-correo-est').removeClass('d-none');
+                $('#nuevo_correo').focus();
+                await Swal.fire({
+                    icon: 'error',
+                    title: 'Error',
+                    text: 'Debe registrar un correo con formato válido.',
+                    confirmButtonText: 'Aceptar',
+                    allowOutsideClick: false
+                });
+                return;
+            }
+            $('#error-correo-est').addClass('d-none');
+
+            const correoContacto = $('#nuevo_email_contacto').val();
+            if (!validarCorreo(correoContacto)) {
+                $('#error-correo-contacto-est').removeClass('d-none');
+                $('#nuevo_email_contacto').focus();
+                await Swal.fire({
+                    icon: 'error',
+                    title: 'Error',
+                    text: 'Debe registrar un correo de contacto con formato válido.',
+                    confirmButtonText: 'Aceptar',
+                    allowOutsideClick: false
+                });
+                return;
+            }
+            $('#error-correo-contacto-est').addClass('d-none');
+
+            const actividadesSeleccionadas = $('#actividad_economica_est').val() || [];
+            if (!actividadesSeleccionadas.length) {
+                await Swal.fire({
+                    icon: 'error',
+                    title: 'Error',
+                    text: 'Debe seleccionar al menos una actividad económica.',
+                    confirmButtonText: 'Aceptar',
+                    allowOutsideClick: false
+                });
+                return;
+            }
+
+            const nombreComercial = normalizarTexto($('#nuevo_nombre_comercial').val());
+            const pais = $('#nuevo_pais').val();
+            const provincia = $('#nuevo_provincia').val();
+            const canton = $('#nuevo_canton').val();
+            const parroquia = $('#nuevo_parroquia').val();
+            const fechaInicio = $('#nuevo_fecha_inicio_actividades').val();
+            const fechaCese = $('#nuevo_fecha_cese_actividades').val();
+            const fechaReinicio = $('#nuevo_fecha_reinicio_actividades').val();
+            const estado = $('#nuevo_estado').val();
+
+            const payload = esEdicion ? {
+                establecimiento_id: establecimientoEditandoId,
+                camaraHiddenMod: camaraId,
+                nombre_comercial_mod: nombreComercial,
+                fecha_inicio_actividades_mod: fechaInicio,
+                pais_mod: pais,
+                provincia_mod: provincia,
+                canton_mod: canton,
+                parroquia_mod: parroquia,
+                calle_mod: normalizarTexto($('#nuevo_calle').val()),
+                manzana_mod: normalizarTexto($('#nuevo_manzana').val()),
+                numero_mod: normalizarTexto($('#nuevo_numero').val()),
+                interseccion_mod: normalizarTexto($('#nuevo_interseccion').val()),
+                referencia_mod: normalizarTexto($('#nuevo_referencia').val()),
+                correo_mod: normalizarTexto(correoPrincipal),
+                telefono1_mod: normalizarTexto($('#nuevo_telefono1').val()),
+                telefono2_mod: normalizarTexto($('#nuevo_telefono2').val()),
+                telefono3_mod: normalizarTexto($('#nuevo_telefono3').val()),
+                nombres_contacto_mod: normalizarTexto($('#nuevo_nombres_contacto').val()),
+                apellidos_contacto_mod: normalizarTexto($('#nuevo_apellidos_contacto').val()),
+                telefono_contacto_mod: normalizarTexto($('#nuevo_telefono_contacto').val()),
+                email_contacto_mod: normalizarTexto(correoContacto),
+                estado_mod: estado,
+                actividad_economica_seleccionados_mod: actividadesSeleccionadas.join(',')
+            } : {
+                camaraHidden: camaraId,
+                nombre_comercial: nombreComercial,
+                fecha_inicio_actividades: fechaInicio,
+                pais: pais,
+                provincia: provincia,
+                canton: canton,
+                parroquia: parroquia,
+                calle: normalizarTexto($('#nuevo_calle').val()),
+                manzana: normalizarTexto($('#nuevo_manzana').val()),
+                numero: normalizarTexto($('#nuevo_numero').val()),
+                interseccion: normalizarTexto($('#nuevo_interseccion').val()),
+                referencia: normalizarTexto($('#nuevo_referencia').val()),
+                correo: normalizarTexto(correoPrincipal),
+                telefono1: normalizarTexto($('#nuevo_telefono1').val()),
+                telefono2: normalizarTexto($('#nuevo_telefono2').val()),
+                telefono3: normalizarTexto($('#nuevo_telefono3').val()),
+                nombres_contacto: normalizarTexto($('#nuevo_nombres_contacto').val()),
+                apellidos_contacto: normalizarTexto($('#nuevo_apellidos_contacto').val()),
+                telefono_contacto: normalizarTexto($('#nuevo_telefono_contacto').val()),
+                email_contacto: normalizarTexto(correoContacto),
+                actividad_economica_seleccionados: actividadesSeleccionadas.join(',')
+            };
+
+            if (esEdicion) {
+                if (fechaCese) {
+                    payload.fecha_cese_actividades_mod = fechaCese;
+                }
+                if (fechaReinicio) {
+                    payload.fecha_reinicio_actividades_mod = fechaReinicio;
+                }
+            }
+
+            Swal.fire({
+                title: esEdicion ? 'Actualizando establecimiento' : 'Guardando establecimiento',
+                text: 'Por favor espere',
+                icon: 'info',
+                allowOutsideClick: false,
+                didOpen: () => Swal.showLoading()
+            });
+
+            $.ajax({
+                url: esEdicion ? modificarEstablecimientoUrl : registrarEstablecimientoUrl,
+                method: 'POST',
+                data: payload,
+                headers: {
+                    'X-CSRF-TOKEN': csrfToken
+                }
+            }).done(async function(res) {
+                Swal.close();
+
+                const mensajeExito = res?.success
+                    || res?.response?.msg
+                    || (esEdicion ? 'Establecimiento actualizado correctamente.' : 'Establecimiento registrado correctamente.');
+
+                await Swal.fire({
+                    icon: 'success',
+                    title: 'Éxito',
+                    text: mensajeExito,
+                    confirmButtonText: 'Aceptar',
+                    allowOutsideClick: false
+                });
+
+                toggleEstablecimientosForm(false);
+                resetEstablecimientoForm();
+                cargarTablaEstablecimientosModal(camaraId);
+                refrescarKPIs(camaraId);
+            }).fail(async function(xhr) {
+                Swal.close();
+                let mensaje = esEdicion
+                    ? 'Ocurrió un error al actualizar el establecimiento.'
+                    : 'Ocurrió un error al registrar el establecimiento.';
+
+                if (xhr.status === 400 || xhr.status === 422) {
+                    mensaje = xhr.responseJSON?.error || mensaje;
+                } else if (xhr.responseJSON?.error) {
+                    mensaje = xhr.responseJSON.error;
+                } else if (xhr.responseText) {
+                    try {
+                        mensaje = JSON.parse(xhr.responseText).error || mensaje;
+                    } catch (_) {
+                        mensaje = xhr.responseText;
+                    }
+                }
+
+                await Swal.fire({
+                    icon: 'error',
+                    title: 'Error',
+                    text: mensaje,
+                    confirmButtonText: 'Aceptar',
+                    allowOutsideClick: false
+                });
+            });
+        }
+
+        function cargarTablaEstablecimientosModal(camaraId) {
+            const $table = $('#tabla-establecimientos-mod');
+            if (!$table.length) {
+                return;
+            }
+            camaraIdActual = camaraId;
+
+            const $tbody = $table.find('tbody');
+            const $empty = $('#tabla-establecimientos-mod-empty');
+            const $note = $('#tabla-establecimientos-mod-note');
+
+            $tbody.empty();
+            $note.addClass('d-none').text('');
+            $table.addClass('d-none');
+
+            if (!camaraId) {
+                $empty.removeClass('d-none').text('Selecciona una cámara para visualizar sus establecimientos.');
+                return;
+            }
+
+            $empty.removeClass('d-none').text('Cargando establecimientos…');
+
+            $.ajax({
+                url: "{{ route('admin.obtener_listado_establecimientos_camara') }}",
+                method: 'GET',
+                data: {
+                    id_camara: camaraId,
+                    length: 100,
+                    start: 0,
+                    draw: 1
+                },
+                success: function(resp) {
+                    const registros = (resp && Array.isArray(resp.data)) ? resp.data : [];
+                    const total = resp?.recordsFiltered ?? resp?.recordsTotal ?? registros.length;
+
+                    if (!registros.length) {
+                        $empty.removeClass('d-none').text('No hay establecimientos registrados para esta cámara.');
+                        return;
+                    }
+
+                    $empty.addClass('d-none');
+
+                    registros.forEach(function(item) {
+                        const accionesOriginal = item.btn || '';
+                        const accionesHtml = accionesOriginal
+                            .replace(/open-modal/g, 'btn-edit-establecimiento')
+                            .replace(/delete-establecimiento/g, 'btn-delete-establecimiento');
+                        const idMatch = accionesHtml.match(/data-id="([^"]+)"/);
+                        const rowIdAttr = idMatch ? ` data-establecimiento-id="${idMatch[1]}"` : '';
+
+                        $tbody.append(`
+                            <tr${rowIdAttr}>
+                                <td>${item.fecha_inicio_actividades || ''}</td>
+                                <td>${item.secuencial || ''}</td>
+                                <td>${item.nombre_comercial || ''}</td>
+                                <td class="text-break">${item.direccion || ''}</td>
+                                <td class="text-break">${item.correo || ''}</td>
+                                <td>${item.estado || ''}</td>
+                                <td class="text-center">${accionesHtml || '<span class="text-muted">—</span>'}</td>
+                            </tr>
+                        `);
+                    });
+
+                    if (total > registros.length) {
+                        $note.removeClass('d-none').text(`Se muestran los primeros ${registros.length} establecimientos de ${total}. Usa el módulo dedicado para revisar el listado completo.`);
+                    }
+
+                    $table.removeClass('d-none');
+                },
+                error: function() {
+                    $tbody.empty();
+                    $table.addClass('d-none');
+                    $empty.removeClass('d-none').text('No se pudo cargar los establecimientos. Intenta nuevamente.');
+                }
+            });
+        }
+
+        $('#btn-show-establecimiento-form').on('click', function() {
+            prepararFormularioNuevoEstablecimiento()?.then(function() {
+                toggleEstablecimientosForm(true);
+            });
+        });
+
+        $('#btn-regresar-establecimientos').on('click', function() {
+            resetEstablecimientoForm();
+            toggleEstablecimientosForm(false);
+        });
+
+        $('#btn-guardar-establecimiento').on('click', function() {
+            guardarEstablecimiento();
+        });
+
+        $(document).on('click', '.btn-edit-establecimiento', function(e) {
+            e.preventDefault();
+            const id = $(this).data('id');
+            prepararFormularioEditarEstablecimiento(id);
+        });
+
+        $(document).on('click', '.btn-delete-establecimiento', async function(e) {
+            e.preventDefault();
+            const id = $(this).data('id');
+            if (!id) {
+                return;
+            }
+
+            const result = await Swal.fire({
+                title: '¿Eliminar establecimiento?',
+                text: 'Esta acción no se puede deshacer.',
+                icon: 'warning',
+                showCancelButton: true,
+                confirmButtonColor: '#d33',
+                cancelButtonColor: '#3085d6',
+                confirmButtonText: 'Aceptar',
+                cancelButtonText: 'Cancelar',
+                allowOutsideClick: false
+            });
+
+            if (!result.isConfirmed) {
+                return;
+            }
+
+            Swal.fire({
+                title: 'Eliminando establecimiento',
+                text: 'Por favor espere',
+                icon: 'info',
+                allowOutsideClick: false,
+                didOpen: () => Swal.showLoading()
+            });
+
+            $.ajax({
+                url: eliminarEstablecimientoUrl.replace('__ID__', id),
+                type: 'DELETE',
+                headers: {
+                    'X-CSRF-TOKEN': csrfToken
+                }
+            }).done(async function(res) {
+                Swal.close();
+                await Swal.fire({
+                    icon: 'success',
+                    title: 'Éxito',
+                    text: res?.message || 'Establecimiento eliminado correctamente.',
+                    confirmButtonText: 'Aceptar',
+                    allowOutsideClick: false
+                });
+                const camaraId = camaraIdActual || camara_selected?.id || $('#nuevo_camara_hidden').val();
+                cargarTablaEstablecimientosModal(camaraId);
+                refrescarKPIs(camaraId);
+            }).fail(async function(xhr) {
+                Swal.close();
+                let mensaje = 'No se pudo eliminar el establecimiento.';
+                if (xhr.status === 403) {
+                    mensaje = xhr.responseJSON?.message || 'No tiene permisos para eliminar este registro.';
+                } else if (xhr.responseJSON?.error) {
+                    mensaje = xhr.responseJSON.error;
+                } else if (xhr.responseText) {
+                    try {
+                        mensaje = JSON.parse(xhr.responseText).error || mensaje;
+                    } catch (_) {
+                        mensaje = xhr.responseText;
+                    }
+                }
+
+                await Swal.fire({
+                    icon: 'error',
+                    title: 'Error',
+                    text: mensaje,
+                    confirmButtonText: 'Aceptar',
+                    allowOutsideClick: false
+                });
+            });
+        });
+
+        $('#nuevo_pais').on('change', function() {
+            const paisId = $(this).val();
+            cargarProvinciasNuevo(paisId);
+        });
+
+        $('#nuevo_provincia').on('change', function() {
+            const paisId = $('#nuevo_pais').val();
+            const provinciaId = $(this).val();
+            cargarCantonesNuevo(paisId, provinciaId);
+        });
+
+        $('#nuevo_canton').on('change', function() {
+            const paisId = $('#nuevo_pais').val();
+            const provinciaId = $('#nuevo_provincia').val();
+            const cantonId = $(this).val();
+            cargarParroquiasNuevo(paisId, provinciaId, cantonId);
+        });
+
+        $('#actividad_economica_est').on('change', function() {
+            if (ignoreActividadChange) {
+                return;
+            }
+            const seleccionadas = $(this).val() || [];
+            if (seleccionadas.length > 5) {
+                ignoreActividadChange = true;
+                $(this).val(prevSeleccionActividadesEst).trigger('change');
+                ignoreActividadChange = false;
+                Swal.fire({
+                    icon: 'warning',
+                    title: 'Máximo permitido',
+                    text: 'Solo puedes seleccionar hasta 5 actividades económicas.',
+                    confirmButtonText: 'Aceptar',
+                    allowOutsideClick: false
+                });
+                return;
+            }
+
+            prevSeleccionActividadesEst = seleccionadas.slice();
+            renderActividadesSeleccionadasEst();
+        });
+
+        $(document).on('click', '#selectedList_est .remove-item', function() {
+            const id = $(this).closest('.selected-item').data('id');
+            const $select = $('#actividad_economica_est');
+            if (!$select.length) {
+                return;
+            }
+            const seleccionadas = $select.val() || [];
+            const nuevas = seleccionadas.filter(function(item) {
+                return String(item) !== String(id);
+            });
+
+            ignoreActividadChange = true;
+            $select.val(nuevas).trigger('change');
+            ignoreActividadChange = false;
+
+            prevSeleccionActividadesEst = nuevas.slice();
+            renderActividadesSeleccionadasEst();
+        });
+
+        if ($.fn.datepicker) {
+            $('#nuevo_fecha_inicio_actividades, #nuevo_fecha_cese_actividades, #nuevo_fecha_reinicio_actividades').datepicker({
+                format: 'dd/mm/yyyy',
+                autoclose: true,
+                todayHighlight: true,
+                language: 'es'
+            });
+        }
+
         /***********************************************************************************
          *                                                                                 *
          *                   CARGA DE DATOS EN EL MODAL DE EDICION                         *
@@ -35,7 +1019,10 @@
                 method: 'GET',
                 success: async function(response) {
                     camara_selected = response;
+                    camaraIdActual = camaraId;
                     console.log('Datos recibidos:', response);
+
+                    toggleEstablecimientosForm(false);
 
                     // Cargar datos en campos
                     $('#camara_id').val(response.id);
@@ -65,6 +1052,7 @@
                     // Establecimientos
                     $('#abiertos-count').text(response.establecimientos?.abiertos ?? 0);
                     $('#cerrados-count').text(response.establecimientos?.cerrados ?? 0);
+                    cargarTablaEstablecimientosModal(camaraId);
 
                     // Establecer fechas
                     $('#fecha_registro_mod').datepicker('setDate', convertirAFecha(response
@@ -227,6 +1215,16 @@
                         syncHiddenInput('mod');
                         $('#actividad_economica_mod').val(null).trigger('change');
                     }
+
+                    actividadesPermitidas = [];
+                    if (Array.isArray(actividadesEconomicas)) {
+                        actividadesPermitidas = actividadesEconomicas.map(function(id) {
+                            return parseInt(id);
+                        }).filter(function(id) {
+                            return !Number.isNaN(id);
+                        });
+                    }
+                    actualizarOpcionesActividadesEst(actividadesPermitidas);
 
                     // Documentos
                     const endpoints = {
