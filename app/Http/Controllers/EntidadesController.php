@@ -79,15 +79,15 @@ class EntidadesController extends Controller
             $btns = '<div class="d-flex justify-content-center align-items-center gap-2">';
 
             if ($canEditar) {
-                $btns .= '<button type="button" class="btn btn-outline-warning mb-3 btn-sm rounded-pill open-modal" title="Modificar" data-id="' . $r->id . '">&nbsp;<i class="fa fa-pen"></i>&nbsp;</button>';
+                $btns .= '<button type="button" class="btn btn-outline-warning btn-sm btn-circle rounded-pill open-modal" title="Modificar" data-id="' . $r->id . '"><i class="fa fa-pen"></i></button>';
             } else {
-                $btns .= '<button type="button" class="btn btn-outline-secondary mb-3 btn-sm rounded-pill" disabled title="Sin permiso">&nbsp;<i class="fa fa-pen"></i>&nbsp;</button>';
+                $btns .= '<button type="button" class="btn btn-outline-secondary btn-sm btn-circle rounded-pill" disabled title="Sin permiso"><i class="fa fa-pen"></i></button>';
             }
 
             if ($canEliminar) {
-                $btns .= '<button type="button" class="btn btn-outline-danger btn-sm rounded-pill mb-3 delete-entidad" title="Eliminar" data-id="' . $r->id . '">&nbsp;<i class="fa fa-trash"></i>&nbsp;</button>';
+                $btns .= '<button type="button" class="btn btn-outline-danger btn-sm btn-circle rounded-pill delete-entidad" title="Eliminar" data-id="' . $r->id . '"><i class="fa fa-trash"></i></button>';
             } else {
-                $btns .= '<button type="button" class="btn btn-outline-secondary btn-sm rounded-pill mb-3" disabled title="Sin permiso">&nbsp;<i class="fa fa-trash"></i>&nbsp;</button>';
+                $btns .= '<button type="button" class="btn btn-outline-secondary btn-sm btn-circle rounded-pill" disabled title="Sin permiso"><i class="fa fa-trash"></i></button>';
             }
 
             $btns .= '</div>';

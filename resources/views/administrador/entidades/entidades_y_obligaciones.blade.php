@@ -73,6 +73,18 @@
             vertical-align: middle;
             line-height: 1.2;
         }
+
+        .btn-circle {
+            aspect-ratio: 1 / 1;
+            /* Mantiene ancho = alto */
+            min-width: 40px;
+            /* Tamaño mínimo */
+            padding: 0;
+            /* Sin padding extra */
+            display: flex;
+            justify-content: center;
+            align-items: center;
+        }
     </style>
 
     <div class="container">
@@ -693,17 +705,23 @@
         </div>
     </form>
 
-    {{-- ====================== MODALES OBLIGACIONES (MANTENIMIENTO) ====================== --}}
-    <div class="container">
-        {{-- CREAR --}}
-        <form enctype="multipart/form-data" class="modal fade" id="ModalObligacionMto" tabindex="-1"
-            aria-labelledby="ModalObligacionMtoLabel" aria-hidden="true"
-            data-url-check="{{ route('admin.obligaciones.check') }}">
-            @csrf
-            <div class="modal-dialog modal-xl">
+    {{-- ============================================================
+            FORMULARIOS PARA LOS MODALES 
+            DE MANTENIMIENTO DE OBLIGACIONES
+    =============================================================== --}}
+
+    <!-- CREAR -->
+    <div class="modal fade" id="ModalObligacionMto" data-url-check="{{ route('admin.obligaciones.check') }}"
+        tabindex="-1" aria-labelledby="ModalObligacionMtoLabel" aria-hidden="true">
+        <div class="modal-dialog modal-xl">
+            <form enctype="multipart/form-data" id="formObligacionMto">
+                @csrf
                 <div class="modal-content">
                     <div class="modal-header">
                         <h5 class="modal-title" id="ModalObligacionMtoLabel"><b>Agregar una nueva Obligación</b></h5>
+                        <button type="button" class="close" data-dismiss="modal" aria-label="Cerrar">
+                            <span aria-hidden="true">&times;</span>
+                        </button>
                     </div>
 
                     <div class="modal-body">
@@ -755,19 +773,21 @@
                     </div>
 
                     <div class="modal-footer">
-                        <button type="button" class="btn btn-secondary" data-dismiss="modal">Cerrar</button>&nbsp;
+                        <button type="button" class="btn btn-secondary" data-dismiss="modal">Cerrar</button>
                         <button type="button" class="btn btn-primary" id="btn-register-obligacion-mto">Guardar</button>
                     </div>
                 </div>
-            </div>
-        </form>
+            </form>
+        </div>
+    </div>
 
-        {{-- EDITAR (MTO) --}}
-        <form enctype="multipart/form-data" class="modal fade" id="ModalModificarObligacionMto" tabindex="-1"
-            aria-labelledby="ModalModificarObligacionMtoLabel" aria-hidden="true"
-            data-url-check="{{ route('admin.obligaciones.check') }}">
-            @csrf
-            <div class="modal-dialog modal-xl">
+
+    <!-- EDITAR -->
+    <div class="modal fade" id="ModalModificarObligacionMto" data-url-check="{{ route('admin.obligaciones.check') }}"
+        tabindex="-1" aria-labelledby="ModalModificarObligacionMtoLabel" aria-hidden="true">
+        <div class="modal-dialog modal-xl">
+            <form enctype="multipart/form-data" id="formModificarObligacionMto">
+                @csrf
                 <div class="modal-content">
                     <div class="modal-header">
                         <h5 class="modal-title" id="ModalModificarObligacionMtoLabel"><b>Modificar Obligación</b></h5>
@@ -779,6 +799,7 @@
                     <div class="modal-body">
                         <div class="form-group">
                             <div id="alertBloqueo_mto" class="alert alert-warning py-2 px-3 d-none" role="alert"></div>
+
                             <div class="row align-items-center">
                                 <div class="col-md-2">Nombre</div>
                                 <div class="col-md-10">
@@ -827,24 +848,29 @@
                     </div>
 
                     <div class="modal-footer">
-                        <button type="button" class="btn btn-secondary" id="btn-close-mto"
-                            data-dismiss="modal">Cerrar</button>&nbsp;
+                        <button type="button" class="btn btn-secondary" data-dismiss="modal"
+                            id="btn-close-mto">Cerrar</button>
                         <button type="button" class="btn btn-primary" id="btn-modificar-obligacion-mto">Guardar
                             Cambios</button>
                     </div>
                 </div>
-            </div>
-        </form>
+            </form>
+        </div>
     </div>
 
 
+
     <!-- (OPCIONAL) Cargar librerías solo si no están en el layout -->
+
     <!-- jQuery -->
     <script src="https://code.jquery.com/jquery-3.6.0.min.js"></script>
-    <!-- Bootstrap JS -->
-    <script src="https://cdn.jsdelivr.net/npm/bootstrap@4.5.3/dist/js/bootstrap.bundle.min.js"></script>
+
+    <!-- Bootstrap 4.6.2 (bundle con Popper incluido) -->
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@4.6.2/dist/js/bootstrap.bundle.min.js"></script>
+
     <!-- SweetAlert2 -->
     <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
+
     <!-- Select2 -->
     <link href="https://cdn.jsdelivr.net/npm/select2@4.0.13/dist/css/select2.min.css" rel="stylesheet" />
     <script src="https://cdn.jsdelivr.net/npm/select2@4.0.13/dist/js/select2.min.js"></script>
@@ -861,6 +887,7 @@
     {{-- =================== SCRIPT QUE MANEJA EL TAB DE ENTIDADES =================================== --}}
     <script>
         $(document).ready(function() {
+
             const canViewEntidades = window.CONFECAM?.canViewEntidades === true;
             const hasTableEntidades = $('#tablaEntidades').length > 0;
 
@@ -1960,6 +1987,17 @@
                 didOpen: () => Swal.showLoading()
             });
 
+            $(document).on('hidden.bs.modal', '.modal', function() {
+                // si no queda ningún modal visible, limpia todo
+                if (!$('.modal.show').length) {
+                    $('.modal-backdrop').remove();
+                    $('body').removeClass('modal-open');
+                } else {
+                    // si queda otro modal abierto, restablece modal-open
+                    $('body').addClass('modal-open');
+                }
+            });
+
             // ===== DataTable principal: OBLIGACIONES POR ENTIDAD (tab) =====
             const $tablaObligaciones = $('#tablaObligaciones');
             const tablaObligaciones = $tablaObligaciones.DataTable({
@@ -2492,41 +2530,43 @@
     {{-- ==================== SCRIPT QUE MANEJA EL TAB DE MANTENIMIENTO DE OBLIGACIONES ==================== --}}
     <script>
         $(document).ready(function() {
+
+            // --- Reparar botones de cierre de modales bloqueados ---
+            $(document).on('click', '[data-dismiss="modal"]', function(e) {
+                e.preventDefault(); // Evita que otro script anule el click
+                e.stopPropagation(); // Detiene propagación hacia scripts globales
+                e.stopImmediatePropagation(); // Detiene incluso los interceptores previos
+
+                // Cierra el modal más cercano al botón clickeado
+                const $modal = $(this).closest('.modal');
+                if ($modal.length) {
+                    $modal.modal('hide');
+                }
+            });
+            // ------------------------------------------------------
+
+            // Verifica permisos y elementos necesarios
             const canViewMto = window.CONFECAM?.canViewObligacionesMto === true;
             const $pane = $('#pane-obligaciones-mto');
-            const hasPane = $pane.length > 0;
             const $DTMTO = $('#tablaObligacionesMto');
-
-            if (!(canViewMto && hasPane && $DTMTO.length)) return;
+            if (!(canViewMto && $pane.length && $DTMTO.length)) return;
 
             let obligacion_selected_mto = null;
             const CSRF = $('meta[name="csrf-token"]').attr('content');
 
-            // URLs desde data-atributos del <table>
+            // URLs del <table>
             const URL_TABLA_PRINCIPAL = $DTMTO.data('url-tabla-principal');
             const URL_DETALLE_OBLIGACION = $DTMTO.data('url-detalle-obligacion'); // .../__ID__
             const URL_ELIMINAR_OBLIGACION = $DTMTO.data('url-eliminar-obligacion'); // .../__ID__
             const URL_REGISTRAR_OBLIGACION = $DTMTO.data('url-registrar-obligacion');
             const URL_MODIFICAR_OBLIGACION = $DTMTO.data('url-modificar-obligacion');
 
-            // Debug URLs para desarrollo
-            console.log({
-                URL_TABLA_PRINCIPAL,
-                URL_DETALLE_OBLIGACION,
-                URL_ELIMINAR_OBLIGACION,
-                URL_REGISTRAR_OBLIGACION,
-                URL_MODIFICAR_OBLIGACION
-            });
-
-            // URL check similitud (en cualquiera de los 2 modales)
             const URL_CHECK = $('#ModalObligacionMto').data('url-check') || $('#ModalModificarObligacionMto').data(
                 'url-check');
-
             const urlWithId = (base, id) => String(base).replace('__ID__', id);
 
-            // ========= Select2 =========
+            // ==== Select2 dentro de cada modal (dropdownParent correcto) ====
             function initSelect2Mto() {
-                // Crear
                 $('#tiempo_presentacion_mto').select2({
                     width: '100%',
                     placeholder: 'Seleccionar',
@@ -2539,7 +2579,7 @@
                     allowClear: true,
                     dropdownParent: $('#ModalObligacionMto')
                 });
-                // Modificar
+
                 $('#tiempo_presentacion_mod_mto').select2({
                     width: '100%',
                     placeholder: 'Seleccionar',
@@ -2555,7 +2595,7 @@
             }
             initSelect2Mto();
 
-            // ========= Reglas tiempo/tipo =========
+            // ==== Reglas tiempo/tipo ====
             function setLock($el, locked) {
                 $el.data('locked', !!locked);
                 $el.prop('disabled', !!locked).trigger('change.select2');
@@ -2564,10 +2604,8 @@
             function applyTipoPresentacionRules($tiempo, $tipo, $help) {
                 if ($tipo.data('locked') === true) {
                     $tipo.prop('disabled', true).trigger('change.select2');
-                    if ($help && $help.length) {
-                        $help.removeClass('d-none').text(
-                            'Bloqueado porque la obligación está en uso: solo puede editarse el nombre.');
-                    }
+                    if ($help && $help.length) $help.removeClass('d-none').text(
+                        'Bloqueado porque la obligación está en uso: solo puede editarse el nombre.');
                     return;
                 }
                 const v = String($tiempo.val() ?? '');
@@ -2576,9 +2614,9 @@
                     $tipo.val('-1').trigger('change');
                     $tipo.prop('disabled', true).trigger('change.select2');
                     if ($help && $help.length) {
-                        const msg = (v === '1') ? 'No aplica Tipo de presentación para “Única vez”.' :
-                            'Se habilitará cuando selecciones un tiempo de presentación.';
-                        $help.removeClass('d-none').text(msg);
+                        $help.removeClass('d-none').text(v === '1' ?
+                            'No aplica Tipo de presentación para “Única vez”.' :
+                            'Se habilitará cuando selecciones un tiempo de presentación.');
                     }
                 } else {
                     $tipo.prop('disabled', false).trigger('change.select2');
@@ -2586,7 +2624,6 @@
                 }
             }
 
-            // Eventos de cambio (crear/editar)
             $('#tiempo_presentacion_mto').on('change', function() {
                 applyTipoPresentacionRules($('#tiempo_presentacion_mto'), $('#tipo_presentacion_mto'), $(
                     '#tpHelp_mto'));
@@ -2596,12 +2633,11 @@
                     '#tipo_presentacion_mod_mto'), $('#tpHelp_mod_mto'));
             });
 
-            // Estado inicial combos
             $('#tipo_presentacion_mto, #tipo_presentacion_mod_mto').prop('disabled', true);
             applyTipoPresentacionRules($('#tiempo_presentacion_mto'), $('#tipo_presentacion_mto'), $(
                 '#tpHelp_mto'));
 
-            // ========= DataTable (Mantenimiento) =========
+            // ==== DataTable ====
             Swal.fire({
                 title: 'Cargando',
                 text: 'Por favor espere',
@@ -2617,17 +2653,13 @@
                 ajax: {
                     url: URL_TABLA_PRINCIPAL,
                     type: 'GET',
-                    data: function(d) {
+                    data: d => {
                         d.start = d.start || 0;
                         d.length = d.length || 10;
-                        d.tipo_boton = 1; // para que el backend devuelva los botones de acción
+                        d.tipo_boton = 1;
                     },
-                    error: function(err) {
-                        console.error('Error al cargar los datos: ', err);
-                    },
-                    complete: function() {
-                        Swal.close();
-                    }
+                    error: err => console.error('Error al cargar los datos: ', err),
+                    complete: () => Swal.close()
                 },
                 pageLength: 10,
                 columns: [{
@@ -2657,7 +2689,7 @@
                 }
             });
 
-            // Ajuste de columnas cuando se muestra el tab
+            // BS4 tabs
             $('a[data-toggle="tab"]').on('shown.bs.tab', function() {
                 $.fn.dataTable.tables({
                     visible: true,
@@ -2665,25 +2697,28 @@
                 }).columns.adjust();
             });
 
-            // ========= Helpers UI/validación =========
+            // ==== Helpers ====
             const toUpperLive = (sel) => $(sel).on('input', function() {
                 $(this).val($(this).val().toUpperCase());
             });
             toUpperLive('#obligacion_mto');
             toUpperLive('#obligacion_mod_mto');
 
-            // ========= Crear =========
+            // ==== Abrir modal Crear====
             $('#btn-agregar-mto').on('click', function() {
-                // abrir modal crear (si no lo abre un data-target)
-                $('#ModalObligacionMto').modal('show');
+                try {
+                    Swal.close();
+                } catch (_) {}
+                $('.modal-backdrop').remove(); // limpia residuos
+                $('body').removeClass('modal-open'); // limpia residuos
+                $('#ModalObligacionMto').appendTo('body').modal({
+                    backdrop: 'static',
+                    keyboard: false,
+                    show: true
+                });
             });
 
-            $('#ModalObligacionMto').on('hidden.bs.modal', function() {
-                $('.modal-backdrop').remove();
-                $('body').removeClass('modal-open');
-                $('body').css('padding-right', '');
-            });
-
+            // ==== Guardar (Crear) ====
             $('#btn-register-obligacion-mto').off('click.mto').on('click.mto', function() {
                 if (!$('#obligacion_mto').val()) {
                     Swal.fire({
@@ -2709,8 +2744,8 @@
                     $('#tiempo_presentacion_mto').focus();
                     return;
                 }
-                if (!$('#tipo_presentacion_mto').prop('disabled') &&
-                    (!$('#tipo_presentacion_mto').val() || $('#tipo_presentacion_mto').val() === '-1')) {
+                if (!$('#tipo_presentacion_mto').prop('disabled') && (!$('#tipo_presentacion_mto').val() ||
+                        $('#tipo_presentacion_mto').val() === '-1')) {
                     Swal.fire({
                         target: document.getElementById('ModalObligacionMto'),
                         icon: 'error',
@@ -2761,12 +2796,25 @@
                 });
             });
 
+            function forceCloseModal($modal) {
+                try {
+                    $modal.modal('hide');
+                } catch (_) {}
+                $modal.removeClass('show')
+                    .attr('aria-hidden', 'true')
+                    .css('display', 'none');
+                $('.modal-backdrop').remove();
+                $('body').removeClass('modal-open');
+            }
+
+            // === CREAR ===
             function registrarObligacionMto() {
-                const formEl = document.getElementById('ModalObligacionMto');
+                const modalEl = document.getElementById('ModalObligacionMto');
+                const formEl = document.getElementById('formObligacionMto');
                 const formData = new FormData(formEl);
 
                 Swal.fire({
-                    target: formEl,
+                    target: modalEl, // loader anclado al modal (OK)
                     title: 'Enviando datos para registro',
                     text: 'Por favor espere',
                     icon: 'info',
@@ -2775,53 +2823,66 @@
                 });
 
                 $.ajax({
-                    url: URL_REGISTRAR_OBLIGACION,
-                    type: 'POST',
-                    data: formData,
-                    dataType: 'json',
-                    cache: false,
-                    contentType: false,
-                    processData: false,
-                    headers: {
-                        'X-CSRF-TOKEN': CSRF
-                    }
-                }).done(function(res) {
-                    Swal.fire({
-                            target: formEl,
-                            icon: 'success',
-                            title: 'Éxito',
-                            text: res.success || 'Obligación registrada correctamente',
+                        url: URL_REGISTRAR_OBLIGACION,
+                        type: 'POST',
+                        data: formData,
+                        dataType: 'json',
+                        cache: false,
+                        contentType: false,
+                        processData: false,
+                        headers: {
+                            'X-CSRF-TOKEN': CSRF
+                        }
+                    })
+                    .done(function(res) {
+                        Swal.close();
+
+                        // CIERRE FORZADO DEL MODAL (clave)
+                        const $m = $('#ModalObligacionMto');
+                        forceCloseModal($m);
+
+                        // Pequeño retardo para asegurar que el DOM quedó limpio
+                        setTimeout(() => {
+                            Swal.fire({
+                                icon: 'success',
+                                title: 'Éxito',
+                                text: res.success || 'Obligación registrada correctamente',
+                                confirmButtonText: 'Aceptar',
+                                allowOutsideClick: false
+                            }).then(() => {
+                                formEl.reset();
+                                $('#tipo_presentacion_mto')
+                                    .val('-1').trigger('change')
+                                    .prop('disabled', true);
+                                $('#tpHelp_mto')
+                                    .removeClass('d-none')
+                                    .text(
+                                        'Se habilitará cuando selecciones un tiempo de presentación.'
+                                    );
+                                tableMto.ajax.reload(null, false);
+                            });
+                        }, 80); // 50–120ms suele ir perfecto en BS4
+                    })
+                    .fail(function(res) {
+                        Swal.close();
+                        const msg = (res.status === 422 && res.responseJSON?.error) ?
+                            res.responseJSON.error :
+                            'Ocurrió un error al registrar la obligación';
+                        // Importante: NO ancles este Sweet al modal (ya lo vamos a cerrar/forzar)
+                        Swal.fire({
+                            icon: 'error',
+                            title: 'Error',
+                            text: msg,
                             confirmButtonText: 'Aceptar',
                             allowOutsideClick: false
-                        })
-                        .then(() => {
-                            formEl.reset();
-                            $('#tipo_presentacion_mto').val('-1').trigger('change').prop('disabled',
-                                true);
-                            $('#tpHelp_mto').removeClass('d-none').text(
-                                'Se habilitará cuando selecciones un tiempo de presentación.');
-                            $('#ModalObligacionMto').modal('hide');
-                            $('.modal-backdrop').remove();
-                            $('body').removeClass('modal-open');
-                            tableMto.ajax.reload(null, false);
                         });
-                }).fail(function(res) {
-                    Swal.close();
-                    const msg = (res.status === 422 && res.responseJSON?.error) ? res.responseJSON.error :
-                        'Ocurrió un error al registrar la obligación';
-                    Swal.fire({
-                        target: formEl,
-                        icon: 'error',
-                        title: 'Error',
-                        text: msg,
-                        confirmButtonText: 'Aceptar',
-                        allowOutsideClick: false
+                        console.error(res.responseText);
                     });
-                    console.error(res.responseText);
-                });
             }
 
-            // ========= Abrir modal Editar =========
+
+
+            // ==== Abrir modal Editar ====
             $(document).on('click', '.open-modal-obligaciones', function() {
                 const id = $(this).data('id');
 
@@ -2849,9 +2910,7 @@
                         $('#tipo_presentacion_mod_mto').val(resp.id_tipo_presentacion ? String(resp
                             .id_tipo_presentacion) : '-1').trigger('change');
 
-                        // Bloqueos si está en uso
                         const bloquea = !!resp.bloquea_campos_criticos;
-                        $('#badgeBloqueo_mto').addClass('d-none').attr('title', '');
                         $('#alertBloqueo_mto').addClass('d-none').text('');
 
                         if (bloquea) {
@@ -2859,20 +2918,22 @@
                             setLock($('#tipo_presentacion_mod_mto'), true);
                             const msg = resp.mensaje_bloqueo ||
                                 'Esta obligación está en uso: solo puede editarse el nombre.';
-                            $('#badgeBloqueo_mto').removeClass('d-none').attr('title', msg);
                             $('#alertBloqueo_mto').removeClass('d-none').text(msg);
                         } else {
                             setLock($('#tiempo_presentacion_mod_mto'), false);
                             setLock($('#tipo_presentacion_mod_mto'), false);
                         }
 
-                        setTimeout(() => {
-                            applyTipoPresentacionRules($('#tiempo_presentacion_mod_mto'), $(
-                                '#tipo_presentacion_mod_mto'), $('#tpHelp_mod_mto'));
-                        }, 0);
+                        setTimeout(() => applyTipoPresentacionRules($('#tiempo_presentacion_mod_mto'),
+                            $('#tipo_presentacion_mod_mto'), $('#tpHelp_mod_mto')), 0);
 
                         Swal.close();
-                        $('#ModalModificarObligacionMto').modal('show');
+                        //$('.modal-backdrop').remove(); // evita doble backdrop si venías de otro modal
+                        //$('body').removeClass('modal-open');
+                        $('#ModalModificarObligacionMto').modal({
+                            backdrop: 'static',
+                            keyboard: false
+                        }).modal('show');
                     })
                     .fail(function(xhr) {
                         Swal.close();
@@ -2887,7 +2948,7 @@
                     });
             });
 
-            // ========= Modificar =========
+            // ==== Guardar (Editar) ====
             $('#btn-modificar-obligacion-mto').on('click', function() {
                 const enUso = !!(obligacion_selected_mto && obligacion_selected_mto.en_uso);
 
@@ -2903,7 +2964,6 @@
                     $('#obligacion_mod_mto').focus();
                     return;
                 }
-
                 if (!enUso) {
                     if (!$('#tiempo_presentacion_mod_mto').val() || $('#tiempo_presentacion_mod_mto')
                         .val() === '-1') {
@@ -2918,9 +2978,9 @@
                         $('#tiempo_presentacion_mod_mto').focus();
                         return;
                     }
-                    if (!$('#tipo_presentacion_mod_mto').prop('disabled') &&
-                        (!$('#tipo_presentacion_mod_mto').val() || $('#tipo_presentacion_mod_mto').val() ===
-                            '-1')) {
+                    if (!$('#tipo_presentacion_mod_mto').prop('disabled') && (!$(
+                                '#tipo_presentacion_mod_mto').val() || $('#tipo_presentacion_mod_mto')
+                            .val() === '-1')) {
                         Swal.fire({
                             target: document.getElementById('ModalModificarObligacionMto'),
                             icon: 'error',
@@ -2934,7 +2994,6 @@
                     }
                 }
 
-                // Check similitud (excluye id actual)
                 $.ajax({
                     url: URL_CHECK,
                     type: 'POST',
@@ -2975,12 +3034,14 @@
                 });
             });
 
+            // === EDITAR ===
             function modificarObligacionMto() {
-                const formEl = document.getElementById('ModalModificarObligacionMto');
+                const modalEl = document.getElementById('ModalModificarObligacionMto');
+                const formEl = document.getElementById('formModificarObligacionMto');
                 const formData = new FormData(formEl);
 
                 Swal.fire({
-                    target: formEl,
+                    target: modalEl,
                     title: 'Enviando datos para la modificación',
                     text: 'Por favor espere',
                     icon: 'info',
@@ -3000,18 +3061,22 @@
                         'X-CSRF-TOKEN': CSRF
                     }
                 }).done(function(res) {
-                    Swal.fire({
-                            target: formEl,
+                    Swal.close(); // cierra el loader
+
+                    const $m = $('#ModalModificarObligacionMto');
+                    $m.one('hidden.bs.modal', function() {
+                        Swal.fire({
                             icon: 'success',
                             title: 'Éxito',
                             text: res.success || 'Obligación modificada correctamente',
                             confirmButtonText: 'Aceptar',
                             allowOutsideClick: false
-                        })
-                        .then(() => {
-                            $('#ModalModificarObligacionMto').modal('hide');
+                        }).then(() => {
                             tableMto.ajax.reload(null, false);
                         });
+                    });
+
+                    $m.modal('hide');
                 }).fail(function(xhr) {
                     Swal.close();
                     let backendMsg = (xhr.responseJSON && (xhr.responseJSON.error || xhr.responseJSON
@@ -3041,7 +3106,7 @@
                             break;
                     }
                     Swal.fire({
-                        target: formEl,
+                        target: modalEl,
                         icon: 'error',
                         title: 'Error',
                         text: friendlyMsg,
@@ -3056,10 +3121,10 @@
                 });
             }
 
-            // ========= Eliminar =========
+
+            // ==== Eliminar ====
             $(document).on('click', '.delete-obligacion-mto', async function() {
                 const id = $(this).data('id');
-
                 const {
                     isConfirmed
                 } = await Swal.fire({
@@ -3103,8 +3168,7 @@
                         .then(() => tableMto.ajax.reload(null, false));
                 }).fail(function(xhr) {
                     let backendMsg = (xhr.responseJSON && (xhr.responseJSON.message || xhr
-                            .responseJSON.error)) ||
-                        (xhr.responseText || '').toString().trim();
+                        .responseJSON.error)) || (xhr.responseText || '').toString().trim();
                     let friendlyMsg;
                     switch (xhr.status) {
                         case 409:
@@ -3147,8 +3211,8 @@
                 });
             });
 
-            // ========= Más info (logs) =========
-            $('#btn-more-info-mto').on('click', function() {
+            // ==== Más info (OJO id correcto) ====
+            $('#btn-more-info-obligacion-mto').on('click', function() {
                 const ins = obligacion_selected_mto?.insert;
                 const upd = obligacion_selected_mto?.update;
 
@@ -3161,9 +3225,9 @@
                     }
                 };
 
-                const formatDate = (dateString) => {
-                    if (dateString === 'No hay modificaciones') return dateString;
-                    const options = {
+                const formatDate = (d) => {
+                    if (d === 'No hay modificaciones') return d;
+                    return new Date(d).toLocaleString('es-ES', {
                         year: 'numeric',
                         month: 'long',
                         day: 'numeric',
@@ -3171,10 +3235,8 @@
                         minute: '2-digit',
                         second: '2-digit',
                         hour12: false
-                    };
-                    return new Date(dateString).toLocaleDateString('es-ES', options);
+                    });
                 };
-
                 const createdAt = ins ? formatDate(ins.created_at) : 'N/A';
                 const updatedAt = formatDate(lastItem?.created_at);
 
@@ -3182,43 +3244,39 @@
                     target: document.getElementById('ModalModificarObligacionMto'),
                     title: 'Información adicional',
                     html: `
-        <div class="container">
-          <div class="row"><div class="col-12">
-            <h5><strong>Creación</strong></h5>
-            <p><strong>Usuario:</strong> ${ins?.user?.name ?? 'N/A'}</p>
-            <p><strong>Fecha de creación:</strong> ${createdAt}</p>
-          </div></div>
-          <div class="row"><div class="col-12">
-            <h5><strong>Última modificación</strong></h5>
-            <p><strong>Usuario:</strong> ${lastItem?.user?.name ?? 'N/A'}</p>
-            <p><strong>Fecha de modificación:</strong> ${updatedAt}</p>
-          </div></div>
-        </div>`,
+      <div class="container">
+        <div class="row"><div class="col-12">
+          <h5><strong>Creación</strong></h5>
+          <p><strong>Usuario:</strong> ${ins?.user?.name ?? 'N/A'}</p>
+          <p><strong>Fecha de creación:</strong> ${createdAt}</p>
+        </div></div>
+        <div class="row"><div class="col-12">
+          <h5><strong>Última modificación</strong></h5>
+          <p><strong>Usuario:</strong> ${lastItem?.user?.name ?? 'N/A'}</p>
+          <p><strong>Fecha de modificación:</strong> ${updatedAt}</p>
+        </div></div>
+      </div>`,
                     showCloseButton: true,
                     showConfirmButton: true,
                     allowOutsideClick: false
                 });
             });
 
-            // ========= Cerrar modal editar =========
-            $('#btn-close-mto').on('click', function() {
-                $('#ModalModificarObligacionMto').modal('hide');
+            // ==== Limpieza de backdrop pegado al cerrar cualquier modal ====
+            $('#ModalObligacionMto, #ModalModificarObligacionMto').on('hidden.bs.modal', function() {
+                $('.modal-backdrop').remove();
+                $('body').removeClass('modal-open');
             });
 
+            // Reset específico del modal editar
             $('#ModalModificarObligacionMto').on('hidden.bs.modal', function() {
                 setLock($('#tiempo_presentacion_mod_mto'), false);
-                setLock($('#tipo_presentacion_mod_mto'), true); // base inicia deshabilitado
+                setLock($('#tipo_presentacion_mod_mto'), true);
                 $('#tipo_presentacion_mod_mto').val('-1').trigger('change.select2');
                 $('#tpHelp_mod_mto').text('Se habilitará cuando selecciones un tiempo de presentación.')
                     .removeClass('d-none');
-                $('#badgeBloqueo_mto').addClass('d-none').attr('title', '');
                 $('#alertBloqueo_mto').addClass('d-none').text('');
                 obligacion_selected_mto = null;
-            });
-
-            // Si cambias de pestaña a mantenimiento, ajusta columnas
-            $('a#tab-obligaciones-mto').on('shown.bs.tab', function() {
-                tableMto.columns.adjust();
             });
         });
     </script>
