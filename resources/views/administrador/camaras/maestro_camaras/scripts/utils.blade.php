@@ -1,6 +1,131 @@
 <script>
     console.log('utils.js cargado... Contiene funciones comunes.');
 
+    window.logoDropzones = window.logoDropzones || {};
+
+    function attachLogoDropzone(selector) {
+        const $zone = $(selector);
+        if (!$zone.length) {
+            return null;
+        }
+
+        const $input = $zone.find('input[type="file"]');
+        const $placeholder = $zone.find('.logo-placeholder');
+        const $previewLink = $zone.find('.logo-preview-link');
+        const $previewImage = $zone.find('.logo-preview');
+
+        function setPreview(src, options = {}) {
+            const preserveInput = Boolean(options.preserveInput);
+            if (!src) {
+                $zone.removeClass('has-preview');
+                $placeholder.removeClass('d-none');
+                $previewLink.addClass('d-none').attr('href', '#');
+                $previewImage.attr('src', '');
+                if (!options.keepInputValue && $input.length) {
+                    $input.val('');
+                }
+                return;
+            }
+
+            $zone.addClass('has-preview');
+            $placeholder.addClass('d-none');
+            $previewImage.attr('src', src);
+            $previewLink.attr('href', src).removeClass('d-none');
+            if (!preserveInput && $input.length) {
+                $input.val('');
+            }
+        }
+
+        function reset(options = {}) {
+            setPreview(null, {
+                keepInputValue: Boolean(options.keepInputValue)
+            });
+        }
+
+        function handleSelectedFiles(files) {
+            if (!files || !files.length) {
+                reset();
+                return;
+            }
+
+            const file = files[0];
+            if (!file || (file.type && !file.type.startsWith('image/'))) {
+                reset();
+                return;
+            }
+
+            const reader = new FileReader();
+            reader.onload = function(event) {
+                setPreview(event.target?.result || '', {
+                    preserveInput: true
+                });
+            };
+            reader.readAsDataURL(file);
+        }
+
+        $input.on('change', function() {
+            handleSelectedFiles(this.files);
+        });
+
+        $zone.on('drag dragstart dragend dragover dragenter dragleave drop', function(e) {
+            e.preventDefault();
+            e.stopPropagation();
+        });
+
+        $zone.on('dragover dragenter', function() {
+            $zone.addClass('is-dragover');
+        });
+
+        $zone.on('dragleave dragend drop', function() {
+            $zone.removeClass('is-dragover');
+        });
+
+        $zone.on('drop', function(e) {
+            const files = e.originalEvent?.dataTransfer?.files;
+            if (files && files.length && $input.length) {
+                if (window.DataTransfer) {
+                    const dt = new DataTransfer();
+                    dt.items.add(files[0]);
+                    $input[0].files = dt.files;
+                    handleSelectedFiles($input[0].files);
+                } else {
+                    handleSelectedFiles(files);
+                }
+            }
+        });
+
+        $zone.on('click', function(e) {
+            const isInput = $(e.target).is('input[type="file"]');
+            if (!isInput) {
+                $input.trigger('click');
+            }
+        });
+
+        const api = {
+            setPreview,
+            reset,
+            input: $input[0] || null
+        };
+
+        window.logoDropzones[selector] = api;
+        return api;
+    }
+
+    const logoDropzoneCreate = attachLogoDropzone('#logo-dropzone');
+    const logoDropzoneEdit = attachLogoDropzone('#logo-dropzone-mod');
+
+    $('#ModalCamara').on('hidden.bs.modal', function() {
+        if (logoDropzoneCreate) {
+            logoDropzoneCreate.reset();
+        }
+    });
+
+    $('#ModalModificarCamara').on('hidden.bs.modal', function() {
+        if (logoDropzoneEdit) {
+            logoDropzoneEdit.reset();
+        }
+    });
+
     /***********************************************************************************
      *                                                                                 *
      *              FUNCIONES UTILIZADAS PARA LOS SELECTORES DE FECHA                  *
@@ -538,125 +663,172 @@
                 };
 
                 const $sel = $('#' + selectId);
-                if (!$sel.length || $sel.data('ms-wired')) return;
-                $sel.data('ms-wired', true);
+                if (!$sel.length || $sel.data('ms-wired')) {
+                    return;
+                }
 
+                $sel.data('ms-wired', true);
                 $sel.addClass('ms-hidden');
 
                 const $wrap = $('<div class="ms"></div>');
                 const $control = $(`
-      <div class="ms-control" tabindex="0">
+      <div class="ms-control" tabindex="0" role="combobox" aria-haspopup="listbox" aria-expanded="false">
         <input class="ms-input" type="text" placeholder="${placeholder || 'Buscar…'}" aria-label="Buscar">
       </div>
     `);
-                const $drop = $('<div class="ms-dropdown"></div>');
+                const $drop = $('<div class="ms-dropdown" role="listbox"></div>');
 
                 $sel.after($wrap.append($control, $drop));
                 const $input = $control.find('.ms-input');
 
                 function renderDropdown() {
                     const html = $sel.find('option').map(function() {
+                        if (this.disabled || $(this).hasClass('d-none')) {
+                            return '';
+                        }
                         const val = this.value;
-                        const label = $(this).text();
+                        const label = ($(this).text() || '').trim();
                         const checked = this.selected ? ' checked' : '';
                         return `
           <div class="ms-option${checked}" data-value="${val}" data-label="${label.toLowerCase()}">
             <span>${label}</span>
           </div>`;
                     }).get().join('');
-                    $drop.html(html);
+
+                    $drop.html(html || `
+          <div class="ms-option ms-empty" data-value="">
+            <span>Sin opciones disponibles</span>
+          </div>`);
                 }
+
+                function syncChecksFromSelect() {
+                    $sel.find('option').each(function() {
+                        const value = this.value;
+                        const $option = $drop.find(`.ms-option[data-value="${CSS.escape(value)}"]`);
+                        $option.toggleClass('checked', this.selected);
+                    });
+                }
+
+                function filter(q = '') {
+                    const query = (q || '').toString().trim().toLowerCase();
+                    $drop.children('.ms-option').each(function() {
+                        if ($(this).hasClass('ms-empty')) {
+                            this.style.display = query ? 'none' : '';
+                            return;
+                        }
+                        const match = $(this).data('label')?.indexOf(query) !== -1;
+                        this.style.display = match ? '' : 'none';
+                    });
+                }
+
+                function open() {
+                    $drop.addClass('show');
+                    $control.attr('aria-expanded', 'true');
+                    $input.trigger('focus');
+                }
+
+                function close() {
+                    $drop.removeClass('show');
+                    $control.attr('aria-expanded', 'false');
+                    $input.val('');
+                    filter('');
+                }
+
+                function rebuild() {
+                    const wasOpen = $drop.hasClass('show');
+                    const currentQuery = $input.val();
+                    renderDropdown();
+                    syncChecksFromSelect();
+                    if (currentQuery) {
+                        filter(currentQuery);
+                    }
+                    if (wasOpen) {
+                        open();
+                    } else {
+                        close();
+                    }
+                }
+
                 renderDropdown();
+                syncChecksFromSelect();
+
+                $sel.data('msApi', {
+                    rebuild,
+                    open,
+                    close
+                });
+                $sel.on('ms:rebuild', rebuild);
 
                 $control.on('click', function() {
-                    $drop.addClass('show');
-                    $input.trigger('focus');
+                    if ($drop.hasClass('show')) {
+                        close();
+                    } else {
+                        open();
+                    }
                 });
-                $(document).on('click', function(e) {
-                    if (!$.contains($wrap[0], e.target)) $drop.removeClass('show');
+
+                $(document).on('click.confecam-ms-' + selectId, function(e) {
+                    if (!$.contains($wrap[0], e.target)) {
+                        close();
+                    }
                 });
 
                 $input.on('input', function() {
-                    const q = this.value.trim().toLowerCase();
-                    $drop.children('.ms-option').each(function() {
-                        const match = $(this).data('label').indexOf(q) !== -1;
-                        this.style.display = match ? '' : 'none';
-                    });
+                    filter($(this).val());
                 });
 
                 $drop.on('click', '.ms-option', function() {
+                    if ($(this).hasClass('ms-empty')) {
+                        return;
+                    }
                     const val = $(this).data('value') + '';
                     const opt = $sel.find(`option[value="${CSS.escape(val)}"]`)[0];
-                    if (!opt) return;
+                    if (!opt) {
+                        return;
+                    }
 
                     const wasSelected = !!opt.selected;
                     opt.selected = !wasSelected;
                     $(this).toggleClass('checked', opt.selected);
 
-                    if (opt.selected) {
-                        // Igual que esperaba tu código
-                        $sel.trigger({
-                            type: 'select2:select',
-                            params: {
-                                data: {
-                                    id: val,
-                                    text: opt.text
-                                }
+                    $sel.trigger({
+                        type: opt.selected ? 'select2:select' : 'select2:unselect',
+                        params: {
+                            data: {
+                                id: val,
+                                text: opt.text
                             }
-                        });
-
-                        // Cerrar tras seleccionar (no al deseleccionar)
-                        if (settings.closeOnSelect) {
-                            $drop.removeClass('show');
-                            $input.val('');
-                            // blur opcional si quieres ocultar teclado en móvil:
-                            // $control.trigger('blur');
                         }
-                    } else {
-                        $sel.trigger({
-                            type: 'select2:unselect',
-                            params: {
-                                data: {
-                                    id: val,
-                                    text: opt.text
-                                }
-                            }
-                        });
+                    });
+
+                    if (opt.selected && settings.closeOnSelect) {
+                        close();
                     }
 
                     $sel.trigger('change');
                 });
 
-                $sel.on('change', function() {
-                    $sel.find('option').each(function() {
-                        const row = $drop.find(
-                            `.ms-option[data-value="${CSS.escape(this.value)}"]`);
-                        row.toggleClass('checked', this.selected);
-                    });
+                $sel.on('change', syncChecksFromSelect);
+            }
+
+            function initMultiSelects() {
+                wireConfecamSelect('actividad_economica', 'Busca actividades…', {
+                    closeOnSelect: true
+                });
+                wireConfecamSelect('actividad_economica_mod', 'Busca actividades…', {
+                    closeOnSelect: true
+                });
+                wireConfecamSelect('actividad_economica_est', 'Busca actividades…', {
+                    closeOnSelect: false
                 });
             }
 
-            // Auto-init
-            $(function() {
-                wireConfecamSelect('actividad_economica', 'Busca actividades…', {
-                    closeOnSelect: true
-                });
-                wireConfecamSelect('actividad_economica_mod', 'Busca actividades…', {
-                    closeOnSelect: true
-                });
-            });
+            $(initMultiSelects);
 
-            // En modales (por si el DOM se renderiza allí)
-            $('#ModalCrearCamara').on('shown.bs.modal', () =>
-                wireConfecamSelect('actividad_economica', 'Busca actividades…', {
-                    closeOnSelect: true
-                })
-            );
-            $('#ModalModificarCamara').on('shown.bs.modal', () =>
-                wireConfecamSelect('actividad_economica_mod', 'Busca actividades…', {
-                    closeOnSelect: true
-                })
-            );
+            $('#ModalCrearCamara').on('shown.bs.modal', initMultiSelects);
+            $('#ModalModificarCamara').on('shown.bs.modal', initMultiSelects);
+
+            window.initConfecamSelect = wireConfecamSelect;
         })();
 
         console.log('configuracion_validaciones.js cargado... Contiene validaciones de campos.');
@@ -886,8 +1058,7 @@
         const camposMayusculas = [
             // Campos del formulario de creación
             '#razon_social',
-            '#nombres_representante_legal',
-            '#apellidos_representante_legal',
+            '#representante_legal',
             '#cargo_representante_legal',
             '#direccion_representante_legal',
             '#calle',
@@ -898,8 +1069,7 @@
 
             // Campos del formulario de edición
             '#razon_social_mod',
-            '#nombres_representante_legal_mod',
-            '#apellidos_representante_legal_mod',
+            '#representante_legal_mod',
             '#cargo_representante_legal_mod',
             '#direccion_representante_legal_mod',
             '#calle_mod',
@@ -974,16 +1144,10 @@
                 input: '#cedula_representante_legal'
             },
             {
-                cond: $('#nombres_representante_legal').val() == "",
-                msg: 'Debe ingresar los Nombres del Representante Legal',
+                cond: $('#representante_legal').val() == "",
+                msg: 'Debe ingresar el Nombre completo del Representante Legal',
                 tab: '#datos_generales',
-                input: '#nombres_representante_legal'
-            },
-            {
-                cond: $('#apellidos_representante_legal').val() == "",
-                msg: 'Debe ingresar los Apellidos del Representante Legal',
-                tab: '#datos_generales',
-                input: '#apellidos_representante_legal'
+                input: '#representante_legal'
             },
             {
                 cond: $('#telefono_representante_legal').val() == "",

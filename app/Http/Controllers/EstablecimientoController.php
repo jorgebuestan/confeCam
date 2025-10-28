@@ -36,58 +36,9 @@ class EstablecimientoController extends Controller
         $camaraUsuario = $user->camara_id ? Camara::find($user->camara_id) : null;
         $this->authorize('viewAny', [Establecimiento::class, $canSeeAll ? null : $camaraUsuario]);
 
-        // Opciones del select
-        if ($canSeeAll) {
-            $camarasSelect = Camara::whereIn('estado', [1, 2])
-                ->orderBy('razon_social', 'asc')
-                ->pluck('razon_social', 'id');
-        } else {
-            $camarasSelect = collect();
-            if ($camaraUsuario) {
-                $camarasSelect->put($camaraUsuario->id, $camaraUsuario->razon_social);
-            }
-        }
-
-        // Catálogos (sin cambios)
-        $regimen      = TipoRegimen::pluck('nombre', 'id');
-        $paises       = Pais::orderBy('nombre', 'asc')->pluck('nombre', 'id');
-        $provincias   = Provincia::where('id_pais', 57)->orderBy('nombre', 'asc')->pluck('nombre', 'id');
-        $cantones     = Canton::where('id_pais', 57)->where('id_provincia', 2)->orderBy('nombre', 'asc')->pluck('nombre', 'id');
-        $parroquias   = Parroquia::where('id_pais', 57)->where('id_provincia', 2)->where('id_canton', 2)->orderBy('nombre', 'asc')->pluck('nombre', 'id');
-        $actividadesEconomicas = ActividadEconomica::pluck('descripcion', 'id');
-        $camaras      = Camara::with('datos_tributarios')->whereIn('estado', [1, 2])->get();
-
-        // Defaults
-        if ($provinciaDefault = Provincia::find(1)) {
-            $provincias->put($provinciaDefault->id, $provinciaDefault->nombre);
-        }
-        if ($cantonDefault = Canton::find(1)) {
-            $cantones->put($cantonDefault->id, $cantonDefault->nombre);
-        }
-        if ($parroquiaDefault = Parroquia::find(1)) {
-            $parroquias->put($parroquiaDefault->id, $parroquiaDefault->nombre);
-        }
-
-        $num_establecimiento = collect(range(1, 99))
-            ->mapWithKeys(fn($num) => [str_pad($num, 2, '0', STR_PAD_LEFT) => str_pad($num, 2, '0', STR_PAD_LEFT)]);
-
-        // 🔒 bloquear selector para todo el que NO pueda ver todas
-        $lockSelect       = !$canSeeAll;
-        $selectedCameraId = $canSeeAll ? 0 : optional($camaraUsuario)->id;
-
-        return view('administrador.camaras.establecimientos_camara', compact(
-            'regimen',
-            'paises',
-            'provincias',
-            'cantones',
-            'parroquias',
-            'actividadesEconomicas',
-            'camarasSelect',
-            'camaras',
-            'num_establecimiento',
-            'lockSelect',
-            'selectedCameraId'
-        ));
+        return redirect()
+            ->route('admin.maestro_camaras')
+            ->with('openEstablecimientos', true);
     }
 
 

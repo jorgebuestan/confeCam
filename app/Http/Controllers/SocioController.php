@@ -204,25 +204,27 @@ class SocioController extends Controller
                 $logSociosMod = $logSociosModSocios->merge($logSociosModDatosTributarios);
 
                 $logSociosIns = $logSociosIns->map(function ($log) {
+                    $user = $log->user;
                     return [
                         'created_at' => $log->created_at,
                         'user_id' => $log->user_id,
-                        'user' => [
-                            'name' => $log->user->name,
-                            'email' => $log->user->email,
-                            'username' => $log->user->username
-                        ]
+                        'user' => $user ? [
+                            'name' => $user->name,
+                            'email' => $user->email,
+                            'username' => $user->username
+                        ] : null
                     ];
                 });
                 $logSociosMod = $logSociosMod->map(function ($log) {
+                    $user = $log->user;
                     return [
                         'created_at' => $log->created_at,
                         'user_id' => $log->user_id,
-                        'user' => [
-                            'name' => $log->user->name,
-                            'email' => $log->user->email,
-                            'username' => $log->user->username
-                        ]
+                        'user' => $user ? [
+                            'name' => $user->name,
+                            'email' => $user->email,
+                            'username' => $user->username
+                        ] : null
                     ];
                 });
 

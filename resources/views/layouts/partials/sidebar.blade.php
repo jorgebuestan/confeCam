@@ -65,11 +65,6 @@
                                 <li><a href="{{ route('admin.maestro_camaras') }}" class="block text-gray-300 hover:text-white">
                                         🛠️ Mantenimiento de Cámaras</a></li>
                             @endcan
-                            @can('Camaras - Establecimientos - Ver')
-                                <li><a href="{{ route('admin.establecimientos_camara') }}"
-                                        class="block text-gray-300 hover:text-white">
-                                        🏪 Establecimientos por Cámara</a></li>
-                            @endcan
                             @can('Camaras - Obligaciones - Ver')
                                 <li><a href="{{ route('admin.obligaciones_establecimientos') }}"
                                         class="block text-gray-300 hover:text-white">

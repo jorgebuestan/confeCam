@@ -464,12 +464,7 @@
                 $(this).val($(this).val().toUpperCase());
             });
 
-            $('#nombres_representante_legal').on('input', function() {
-                // Convierte el valor del campo a mayúsculas
-                $(this).val($(this).val().toUpperCase());
-            });
-
-            $('#apellidos_representante_legal').on('input', function() {
+            $('#representante_legal').on('input', function() {
                 // Convierte el valor del campo a mayúsculas
                 $(this).val($(this).val().toUpperCase());
             });
@@ -526,12 +521,7 @@
                 $(this).val($(this).val().toUpperCase());
             });
 
-            $('#nombres_representante_legal_mod').on('input', function() {
-                // Convierte el valor del campo a mayúsculas
-                $(this).val($(this).val().toUpperCase());
-            });
-
-            $('#apellidos_representante_legal_mod').on('input', function() {
+            $('#representante_legal_mod').on('input', function() {
                 // Convierte el valor del campo a mayúsculas
                 $(this).val($(this).val().toUpperCase());
             });
@@ -819,33 +809,17 @@
                     return;
                 }
 
-                if ($('#nombres_representante_legal').val() == "") {
-                    //alert('Debe ingresar los Nombres del Representante Legal');
+                if ($('#representante_legal').val() == "") {
                     await Swal.fire({
                         target: document.getElementById('ModalCamara'),
                         icon: 'error',
                         title: 'Error',
-                        text: 'Debe ingresar los Nombres del Representante Legal',
+                        text: 'Debe ingresar el Nombre completo del Representante Legal',
                         confirmButtonText: 'Aceptar',
                         allowOutsideClick: false
                     });
                     $('.nav-tabs a[href="#datos_generales"]').tab('show');
-                    $('#nombres_representante_legal').focus();
-                    return;
-                }
-
-                if ($('#apellidos_representante_legal').val() == "") {
-                    //alert('Debe ingresar los Apellidos del Representante Legal');
-                    await Swal.fire({
-                        target: document.getElementById('ModalCamara'),
-                        icon: 'error',
-                        title: 'Error',
-                        text: 'Debe ingresar los Apellidos del Representante Legal',
-                        confirmButtonText: 'Aceptar',
-                        allowOutsideClick: false
-                    });
-                    $('.nav-tabs a[href="#datos_generales"]').tab('show');
-                    $('#apellidos_representante_legal').focus();
+                    $('#representante_legal').focus();
                     return;
                 }
 
@@ -1362,8 +1336,7 @@
                         var Ruc = $('#ruc_mod');
                         var RazonSocial = $('#razon_social_mod');
                         var Cedula = $('#cedula_representante_legal_mod');
-                        var Nombres = $('#nombres_representante_legal_mod');
-                        var Apellidos = $('#apellidos_representante_legal_mod');
+                        var RepresentanteLegal = $('#representante_legal_mod');
                         var Telefono = $('#telefono_representante_legal_mod');
                         var Correo = $('#correo_representante_legal_mod');
                         var Cargo = $('#cargo_representante_legal_mod');
@@ -1395,8 +1368,7 @@
                         Ruc.val(response.ruc);
                         RazonSocial.val(response.razon_social);
                         Cedula.val(response.cedula_representante_legal);
-                        Nombres.val(response.nombres_representante_legal);
-                        Apellidos.val(response.apellidos_representante_legal);
+                        RepresentanteLegal.val(response.representante_legal);
                         Telefono.val(response.telefono_representante_legal);
                         //Correo.val(response.correo_representante_legal);
                         Correo.val(response.correo_representante_legal.toLowerCase());
@@ -1427,12 +1399,15 @@
                             console.error("Fecha no válida:", fechaConvertida);
                         }
 
-                        var logoFullPath = "{{ asset('storage') }}/" + response.logo;
-
-                        $('#image-link').attr('href',
-                            logoFullPath); // Cambia el href del enlace
-                        $('#image-preview').attr('src',
-                            logoFullPath); // Cambia el src de la imagen
+                        var dropzoneEdit = window.logoDropzones ? window.logoDropzones['#logo-dropzone-mod'] : null;
+                        if (dropzoneEdit) {
+                            if (response.logo) {
+                                var logoFullPath = "{{ asset('storage') }}/" + response.logo;
+                                dropzoneEdit.setPreview(logoFullPath);
+                            } else {
+                                dropzoneEdit.reset();
+                            }
+                        }
 
                         // Manejo de la fecha de constitución
                         const fechaISO2 = response.dato_tributario
@@ -1752,33 +1727,17 @@
                     return;
                 }
 
-                if ($('#nombres_representante_legal_mod').val() == "") {
-                    //alert('Debe ingresar los Nombres del Representante Legal');
+                if ($('#representante_legal_mod').val() == "") {
                     await Swal.fire({
                         target: document.getElementById('ModalModificarCamara'),
                         icon: 'error',
                         title: 'Error',
-                        text: 'Debe ingresar los Nombres del Representante Legal',
+                        text: 'Debe ingresar el Nombre completo del Representante Legal',
                         confirmButtonText: 'Aceptar',
                         allowOutsideClick: false
                     });
                     $('.nav-tabs a[href="#datos_generales_mod"]').tab('show');
-                    $('#nombres_representante_legal_mod').focus();
-                    return;
-                }
-
-                if ($('#apellidos_representante_legal_mod').val() == "") {
-                    //alert('Debe ingresar los Apellidos del Representante Legal');
-                    await Swal.fire({
-                        target: document.getElementById('ModalModificarCamara'),
-                        icon: 'error',
-                        title: 'Error',
-                        text: 'Debe ingresar los Apellidos del Representante Legal',
-                        confirmButtonText: 'Aceptar',
-                        allowOutsideClick: false
-                    });
-                    $('.nav-tabs a[href="#datos_generales_mod"]').tab('show');
-                    $('#apellidos_representante_legal_mod').focus();
+                    $('#representante_legal_mod').focus();
                     return;
                 }
 

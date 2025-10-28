@@ -6,6 +6,7 @@ use App\Http\Controllers\Api\AuthController;
 use App\Http\Controllers\Api\BannerController;
 use App\Http\Controllers\Api\CategoriaController;
 use App\Http\Controllers\Api\NoticiaController;
+use App\Http\Controllers\Api\CuponController;
 use App\Http\Controllers\SocioController;
 
 /*
@@ -41,9 +42,9 @@ Route::middleware(['app.api', 'auth:sanctum'])->group(function () {
     Route::get('/categorias', [CategoriaController::class, 'index']);
     Route::get('/negocios/activos', [\App\Http\Controllers\Api\NegocioController::class, 'activos']);
     Route::get('/sucursales/{sucursal}/beneficios', [\App\Http\Controllers\Api\BeneficioController::class, 'porSucursal']);
+    Route::post('/beneficios/{beneficio}/cupones', [CuponController::class, 'store']);
+    Route::post('/cupones/validar', [CuponController::class, 'validar']);
 });
-
-
 
 
 Route::middleware('auth:sanctum')->group(function () {
@@ -54,4 +55,4 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::get('/get-socios', [SocioController::class, 'get_socios']);
     Route::post('/formulario-solicitud-ingreso', [SocioController::class, 'formulario_ingreso']);
     Route::post('/estado-solicitud', [SocioController::class, 'estado_solicitud']); 
-}); 
+});

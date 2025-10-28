@@ -14,7 +14,7 @@ return new class extends Migration
             $table->string('codigo')->nullable();
             $table->unsignedBigInteger('emitido_a_usuario_id')->nullable();
             $table->unsignedBigInteger('emitido_por_sucursal_id')->nullable();
-            $table->string('estado')->default('disponible');
+            $table->unsignedTinyInteger('estado')->default(1);
             $table->timestamp('expira_en')->nullable();
             $table->timestamps();
 
