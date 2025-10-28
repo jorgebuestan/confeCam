@@ -1074,9 +1074,48 @@
 
 
             // ======== Helpers de UI/validación ========
-            const toUpperLive = (sel) => $(sel).on('input', function() {
-                $(this).val($(this).val().toUpperCase());
-            });
+            const toUpperLive = (sel) => {
+                let composing = false;
+
+                // Detecta si el usuario está escribiendo con un método de entrada (acentos, etc.)
+                $(document).on('compositionstart', sel, function() {
+                    composing = true;
+                });
+
+                $(document).on('compositionend', sel, function() {
+                    composing = false;
+                    transform(this);
+                });
+
+                // Manejo normal de inputs
+                $(document).on('input', sel, function() {
+                    if (composing) return; // no procesar mientras el usuario compone caracteres
+                    transform(this);
+                });
+
+                function transform(el) {
+                    // Guarda la posición actual del cursor
+                    const start = el.selectionStart;
+                    const end = el.selectionEnd;
+                    const oldV = el.value;
+                    const upV = oldV.toLocaleUpperCase('es'); // usa locale español
+
+                    // Solo actualiza si cambió realmente
+                    if (oldV !== upV) {
+                        el.value = upV;
+
+                        // Restaura posición del cursor (si el input lo permite)
+                        if (typeof start === 'number' && typeof end === 'number') {
+                            try {
+                                el.setSelectionRange(start, end);
+                            } catch (_) {
+                                /* algunos tipos de input no soportan selección */
+                            }
+                        }
+                    }
+                }
+            };
+
             // Crear (renombrado para evitar choque con #entidad del otro tab)
             toUpperLive('#entidad_nombre');
             toUpperLive('#direccion');
@@ -2698,9 +2737,48 @@
             });
 
             // ==== Helpers ====
-            const toUpperLive = (sel) => $(sel).on('input', function() {
-                $(this).val($(this).val().toUpperCase());
-            });
+            const toUpperLive = (sel) => {
+                let composing = false;
+
+                // Detecta si el usuario está escribiendo con un método de entrada (acentos, etc.)
+                $(document).on('compositionstart', sel, function() {
+                    composing = true;
+                });
+
+                $(document).on('compositionend', sel, function() {
+                    composing = false;
+                    transform(this);
+                });
+
+                // Manejo normal de inputs
+                $(document).on('input', sel, function() {
+                    if (composing) return; // no procesar mientras el usuario compone caracteres
+                    transform(this);
+                });
+
+                function transform(el) {
+                    // Guarda la posición actual del cursor
+                    const start = el.selectionStart;
+                    const end = el.selectionEnd;
+                    const oldV = el.value;
+                    const upV = oldV.toLocaleUpperCase('es'); // usa locale español
+
+                    // Solo actualiza si cambió realmente
+                    if (oldV !== upV) {
+                        el.value = upV;
+
+                        // Restaura posición del cursor (si el input lo permite)
+                        if (typeof start === 'number' && typeof end === 'number') {
+                            try {
+                                el.setSelectionRange(start, end);
+                            } catch (_) {
+                                /* algunos tipos de input no soportan selección */
+                            }
+                        }
+                    }
+                }
+            };
+
             toUpperLive('#obligacion_mto');
             toUpperLive('#obligacion_mod_mto');
 
@@ -2928,8 +3006,6 @@
                             $('#tipo_presentacion_mod_mto'), $('#tpHelp_mod_mto')), 0);
 
                         Swal.close();
-                        //$('.modal-backdrop').remove(); // evita doble backdrop si venías de otro modal
-                        //$('body').removeClass('modal-open');
                         $('#ModalModificarObligacionMto').modal({
                             backdrop: 'static',
                             keyboard: false
@@ -3211,8 +3287,42 @@
                 });
             });
 
-            // ==== Más info (OJO id correcto) ====
-            $('#btn-more-info-obligacion-mto').on('click', function() {
+            // ==== Más info ====
+            // --- Config TZ: Quito, Ecuador ---
+            const APP_TZ = 'America/Guayaquil';
+
+            const dtf = new Intl.DateTimeFormat('es-EC', {
+                year: 'numeric',
+                month: 'long',
+                day: 'numeric',
+                hour: '2-digit',
+                minute: '2-digit',
+                second: '2-digit',
+                hour12: false,
+                timeZone: APP_TZ
+            });
+
+            // Normaliza y muestra SIEMPRE en APP_TZ
+            function formatDateEC(d) {
+                if (!d || d === 'No hay modificaciones') return d || 'N/A';
+
+                // Si viene sin zona horaria (ej: "YYYY-MM-DD HH:mm:ss"), lo tratamos como UTC agregando 'Z'
+                let iso = d;
+                if (typeof d === 'string') {
+                    const hasTZ = /[zZ]|[+\-]\d{2}:?\d{2}$/.test(d); // termina en Z o +00:00
+                    if (!hasTZ) {
+                        iso = d.replace(' ', 'T') + 'Z';
+                    }
+                }
+
+                const date = new Date(iso);
+                if (isNaN(date.getTime())) return d; // fallback defensivo
+
+                return dtf.format(date);
+            }
+
+            // ===================== Info (logs) =====================
+            $('#btn-more-info-obligacion-mto').off('click.moreinfo').on('click.moreinfo', function() {
                 const ins = obligacion_selected_mto?.insert;
                 const upd = obligacion_selected_mto?.update;
 
@@ -3225,42 +3335,35 @@
                     }
                 };
 
-                const formatDate = (d) => {
-                    if (d === 'No hay modificaciones') return d;
-                    return new Date(d).toLocaleString('es-ES', {
-                        year: 'numeric',
-                        month: 'long',
-                        day: 'numeric',
-                        hour: '2-digit',
-                        minute: '2-digit',
-                        second: '2-digit',
-                        hour12: false
-                    });
-                };
-                const createdAt = ins ? formatDate(ins.created_at) : 'N/A';
-                const updatedAt = formatDate(lastItem?.created_at);
+                const createdAt = ins ? formatDateEC(ins.created_at) : 'N/A';
+                const updatedAt = formatDateEC(lastItem?.created_at);
 
                 Swal.fire({
                     target: document.getElementById('ModalModificarObligacionMto'),
                     title: 'Información adicional',
                     html: `
-      <div class="container">
-        <div class="row"><div class="col-12">
-          <h5><strong>Creación</strong></h5>
-          <p><strong>Usuario:</strong> ${ins?.user?.name ?? 'N/A'}</p>
-          <p><strong>Fecha de creación:</strong> ${createdAt}</p>
-        </div></div>
-        <div class="row"><div class="col-12">
-          <h5><strong>Última modificación</strong></h5>
-          <p><strong>Usuario:</strong> ${lastItem?.user?.name ?? 'N/A'}</p>
-          <p><strong>Fecha de modificación:</strong> ${updatedAt}</p>
-        </div></div>
-      </div>`,
+                            <div class="container">
+                                <div class="row">
+                                    <div class="col-12">
+                                        <h5><strong>Creación</strong></h5>
+                                        <p><strong>Usuario:</strong> ${ins?.user?.name ?? 'N/A'}</p>
+                                        <p><strong>Fecha de creación:</strong> ${createdAt}</p>
+                                    </div>
+                                </div>
+                                <div class="row">
+                                    <div class="col-12">
+                                        <h5><strong>Última modificación</strong></h5>
+                                        <p><strong>Usuario:</strong> ${lastItem?.user?.name ?? 'N/A'}</p>
+                                        <p><strong>Fecha de modificación:</strong> ${updatedAt}</p>
+                                    </div>
+                                </div>
+                            </div>`,
                     showCloseButton: true,
                     showConfirmButton: true,
                     allowOutsideClick: false
                 });
             });
+
 
             // ==== Limpieza de backdrop pegado al cerrar cualquier modal ====
             $('#ModalObligacionMto, #ModalModificarObligacionMto').on('hidden.bs.modal', function() {
