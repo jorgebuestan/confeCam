@@ -48,6 +48,8 @@
                                                         placeholder="Fecha de Inscripción/Afiliación">
                                                     <input type="hidden" id="camara_id" name="camara_id">
                                                 </div>
+                                            </div>
+                                            <div class="row mb-2">
                                                 <div class="col-md-4 gap-1">
                                                     <label>RUC</label>
                                                     <input type="text" class="form-control" name="ruc_mod"
@@ -59,6 +61,23 @@
                                                     <label>Razón Social</label>
                                                     <input type="text" class="form-control" name="razon_social_mod"
                                                         id="razon_social_mod" placeholder="Razón Social">
+                                                </div>
+                                                <div class="col-md-4 gap-1">
+                                                    <label>Fecha de Constitución</label>
+                                                    <input type="text" data-plugin-datepicker class="form-control"
+                                                        name="fecha_constitucion_mod" id="fecha_constitucion_mod"
+                                                        placeholder="Fecha de Constitución">
+                                                    <div id="error-fecha-constitucion-mod"
+                                                        style="color: red; display: none;">La fecha de constitución
+                                                        debe ser menor a la fecha de registro.</div>
+                                                </div>
+                                            </div>
+                                            <div class="row mb-2">
+                                                <div class="col-md-4 gap-1">
+                                                    <label>Años de Creación</label>
+                                                    <input type="text" class="form-control"
+                                                        name="anios_creacion_mod" id="anios_creacion_mod"
+                                                        placeholder="Años de Creación" disabled>
                                                 </div>
                                             </div>
                                             <div class="row my-2 mt-4">
@@ -192,21 +211,7 @@
                                                         name="fecha_registro_mod" id="fecha_registro_mod"
                                                         placeholder="Fecha de Inicio de Actividades">
                                                 </div>
-                                                <div class="col-md-4 gap-1">
-                                                    <label>Fecha de Constitución</label>
-                                                    <input type="text" data-plugin-datepicker class="form-control"
-                                                        name="fecha_constitucion_mod" id="fecha_constitucion_mod"
-                                                        placeholder="Fecha de Constitución">
-                                                    <div id="error-fecha-constitucion-mod"
-                                                        style="color: red; display: none;">La fecha de constitución
-                                                        debe ser menor a la fecha de registro.</div>
-                                                </div>
-                                                <div class="col-md-4 gap-1">
-                                                    <label>Años de Creación</label>
-                                                    <input type="text" class="form-control"
-                                                        name="anios_creacion_mod" id="anios_creacion_mod"
-                                                        placeholder="Años de Creación" disabled>
-                                                </div>
+                                               
                                             </div>
                                             <div class="row my-2 mt-4">
                                                 <div class="col-md-12">
