@@ -4,6 +4,7 @@ namespace App\Policies;
 
 use App\Models\User;
 use App\Models\Entidad;
+use Illuminate\Auth\Access\Response;
 
 class EntidadPolicy
 {
@@ -32,9 +33,11 @@ class EntidadPolicy
     }
 
     /** Eliminar (borrado lógico) */
-    public function delete(User $user, Entidad $model): bool
+    public function delete(User $user, Entidad $entidad): Response
     {
-        return $user->can('Obligaciones Legales - Entidades - Eliminar');
+        return $user->can('Obligaciones Legales - Entidades - Eliminar')
+            ? Response::allow()
+            : Response::deny('No tienes permisos para eliminar entidades.');
     }
 
     // Si no usas restore/forceDelete, déjalas en false:

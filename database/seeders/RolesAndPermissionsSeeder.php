@@ -34,7 +34,7 @@ class RolesAndPermissionsSeeder extends Seeder
                     'Archivos Camaras' => ['Ver', 'Agregar', 'Eliminar'],
                     'Establecimientos' => ['Ver', 'Crear', 'Editar', 'Eliminar'],
                     'Obligaciones' => ['Ver', 'Crear', 'Editar', 'Eliminar'],
-                    'Archivos Obligaciones' => ['Ver', 'Guardar', 'Eliminar'],
+                    'Archivos Obligaciones' => ['Ver', 'Guardar', 'Eliminar', 'Detalles', 'Ver Tabla'],
                 ],
 
                 'Socios' => [
@@ -45,7 +45,7 @@ class RolesAndPermissionsSeeder extends Seeder
                     'Establecimientos' => ['Ver', 'Crear', 'Editar', 'Eliminar'],
                     'Adherentes' => ['Ver', 'Crear', 'Editar', 'Eliminar'],
                     'Obligaciones' => ['Ver', 'Crear', 'Editar', 'Eliminar'],
-                    'Archivos Obligaciones' => ['Ver', 'Subir', 'Reemplazar', 'Guardar', 'Eliminar'],
+                    'Archivos Obligaciones' => ['Ver', 'Guardar', 'Eliminar', 'Detalles', 'Ver Tabla'],
                 ],
 
                 'Obligaciones Legales' => [
@@ -186,10 +186,10 @@ class RolesAndPermissionsSeeder extends Seeder
                 'Socios - Obligaciones - Editar',
                 'Socios - Obligaciones - Eliminar',
                 'Socios - Archivos Obligaciones - Ver',
-                'Socios - Archivos Obligaciones - Subir',
-                'Socios - Archivos Obligaciones - Reemplazar',
                 'Socios - Archivos Obligaciones - Guardar',
                 'Socios - Archivos Obligaciones - Eliminar',
+                'Socios - Archivos Obligaciones - Detalles',
+                'Socios - Archivos Obligaciones - Ver Tabla',
 
                 // Obligaciones Legales
                 'Obligaciones Legales - Modulo - Ver',
@@ -296,10 +296,10 @@ class RolesAndPermissionsSeeder extends Seeder
                 'Socios - Obligaciones - Editar',
                 'Socios - Obligaciones - Eliminar',
                 'Socios - Archivos Obligaciones - Ver',
-                'Socios - Archivos Obligaciones - Subir',
-                'Socios - Archivos Obligaciones - Reemplazar',
                 'Socios - Archivos Obligaciones - Guardar',
                 'Socios - Archivos Obligaciones - Eliminar',
+                'Socios - Archivos Obligaciones - Detalles',
+                'Socios - Archivos Obligaciones - Ver Tabla',
 
                 // Obligaciones Legales
                 'Obligaciones Legales - Modulo - Ver',

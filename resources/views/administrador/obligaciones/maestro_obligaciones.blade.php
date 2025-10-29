@@ -208,7 +208,10 @@
             <div class="modal-dialog modal-xl">
                 <div class="modal-content">
                     <div class="modal-header">
-                        <h5 class="modal-title" id="ModalModificarObligacionLabel"><b>Modificar Obligación</b></h5>
+                        <h5 class="modal-title" id="ModalModificarObligacionLabel">
+                            <b>Modificar Obligación</b>
+                            <span id="badgeBloqueo" class="badge bg-warning text-dark ms-2 d-none">Bloqueada</span>
+                        </h5>
                         <button type="button" class="btn btn-warning" id="btn-more-info">
                             <i class="fas fa-info"></i>
                         </button>
@@ -216,6 +219,7 @@
 
                     <div class="modal-body">
                         <div class="form-group">
+                            <div id="alertBloqueo" class="alert alert-warning py-2 px-3 d-none" role="alert"></div>
                             <div class="row align-items-center">
                                 <div class="col-md-2">Nombre</div>
                                 <div class="col-md-10">
@@ -274,16 +278,6 @@
         </form>
     </div>
     <!-- Modal -->
-
-    <div id="carga"
-        style="display: none; text-align: center; position: fixed; top: 0; left: 0; width: 100%; height: 100%; background-color: rgba(0, 0, 0, 0.5); z-index: 9999;">
-        <div style="position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%);">
-            <img src="{{ asset('storage/loading/loading_256.gif') }}" alt="Cargando..."
-                style="width: 50px; height: 50px;">
-            <p style="color: white;">Procesando petición, por favor espera...</p>
-        </div>
-    </div>
-
 
 
     <!-- jQuery (una sola vez y versión completa) -->
@@ -359,8 +353,18 @@
                - otro valor (p.ej. periódica) -> habilitar tipo
             */
             function applyTipoPresentacionRules($tiempo, $tipo, $help) {
+                // Si el Tipo está bloqueado por “en uso”, no tocar nada
+                if ($tipo.data('locked') === true) {
+                    $tipo.prop('disabled', true).trigger('change.select2');
+                    if ($help && $help.length) {
+                        $help.removeClass('d-none').text(
+                            'Bloqueado porque la obligación está en uso: solo puede editarse el nombre.');
+                    }
+                    return; // <<-- corta aquí para no re-habilitar por error
+                }
+
                 const v = String($tiempo.val() ?? '');
-                const mustDisable = (v === '' || v === '-1' || v === '1');
+                const mustDisable = (v === '' || v === '-1' || v === '1'); // 1 = Única vez (según tu lógica)
 
                 if (mustDisable) {
                     $tipo.val('-1').trigger('change'); // limpiar selección
@@ -372,10 +376,23 @@
                         $help.removeClass('d-none').text(msg);
                     }
                 } else {
+                    // Aquí solo habilitamos si NO está bloqueado (ya filtrado arriba)
                     $tipo.prop('disabled', false).trigger('change.select2');
                     if ($help && $help.length) $help.addClass('d-none').text('');
                 }
             }
+
+
+            function setLock($el, locked) {
+                // Guarda el estado de candado en data()
+                $el.data('locked', !!locked);
+                if (locked) {
+                    $el.prop('disabled', true).trigger('change.select2');
+                } else {
+                    $el.prop('disabled', false).trigger('change.select2');
+                }
+            }
+
 
             // Crear
             $('#tiempo_presentacion').on('change', function() {
@@ -384,7 +401,7 @@
             });
 
             // Modificar
-            $('#tiempo_presentacion_mod').on('change', function() {
+            $('#tiempo_presentacion_mod').off('change._tpRule').on('change._tpRule', function() {
                 applyTipoPresentacionRules($('#tiempo_presentacion_mod'), $('#tipo_presentacion_mod'), $(
                     '#tpHelp_mod'));
             });
@@ -460,7 +477,7 @@
             toUpperLive('#obligacion_mod');
 
             /* ========================
-               Crear Obligación
+                    Crear Obligación
                ======================== */
             $('#btn-register-obligacion').on('click', function() {
                 // Validaciones rápidas
@@ -611,7 +628,7 @@
             }
 
             /* ========================
-               Abrir modal Editar
+                    Abrir modal Editar
                ======================== */
             $(document).on('click', '.open-modal', function() {
                 const id = $(this).data('id');
@@ -626,23 +643,54 @@
 
                 $.ajax({
                     url: urlWithId(URL_DETALLE_BASE, id),
-                    method: 'GET'
+                    method: 'GET',
+                    dataType: 'json'
                 }).done(function(resp) {
                     obligacion_selected = resp;
 
+                    // Campos base
                     $('#obligacion_id').val(resp.id);
                     $('#obligacion_mod').val(resp.obligacion);
 
-                    // set selects como string
-                    $('#tiempo_presentacion_mod').val(String(resp.id_tiempo_presentacion)).trigger(
-                        'change');
-                    $('#tipo_presentacion_mod').val(resp.id_tipo_presentacion ? String(resp
-                        .id_tipo_presentacion) : '-1').trigger('change');
+                    // Set selects (como string)
+                    $('#tiempo_presentacion_mod')
+                        .val(String(resp.id_tiempo_presentacion))
+                        .trigger('change');
 
-                    applyTipoPresentacionRules($('#tiempo_presentacion_mod'), $(
-                        '#tipo_presentacion_mod'), $('#tpHelp_mod'));
+                    $('#tipo_presentacion_mod')
+                        .val(resp.id_tipo_presentacion ? String(resp.id_tipo_presentacion) : '-1')
+                        .trigger('change');
 
+                    // === Bloquear campos críticos si está en uso ===
+                    // === Bloquear campos críticos si está en uso ===
+                    const enUso = !!resp.en_uso;
+                    const bloquea = !!resp.bloquea_campos_criticos;
 
+                    $('#badgeBloqueo').addClass('d-none').attr('title', '');
+                    $('#alertBloqueo').addClass('d-none').text('');
+
+                    if (bloquea) {
+                        // Candado ON en ambos selects
+                        setLock($('#tiempo_presentacion_mod'), true);
+                        setLock($('#tipo_presentacion_mod'), true);
+
+                        const msg = resp.mensaje_bloqueo ||
+                            'Esta obligación está en uso: solo puede editarse el nombre.';
+                        $('#badgeBloqueo').removeClass('d-none').attr('title', msg);
+                        $('#alertBloqueo').removeClass('d-none').text(msg);
+                    } else {
+                        // Candado OFF en ambos selects (el estado dinámico lo decide applyTipoPresentacionRules)
+                        setLock($('#tiempo_presentacion_mod'), false);
+                        setLock($('#tipo_presentacion_mod'), false);
+                    }
+
+                    setTimeout(() => {
+                        applyTipoPresentacionRules(
+                            $('#tiempo_presentacion_mod'),
+                            $('#tipo_presentacion_mod'),
+                            $('#tpHelp_mod')
+                        );
+                    }, 0);
 
 
                     Swal.close();
@@ -660,10 +708,14 @@
                 });
             });
 
+
             /* ========================
-               Modificar Obligación
+                Modificar Obligación
                ======================== */
             $('#btn-modificar-obligacion').on('click', function() {
+                const enUso = !!(obligacion_selected && obligacion_selected.en_uso);
+
+                // Nombre requerido siempre
                 if (!$('#obligacion_mod').val()) {
                     Swal.fire({
                         target: document.getElementById('ModalModificarObligacion'),
@@ -676,31 +728,38 @@
                     $('#obligacion_mod').focus();
                     return;
                 }
-                if (!$('#tiempo_presentacion_mod').val() || $('#tiempo_presentacion_mod').val() === '-1') {
-                    Swal.fire({
-                        target: document.getElementById('ModalModificarObligacion'),
-                        icon: 'error',
-                        title: 'Error',
-                        text: 'Debe seleccionar el Tiempo de Presentación',
-                        confirmButtonText: 'Aceptar',
-                        allowOutsideClick: false
-                    });
-                    $('#tiempo_presentacion_mod').focus();
-                    return;
+
+                // Si NO está en uso, exigimos tiempo/tipo (como ya hacías)
+                if (!enUso) {
+                    if (!$('#tiempo_presentacion_mod').val() || $('#tiempo_presentacion_mod').val() ===
+                        '-1') {
+                        Swal.fire({
+                            target: document.getElementById('ModalModificarObligacion'),
+                            icon: 'error',
+                            title: 'Error',
+                            text: 'Debe seleccionar el Tiempo de Presentación',
+                            confirmButtonText: 'Aceptar',
+                            allowOutsideClick: false
+                        });
+                        $('#tiempo_presentacion_mod').focus();
+                        return;
+                    }
+                    if (!$('#tipo_presentacion_mod').prop('disabled') &&
+                        (!$('#tipo_presentacion_mod').val() || $('#tipo_presentacion_mod').val() === '-1')
+                    ) {
+                        Swal.fire({
+                            target: document.getElementById('ModalModificarObligacion'),
+                            icon: 'error',
+                            title: 'Error',
+                            text: 'Debe seleccionar el Tipo de Presentación',
+                            confirmButtonText: 'Aceptar',
+                            allowOutsideClick: false
+                        });
+                        $('#tipo_presentacion_mod').focus();
+                        return;
+                    }
                 }
-                if (!$('#tipo_presentacion_mod').prop('disabled') &&
-                    (!$('#tipo_presentacion_mod').val() || $('#tipo_presentacion_mod').val() === '-1')) {
-                    Swal.fire({
-                        target: document.getElementById('ModalModificarObligacion'),
-                        icon: 'error',
-                        title: 'Error',
-                        text: 'Debe seleccionar el Tipo de Presentación',
-                        confirmButtonText: 'Aceptar',
-                        allowOutsideClick: false
-                    });
-                    $('#tipo_presentacion_mod').focus();
-                    return;
-                }
+                // Si está en uso, NO exigimos tiempo/tipo (los campos están bloqueados y el backend solo permitirá nombre).
 
                 // Check similitud (excluyendo el id actual)
                 $.ajax({
@@ -742,11 +801,15 @@
                 });
             });
 
+
             function modificarObligacion() {
-                const formData = new FormData(document.getElementById('ModalModificarObligacion'));
+                const formEl = document.getElementById(
+                    'ModalModificarObligacion'
+                ); // asegúrate que el id sea del <form>; si es el contenedor, cambia al id correcto del FORM
+                const formData = new FormData(formEl);
 
                 Swal.fire({
-                    target: document.getElementById('ModalModificarObligacion'),
+                    target: formEl,
                     title: 'Enviando datos para la modificación',
                     text: 'Por favor espere',
                     icon: 'info',
@@ -767,7 +830,7 @@
                     }
                 }).done(function(res) {
                     Swal.fire({
-                        target: document.getElementById('ModalModificarObligacion'),
+                        target: formEl,
                         icon: 'success',
                         title: 'Éxito',
                         text: res.success || 'Obligación modificada correctamente',
@@ -777,33 +840,60 @@
                         $('#ModalModificarObligacion').modal('hide');
                         table.ajax.reload(null, false);
                     });
-                }).fail(function(res) {
+                }).fail(function(xhr) {
                     Swal.close();
-                    if (res.status === 422 && res.responseJSON?.error) {
-                        Swal.fire({
-                            target: document.getElementById('ModalModificarObligacion'),
-                            icon: 'error',
-                            title: 'Error',
-                            text: res.responseJSON.error,
-                            confirmButtonText: 'Aceptar',
-                            allowOutsideClick: false
-                        });
-                    } else {
-                        Swal.fire({
-                            target: document.getElementById('ModalModificarObligacion'),
-                            icon: 'error',
-                            title: 'Error',
-                            text: 'Ocurrió un error al modificar la obligación',
-                            confirmButtonText: 'Aceptar',
-                            allowOutsideClick: false
-                        });
+
+                    // Mensaje del backend si viene
+                    let backendMsg = (xhr.responseJSON && (xhr.responseJSON.error || xhr.responseJSON
+                            .message)) ||
+                        (xhr.responseText || '').toString().trim();
+
+                    let friendlyMsg;
+                    switch (xhr.status) {
+                        case 409: // cambios críticos cuando está en uso
+                            friendlyMsg = backendMsg ||
+                                'No se puede modificar Tiempo/Tipo de presentación porque la obligación ya está en uso.';
+                            break;
+                        case 422:
+                            if (xhr.responseJSON && xhr.responseJSON.errors) {
+                                const firstKey = Object.keys(xhr.responseJSON.errors)[0];
+                                friendlyMsg = xhr.responseJSON.errors[firstKey][0];
+                            } else {
+                                friendlyMsg = backendMsg || 'Datos inválidos.';
+                            }
+                            break;
+                        case 404:
+                            friendlyMsg = backendMsg || 'La Obligación no existe.';
+                            break;
+                        case 403:
+                            friendlyMsg = backendMsg ||
+                                'No tienes permisos para modificar esta obligación.';
+                            break;
+                        default:
+                            friendlyMsg = backendMsg || 'Ocurrió un error al modificar la obligación.';
+                            break;
                     }
-                    console.error(res.responseText);
+
+                    Swal.fire({
+                        target: formEl,
+                        icon: 'error',
+                        title: 'Error',
+                        text: friendlyMsg,
+                        confirmButtonText: 'Aceptar',
+                        allowOutsideClick: false
+                    });
+
+                    console.error('UPDATE obligacion error:', {
+                        status: xhr.status,
+                        backendMsg,
+                        xhr
+                    });
                 });
             }
 
+
             /* ========================
-               Eliminar (DELETE)
+                Eliminar (DELETE)
                ======================== */
             $(document).on('click', '.delete-obligacion', async function() {
                 const id = $(this).data('id');
@@ -832,35 +922,82 @@
                 });
 
                 $.ajax({
-                    url: urlWithId(URL_ELIMINAR_BASE, id),
-                    type: 'DELETE',
-                    headers: {
-                        'X-CSRF-TOKEN': CSRF
-                    }
-                }).done(function() {
-                    Swal.fire({
-                        icon: 'success',
-                        title: 'Éxito',
-                        text: 'Registro eliminado correctamente.',
-                        confirmButtonText: 'Aceptar',
-                        allowOutsideClick: false
-                    }).then(() => {
-                        table.ajax.reload(null, false);
+                        url: urlWithId(URL_ELIMINAR_BASE, id),
+                        type: 'DELETE',
+                        headers: {
+                            'X-CSRF-TOKEN': CSRF
+                        },
+                        dataType: 'json' // <-- importante para parsear responseJSON
+                    })
+                    .done(function(res) {
+                        const msg = (res && (res.message || res.success || res.msg)) ||
+                            'Registro eliminado correctamente.';
+                        Swal.fire({
+                            icon: 'success',
+                            title: 'Éxito',
+                            text: msg,
+                            confirmButtonText: 'Aceptar',
+                            allowOutsideClick: false
+                        }).then(() => {
+                            table.ajax.reload(null, false);
+                        });
+                    })
+                    .fail(function(xhr) {
+                        // Intenta extraer mensaje del backend
+                        let backendMsg =
+                            (xhr.responseJSON && (xhr.responseJSON.message || xhr.responseJSON
+                                .error)) ||
+                            (xhr.responseText || '').toString().trim();
+
+                        // Mensajes por código
+                        let friendlyMsg;
+                        switch (xhr.status) {
+                            case 409: // Conflicto: está en uso
+                                friendlyMsg = backendMsg ||
+                                    'No se puede eliminar: la obligación está asignada o tiene registros asociados.';
+                                break;
+                            case 404:
+                                friendlyMsg = backendMsg || 'Obligación no encontrada.';
+                                break;
+                            case 403:
+                                friendlyMsg = backendMsg ||
+                                    'No tienes permisos para realizar esta acción.';
+                                break;
+                            case 422:
+                                // Opcional: muestra el primer error de validación si existe
+                                if (xhr.responseJSON && xhr.responseJSON.errors) {
+                                    const firstKey = Object.keys(xhr.responseJSON.errors)[0];
+                                    friendlyMsg = xhr.responseJSON.errors[firstKey][0];
+                                } else {
+                                    friendlyMsg = backendMsg || 'Datos inválidos.';
+                                }
+                                break;
+                            case 500:
+                                friendlyMsg = backendMsg || 'Error interno del servidor.';
+                                break;
+                            default:
+                                friendlyMsg = backendMsg ||
+                                    'Hubo un problema al eliminar el registro.';
+                                break;
+                        }
+
+                        console.error('DELETE obligacion error:', {
+                            status: xhr.status,
+                            backendMsg,
+                            xhr
+                        });
+                        Swal.fire({
+                            icon: 'error',
+                            title: 'Error',
+                            text: friendlyMsg,
+                            confirmButtonText: 'Aceptar',
+                            allowOutsideClick: false
+                        });
                     });
-                }).fail(function(xhr) {
-                    console.error(xhr.responseText);
-                    Swal.fire({
-                        icon: 'error',
-                        title: 'Error',
-                        text: 'Hubo un problema al eliminar el registro.',
-                        confirmButtonText: 'Aceptar',
-                        allowOutsideClick: false
-                    });
-                });
             });
 
             /* ========================
-               Más info (logs)
+                    Más info (logs)
                ======================== */
             $('#btn-more-info').on('click', function() {
                 const ins = obligacion_selected?.insert;
@@ -919,10 +1056,24 @@
             });
 
             /* ========================
-               Cerrar modal editar (botón)
+                Cerrar modal editar (botón)
                ======================== */
             $('#btn-close').on('click', function() {
                 $('#ModalModificarObligacion').modal('hide');
+            });
+
+            $('#ModalModificarObligacion').on('hidden.bs.modal', function() {
+                // Restablece a estado por defecto
+                setLock($('#tiempo_presentacion_mod'), false);
+                setLock($('#tipo_presentacion_mod'), true); // tu base inicia deshabilitado
+
+                $('#tipo_presentacion_mod').val('-1').trigger('change.select2');
+                $('#tpHelp_mod').text('Se habilitará cuando selecciones un tiempo de presentación.')
+                    .removeClass('d-none');
+                $('#badgeBloqueo').addClass('d-none').attr('title', '');
+                $('#alertBloqueo').addClass('d-none').text('');
+
+                obligacion_selected = null;
             });
         });
     </script>

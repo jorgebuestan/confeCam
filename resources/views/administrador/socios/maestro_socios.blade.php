@@ -182,227 +182,374 @@
                                         </ul>
                                         <div class="tab-content">
                                             <div id="datos_generales" class="tab-pane active">
+                                                {{-- Encabezado --}}
+                                                <div class="row mb-2">
+                                                    <div class="col-md-12">
+                                                        <h4 class="mb-1">Datos Generales</h4>
+                                                        <hr class="my-2">
+                                                    </div>
+                                                </div>
+
+
+                                                {{-- Fila: Fecha de ingreso --}}
                                                 <div class="row mb-2">
                                                     <div class="col-md-6">
-                                                        <div id="image-container">
-                                                            <a id="image-link" href="#" data-lightbox="example"
-                                                                target="_blank" style="display: none;">
-                                                                <img id="image-preview" src="#" alt="Imagen reducida"
-                                                                    style="max-width: 200px; height: auto; display: none;">
-                                                            </a>
+                                                        <label>Fecha de Ingreso de Solicitud</label>
+                                                        <input type="text" data-plugin-datepicker class="form-control"
+                                                            name="fecha_ingreso_solicitud" id="fecha_ingreso_solicitud"
+                                                            placeholder="Fecha de Ingreso de Solicitud" />
+                                                        <div id="error-fecha-ingreso-solicitud"
+                                                            style="color: red; display: none;">
+                                                            Ingrese un formato de fecha válido dd/mm/YYYY
                                                         </div>
                                                     </div>
                                                     <div class="col-md-6">
-                                                        &nbsp;
-                                                    </div>
-                                                </div>
-                                                <div class="row mb-2">
-                                                    <div class="col-md-6 gap-1 flex flex-col">
-                                                        <label>
-                                                            Adjuntar Foto
-                                                        </label>
-                                                        <input type="file" class="form-control-file" id="fotoFile"
-                                                            name="file" />
-                                                        <input type="hidden" name="tipoDoc" value="1" />
-                                                    </div>
-                                                    <div class="col-md-6 gap-1">
-                                                        <label>
-                                                            Fecha de Ingreso
-                                                        </label>
+                                                        <label>Fecha de Ingreso del Socio</label>
                                                         <input type="text" data-plugin-datepicker class="form-control"
                                                             name="fecha_ingreso" id="fecha_ingreso"
                                                             placeholder="Fecha de Ingreso" />
                                                         <div id="error-fecha-ingreso" style="color: red; display: none;">
-                                                            Ingrese un formato de fecha válido dd/mm/YYYY</div>
+                                                            Ingrese un formato de fecha válido dd/mm/YYYY
+                                                        </div>
                                                     </div>
                                                 </div>
+
+                                                {{-- Tipo de Personeria --}}
                                                 <div class="row mb-2">
-                                                    <div class="col-md-6 gap-1">
-                                                        <label>
-                                                            Tipo de Personería
-                                                        </label>
+                                                    <div class="col-md-6">
+                                                        <label>Tipo de Personería</label>
                                                         <select id="tipo_personeria" name="tipo_personeria"
                                                             class="form-control populate">
                                                             <option value=-1>Seleccionar</option>
                                                             @foreach ($tiposPersoneria as $id => $descripcion)
                                                                 <option value={{ $id }}>{{ $descripcion }}
                                                                 </option>
-                                                            @endForEach
+                                                            @endforeach
                                                         </select>
                                                     </div>
-                                                    <div id="id_con_ruc" class="col-md-6 gap-1">
-                                                        <label>
-                                                            Identificación
-                                                        </label>
-                                                        <input type="text" class="form-control" name="identificacion"
-                                                            id="identificacion" placeholder="Identificación" />
-                                                        <div id="error_identificacion" style="color: red; display: none;">
-                                                        </div>
+                                                    <div class="col-md-6">
+                                                        &nbsp;
                                                     </div>
-                                                    <div id="id_sin_ruc" class="col-md-6 gap-1">
-                                                        <label>
-                                                            Tipo de Identificación
-                                                        </label>
+                                                </div>
+
+                                                {{-- Identificación (unificada visualmente: selector + input) --}}
+                                                <div class="row mb-2">
+                                                    {{-- Para naturales sin RUC se mostrará este select (lo manejas con tu JS actual) --}}
+                                                    <div id="id_sin_ruc" class="col-md-6">
+                                                        <label>Tipo de Identificación</label>
                                                         <select id="tipo_identificacion" name="tipo_identificacion"
                                                             class="form-control populate">
                                                             <option value=-1 selected>Seleccionar</option>
                                                             @foreach ($tipo_identificacion as $id => $descripcion)
                                                                 <option value={{ $id }}>{{ $descripcion }}
                                                                 </option>
-                                                            @endForEach
+                                                            @endforeach
                                                         </select>
                                                     </div>
-                                                </div>
-                                                <div class="row mb-2" id="div_tipo_identificacion">
-                                                    <div class="col-md-6 gap-1">
-                                                        &nbsp;
+                                                    {{-- Input de identificación (usa ambos IDs que ya existían para no romper flujos) --}}
+                                                    <div id="id_con_ruc" class="col-md-6">
+                                                        <label>Identificación</label>
+                                                        <input type="text" class="form-control" name="identificacion"
+                                                            id="identificacion" placeholder="Identificación" />
+                                                        <div id="error_identificacion" style="color: red; display: none;">
+                                                        </div>
                                                     </div>
-                                                    <div class="col-md-6 gap-1">
-                                                        <label>
-                                                            Identificación
-                                                        </label>
+                                                    <div id="div_tipo_identificacion" class="col-md-6"
+                                                        style="display:none">
+                                                        &nbsp; {{-- Espaciador cuando aplique tu lógica actual --}}
+                                                    </div>
+                                                    <div class="col-md-6" id="wrap_identificacion_sin_ruc">
+                                                        <label>Identificación</label>
                                                         <input type="text" class="form-control"
                                                             name="identificacion_sin_ruc" id="identificacion_sin_ruc"
-                                                            placeholder="Identificación sin Ruc" />
+                                                            placeholder="Identificación sin RUC" />
                                                         <div id="error_identificacion_sin_ruc"
-                                                            style="color: red; display: none;">
+                                                            style="color: red; display: none;"></div>
+                                                    </div>
+                                                </div>
+
+                                                {{-- Nombre/Razón Social (tus dos variantes existentes) --}}
+                                                <div id="sin_razon_social" class="row mb-2">
+                                                    <div class="col-md-12">
+                                                        <label>Nombre</label>
+                                                        <input type="text" class="form-control"
+                                                            name="razon_social_nombre" id="razon_social_nombre"
+                                                            placeholder="Nombres y Apellidos" />
+                                                    </div>
+                                                </div>
+                                                <div id="con_razon_social" class="row mb-2">
+                                                    <div class="col-md-12">
+                                                        <label>Razón Social</label>
+                                                        <input type="text" class="form-control" name="razon_social"
+                                                            id="razon_social"
+                                                            placeholder="Razón Social (Nombres y Apellidos)" />
+                                                    </div>
+                                                </div>
+
+                                                {{-- Datos de contacto (para natural con/sin RUC; los mantenemos como los tenías) --}}
+                                                <div id="natural" class="row mb-2" style="display:none">
+                                                    <div class="col-md-6">
+                                                        <label>Correo</label>
+                                                        <input type="email" class="form-control" name="correo"
+                                                            id="correo" placeholder="Correo" />
+                                                        <div id="error_correo" style="color: red; display: none;">Ingrese
+                                                            un correo electrónico valido</div>
+                                                    </div>
+                                                    <div class="col-md-6">
+                                                        <label>Teléfono</label>
+                                                        <input type="text" class="form-control" name="telefono"
+                                                            id="telefono" placeholder="Teléfono" />
+                                                        <div id="error_telefono" style="color: red; display: none;"></div>
+                                                    </div>
+                                                </div>
+
+                                                {{-- (JURIDICO) lo dejamos sin cambios/oculto en este paso --}}
+                                                <div id="juridico" style="display: none">
+                                                    <div class="row mb-2">
+                                                        <div class="col-md-12">
+                                                            <h4>Datos Representante Legal</h4>
+                                                            <hr class="my-1">
                                                         </div>
+                                                    </div>
+                                                    <div class="row mb-2">
+                                                        <div class="col-md-6 gap-1">
+                                                            <label>Cédula Representante Legal</label>
+                                                            <input type="text" class="form-control"
+                                                                name="cedula_representante" id="cedula_representante"
+                                                                placeholder="Cédula Representante Legal" maxlength="10">
+                                                            <div id="error_cedula_representante"
+                                                                style="color: red; display: none;"></div>
+                                                        </div>
+                                                    </div>
+                                                    <div class="row mb-2">
+                                                        <div class="col-md-6 gap-1">
+                                                            <label>Nombre de Representante Legal</label>
+                                                            <input type="text" class="form-control"
+                                                                name="nombre_representante" id="nombre_representante"
+                                                                placeholder="Nombre de Representante Legal">
+                                                        </div>
+                                                        <div class="col-md-6 gap-1">
+                                                            <label>Apellido de Representante Legal</label>
+                                                            <input type="text" class="form-control"
+                                                                name="apellido_representante" id="apellido_representante"
+                                                                placeholder="Apellido de Representante Legal">
+                                                        </div>
+                                                    </div>
+                                                    <div class="row mb-2">
+                                                        <div class="col-md-6 gap-1">
+                                                            <label>Teléfono Representante Legal</label>
+                                                            <input type="text" class="form-control"
+                                                                name="telefono_representante" id="telefono_representante"
+                                                                placeholder="Teléfono Representante Legal">
+                                                            <div id="error_telefono_representante"
+                                                                style="color: red; display: none;"></div>
+                                                        </div>
+                                                        <div class="col-md-6 gap-1">
+                                                            <label>Correo Representante Legal</label>
+                                                            <input type="email" class="form-control"
+                                                                name="correo_representante" id="correo_representante"
+                                                                placeholder="Correo Representante Legal">
+                                                            <div id="error_correo_representante"
+                                                                style="color: red; display: none;">Ingrese un correo
+                                                                electrónico valido</div>
+                                                        </div>
+                                                    </div>
+                                                    <div class="row mb-2">
+                                                        <div class="col-md-6 gap-1">
+                                                            <label>Fecha de Registro Mercantil</label>
+                                                            <input type="text" data-plugin-datepicker
+                                                                class="form-control" name="fecha_registro_mercantil"
+                                                                id="fecha_registro_mercantil"
+                                                                placeholder="Fecha Registro Mercantil">
+                                                            <div id="error-fecha-registro-mercantil"
+                                                                style="color: red; display: none;">Ingrese un formato
+                                                                de fecha válido dd/mm/YYYY</div>
+                                                        </div>
+                                                        <div class="col-md-6 gap-1">
+                                                            <label>Vencimiento de Nombramiento</label>
+                                                            <input type="text" data-plugin-datepicker
+                                                                class="form-control" name="vencimiento_nombramiento"
+                                                                id="vencimiento_nombramiento"
+                                                                placeholder="Vencimiento Nombramiento">
+                                                            <div id="error-fecha-vencimiento-nombramiento"
+                                                                style="color: red; display: none;">Ingrese un formato
+                                                                de fecha válido dd/mm/YYYY</div>
+                                                            <div id="error-fecha-vencimiento-nombramiento-mayor"
+                                                                style="color: red; display: none;">La fecha de
+                                                                vencimiento del nombramiento no puede ser menor o igual
+                                                                a la fecha de ingreso.</div>
+                                                        </div>
+                                                    </div>
+                                                    <div class="row mb-2">
+                                                        <div class="col-md-6 gap-1">
+                                                            <label>Años Nombramiento</label>
+                                                            <input type="text" class="form-control"
+                                                                name="anios_nombramiento" id="anios_nombramiento"
+                                                                placeholder="Años Nombramiento" readonly>
+                                                        </div>
+                                                    </div>
+                                                </div>
+
+                                                {{-- === NUEVO: Fecha de nacimiento y edad → AHORA EN GENERALES === --}}
+                                                <div class="row mt-3">
+                                                    <div class="col-md-12">
+                                                        <h5 class="mb-1">Datos de Nacimiento</h5>
+                                                        <hr class="my-2">
+                                                    </div>
+                                                </div>
+                                                <div id="fecha_nac_block" class="row mb-2">
+                                                    <div class="col-md-6">
+                                                        <label>Fecha de Nacimiento</label>
+                                                        <input type="text" data-plugin-datepicker class="form-control"
+                                                            name="fecha_nacimiento" id="fecha_nacimiento"
+                                                            placeholder="Fecha de Nacimiento">
+                                                        <div id="error-fecha-fecha-nacimiento"
+                                                            style="color: red; display: none;">
+                                                            Ingrese un formato de fecha válido dd/mm/YYYY
+                                                        </div>
+                                                        <div id="error-fecha-fecha-nacimiento-mayor"
+                                                            style="color: red; display: none;">
+                                                            La fecha de nacimiento no puede ser mayor o igual a la fecha de
+                                                            registro en el SRI.
+                                                        </div>
+                                                    </div>
+                                                    <div class="col-md-6">
+                                                        <label>Años de Edad</label>
+                                                        <input type="text" class="form-control" name="anios_edad"
+                                                            id="anios_edad" placeholder="Años de Edad" disabled>
+                                                    </div>
+                                                </div>
+
+                                                {{-- === NUEVO: Domicilio → AHORA EN GENERALES === --}}
+                                                <div class="row mt-3">
+                                                    <div class="col-md-12">
+                                                        <h5 class="mb-1">Domicilio</h5>
+                                                        <hr class="my-2">
                                                     </div>
                                                 </div>
                                                 <div class="row mb-2">
-                                                    <div class="col-md-12">
-                                                        <h4>Datos Personales</h4>
-                                                        <hr class="my-1">
+                                                    <div class="col-md-6">
+                                                        <label>País</label>
+                                                        <select id="pais" name="pais"
+                                                            class="form-control populate">
+                                                            <option value=-1>Seleccionar</option>
+                                                            @foreach ($paises as $id => $nombre)
+                                                                <option value={{ $id }}
+                                                                    {{ $id == 57 ? 'selected' : '' }}>{{ $nombre }}
+                                                                </option>
+                                                            @endforeach
+                                                        </select>
+                                                    </div>
+                                                    <div class="col-md-6">
+                                                        <label>Provincia</label>
+                                                        <select id="provincia" name="provincia"
+                                                            class="form-control populate">
+                                                            <option value=-1>Seleccionar</option>
+                                                            @foreach ($provincias as $id => $nombre)
+                                                                <option value={{ $id }}
+                                                                    {{ $id == 2 ? 'selected' : '' }}>{{ $nombre }}
+                                                                </option>
+                                                            @endforeach
+                                                        </select>
                                                     </div>
                                                 </div>
-                                                <div id="datos_personales">
-                                                    <div id="sin_razon_social" class="row mb-2">
-                                                        <div class="col-md-12 gap-1">
-                                                            <label>
-                                                                Nombre
-                                                            </label>
-                                                            <input type="text" class="form-control"
-                                                                name="razon_social_nombre" id="razon_social_nombre"
-                                                                placeholder="Nombres y Apellidos" />
-                                                        </div>
+                                                <div class="row mb-2">
+                                                    <div class="col-md-6">
+                                                        <label>Cantón</label>
+                                                        <select id="canton" name="canton"
+                                                            class="form-control populate">
+                                                            <option value=-1 selected>Seleccionar</option>
+                                                            @foreach ($cantones as $id => $nombre)
+                                                                <option value={{ $id }}
+                                                                    {{ $id == 2 ? 'selected' : '' }}>{{ $nombre }}
+                                                                </option>
+                                                            @endforeach
+                                                        </select>
                                                     </div>
-                                                    <div id="con_razon_social" class="row mb-2">
-                                                        <div class="col-md-12 gap-1">
-                                                            <label>
-                                                                Razón Social
-                                                            </label>
-                                                            <input type="text" class="form-control"
-                                                                name="razon_social" id="razon_social"
-                                                                placeholder="Razón Social (Nombres y Apellidos)" />
-                                                        </div>
+                                                    <div class="col-md-6">
+                                                        <label>Parroquia</label>
+                                                        <select id="parroquia" name="parroquia"
+                                                            class="form-control populate">
+                                                            <option value=-1>Seleccionar</option>
+                                                            @foreach ($parroquias as $id => $nombre)
+                                                                <option value={{ $id }}>{{ $nombre }}
+                                                                </option>
+                                                            @endforeach
+                                                        </select>
                                                     </div>
-                                                    <div id="natural" class="row mb-2" style="display:none">
-                                                        <div class="col-md-6 gap-1">
-                                                            <label>Correo</label>
-                                                            <input type="email" class="form-control" name="correo"
-                                                                id="correo" placeholder="Correo" />
-                                                            <div id="error_correo" style="color: red; display: none;">
-                                                                Ingrese un correo
-                                                                electrónico valido</div>
-                                                        </div>
-                                                        <div class="col-md-6 gap-1">
-                                                            <label>Teléfono</label>
-                                                            <input type="text" class="form-control" name="telefono"
-                                                                id="telefono" placeholder="Teléfono" />
-                                                            <div id="error_telefono" style="color: red; display: none;">
-                                                            </div>
-                                                        </div>
+                                                </div>
+                                                <div class="row mb-2">
+                                                    <div class="col-md-6">
+                                                        <label>Calle</label>
+                                                        <input type="text" class="form-control" name="calle"
+                                                            id="calle" placeholder="Calle" />
                                                     </div>
-                                                    <div id="juridico" style="display: none">
-                                                        <div class="row mb-2">
-                                                            <div class="col-md-12">
-                                                                <h4>Datos Representante Legal</h4>
-                                                                <hr class="my-1">
+                                                    <div class="col-md-6">
+                                                        <label>Manzana</label>
+                                                        <input type="text" class="form-control" name="manzana"
+                                                            id="manzana" placeholder="Manzana" />
+                                                    </div>
+                                                </div>
+                                                <div class="row mb-2">
+                                                    <div class="col-md-6">
+                                                        <label>Número</label>
+                                                        <input type="text" class="form-control" name="numero"
+                                                            id="numero" placeholder="Número" />
+                                                    </div>
+                                                    <div class="col-md-6">
+                                                        <label>Intersección</label>
+                                                        <input type="text" class="form-control" name="interseccion"
+                                                            id="interseccion" placeholder="Intersección" />
+                                                    </div>
+                                                </div>
+                                                <div class="row mb-4">
+                                                    <div class="col-md-12">
+                                                        <label>Referencia</label>
+                                                        <input type="text" class="form-control" name="referencia"
+                                                            id="referencia" placeholder="Referencia" />
+                                                    </div>
+                                                </div>
+
+                                                {{-- === CONTENEDOR DE FOTO AL FINAL (estilo dropzone simple, manteniendo #fotoFile) === --}}
+                                                <div class="row mt-3">
+                                                    <div class="col-md-12">
+                                                        <h5 class="mb-2">Logo</h5>
+                                                        <div id="drop-area" class="p-4 text-center"
+                                                            style="border:2px dashed #d3d7dc;border-radius:12px;background:#fafbfc;">
+                                                            <div class="mb-2">
+                                                                <i class="fas fa-cloud-upload-alt"
+                                                                    style="font-size:36px;color:#1a73e8;"></i>
                                                             </div>
+                                                            <div class="mb-1" style="font-weight:600;">Arrastra el logo
+                                                                o
+                                                                <label for="fotoFile"
+                                                                    style="color:#1a73e8; cursor:pointer; text-decoration:underline;">
+                                                                    haz clic aquí
+                                                                </label>
+                                                            </div>
+                                                            <div class="text-muted" style="font-size:.9rem;">
+                                                                Formatos permitidos: JPG, PNG, SVG. <br>
+                                                                Tamaño máximo 10 MB.
+                                                            </div>
+                                                            <input type="file" id="fotoFile" name="file"
+                                                                accept=".jpg,.jpeg,.png,.svg" style="display:none;" />
+                                                            <input type="hidden" name="tipoDoc" value="1" />
                                                         </div>
-                                                        <div class="row mb-2">
-                                                            <div class="col-md-6 gap-1">
-                                                                <label>Cédula Representante Legal</label>
-                                                                <input type="text" class="form-control"
-                                                                    name="cedula_representante" id="cedula_representante"
-                                                                    placeholder="Cédula Representante Legal"
-                                                                    maxlength="10">
-                                                                <div id="error_cedula_representante"
-                                                                    style="color: red; display: none;"></div>
-                                                            </div>
-                                                        </div>
-                                                        <div class="row mb-2">
-                                                            <div class="col-md-6 gap-1">
-                                                                <label>Nombre de Representante Legal</label>
-                                                                <input type="text" class="form-control"
-                                                                    name="nombre_representante" id="nombre_representante"
-                                                                    placeholder="Nombre de Representante Legal">
-                                                            </div>
-                                                            <div class="col-md-6 gap-1">
-                                                                <label>Apellido de Representante Legal</label>
-                                                                <input type="text" class="form-control"
-                                                                    name="apellido_representante"
-                                                                    id="apellido_representante"
-                                                                    placeholder="Apellido de Representante Legal">
-                                                            </div>
-                                                        </div>
-                                                        <div class="row mb-2">
-                                                            <div class="col-md-6 gap-1">
-                                                                <label>Teléfono Representante Legal</label>
-                                                                <input type="text" class="form-control"
-                                                                    name="telefono_representante"
-                                                                    id="telefono_representante"
-                                                                    placeholder="Teléfono Representante Legal">
-                                                                <div id="error_telefono_representante"
-                                                                    style="color: red; display: none;"></div>
-                                                            </div>
-                                                            <div class="col-md-6 gap-1">
-                                                                <label>Correo Representante Legal</label>
-                                                                <input type="email" class="form-control"
-                                                                    name="correo_representante" id="correo_representante"
-                                                                    placeholder="Correo Representante Legal">
-                                                                <div id="error_correo_representante"
-                                                                    style="color: red; display: none;">Ingrese un correo
-                                                                    electrónico valido</div>
-                                                            </div>
-                                                        </div>
-                                                        <div class="row mb-2">
-                                                            <div class="col-md-6 gap-1">
-                                                                <label>Fecha de Registro Mercantil</label>
-                                                                <input type="text" data-plugin-datepicker
-                                                                    class="form-control" name="fecha_registro_mercantil"
-                                                                    id="fecha_registro_mercantil"
-                                                                    placeholder="Fecha Registro Mercantil">
-                                                                <div id="error-fecha-registro-mercantil"
-                                                                    style="color: red; display: none;">Ingrese un formato
-                                                                    de fecha válido dd/mm/YYYY</div>
-                                                            </div>
-                                                            <div class="col-md-6 gap-1">
-                                                                <label>Vencimiento de Nombramiento</label>
-                                                                <input type="text" data-plugin-datepicker
-                                                                    class="form-control" name="vencimiento_nombramiento"
-                                                                    id="vencimiento_nombramiento"
-                                                                    placeholder="Vencimiento Nombramiento">
-                                                                <div id="error-fecha-vencimiento-nombramiento"
-                                                                    style="color: red; display: none;">Ingrese un formato
-                                                                    de fecha válido dd/mm/YYYY</div>
-                                                                <div id="error-fecha-vencimiento-nombramiento-mayor"
-                                                                    style="color: red; display: none;">La fecha de
-                                                                    vencimiento del nombramiento no puede ser menor o igual
-                                                                    a la fecha de ingreso.</div>
-                                                            </div>
-                                                        </div>
-                                                        <div class="row mb-2">
-                                                            <div class="col-md-6 gap-1">
-                                                                <label>Años Nombramiento</label>
-                                                                <input type="text" class="form-control"
-                                                                    name="anios_nombramiento" id="anios_nombramiento"
-                                                                    placeholder="Años Nombramiento" readonly>
-                                                            </div>
+
+                                                        {{-- Preview existente (se mantiene, pero ahora debajo del drop) --}}
+                                                        <div class="mt-3" id="image-container">
+                                                            <a id="image-link" href="#" data-lightbox="example"
+                                                                target="_blank" style="display:none;">
+                                                                <img id="image-preview" src="#"
+                                                                    alt="Imagen reducida"
+                                                                    style="max-width: 200px; height: auto; display: none;">
+                                                            </a>
                                                         </div>
                                                     </div>
                                                 </div>
                                             </div>
+
+                                            {{-- === PESTAÑA: Datos Tributarios === --}}
                                             <div id="datos_tributarios" class="tab-pane">
                                                 <div class="row mb-2">
                                                     <div class="col-md-6 gap-1">
@@ -468,28 +615,6 @@
                                                         </div>
                                                     </div>
                                                 </div>
-                                                <div id="tributario_natural" style="display:none">
-                                                    <div class="row mb-2">
-                                                        <div class="col-md-6 gap-1">
-                                                            <label>Fecha de Nacimiento</label>
-                                                            <input type="text" data-plugin-datepicker
-                                                                class="form-control" name="fecha_nacimiento"
-                                                                id="fecha_nacimiento" placeholder="Fecha de Nacimiento">
-                                                            <div id="error-fecha-fecha-nacimiento"
-                                                                style="color: red; display: none;">Ingrese un formato de
-                                                                fecha válido dd/mm/YYYY</div>
-                                                            <div id="error-fecha-fecha-nacimiento-mayor"
-                                                                style="color: red; display: none;">La fecha de nacimiento
-                                                                no puede ser mayor o igual a la fecha de registro en el SRI.
-                                                            </div>
-                                                        </div>
-                                                        <div class="col-md-6 gap-1">
-                                                            <label>Años de Edad</label>
-                                                            <input type="text" class="form-control" name="anios_edad"
-                                                                id="anios_edad" placeholder="Años de Edad" disabled>
-                                                        </div>
-                                                    </div>
-                                                </div>
                                                 <div class="row mb-2">
                                                     <div class="col-md-6 gap-1">
                                                         <label>Agente de Retención</label>
@@ -508,116 +633,6 @@
                                                             <option value=1>SI</option>
                                                             <option value=0>NO</option>
                                                         </select>
-                                                    </div>
-                                                </div>
-                                                <div class="row mb-2">
-                                                    <div class="col-md-6 gap-1">
-                                                        <label>Pais</label>
-                                                        <select id="pais" name="pais"
-                                                            class="form-control populate">
-                                                            <option value=-1>Seleccionar</option>
-                                                            @foreach ($paises as $id => $nombre)
-                                                                <option value={{ $id }}
-                                                                    {{ $id == 57 ? 'selected' : '' }}>
-                                                                    {{ $nombre }}
-                                                                </option>
-                                                            @endforeach
-                                                        </select>
-                                                    </div>
-                                                    <div class="col-md-6 gap-1">
-                                                        <label>Provincia</label>
-                                                        <select id="provincia" name="provincia"
-                                                            class="form-control populate">
-                                                            <option value=-1>Seleccionar</option>
-                                                            @foreach ($provincias as $id => $nombre)
-                                                                <option value={{ $id }}
-                                                                    {{ $id == 2 ? 'selected' : '' }}>
-                                                                    {{ $nombre }}
-                                                                </option>
-                                                            @endforeach
-                                                        </select>
-                                                    </div>
-                                                </div>
-                                                <div class="row mb-2">
-                                                    <div class="col-md-6 gap-1">
-                                                        <label>Cantón</label>
-                                                        <select id="canton" name="canton"
-                                                            class="form-control populate">
-                                                            <option value=-1 selected>Seleccionar</option>
-                                                            @foreach ($cantones as $id => $nombre)
-                                                                <option value={{ $id }}
-                                                                    {{ $id == 2 ? 'selected' : '' }}>
-                                                                    {{ $nombre }}
-                                                                </option>
-                                                            @endforeach
-                                                        </select>
-                                                    </div>
-                                                    <div class="col-md-6 gap-1">
-                                                        <label>Parroquia</label>
-                                                        <select id="parroquia" name="parroquia"
-                                                            class="form-control populate">
-                                                            <option value=-1>Seleccionar</option>
-                                                            @foreach ($parroquias as $id => $nombre)
-                                                                <option value={{ $id }}>
-                                                                    {{ $nombre }}
-                                                                </option>
-                                                            @endforeach
-                                                        </select>
-                                                    </div>
-                                                </div>
-                                                <div class="row mb-2">
-                                                    <div class="col-md-6 gap-1">
-                                                        <label>Calle</label>
-                                                        <input type="text" class="form-control" name="calle"
-                                                            id="calle" placeholder="Calle" />
-                                                    </div>
-                                                    <div class="col-md-6 gap-1">
-                                                        <label>Manzana</label>
-                                                        <input type="text" class="form-control" name="manzana"
-                                                            id="manzana" placeholder="Manzana" />
-                                                    </div>
-                                                </div>
-                                                <div class="row mb-2">
-                                                    <div class="col-md-6 gap-1">
-                                                        <label>Número</label>
-                                                        <input type="text" class="form-control" name="numero"
-                                                            id="numero" placeholder="Número" />
-                                                    </div>
-                                                    <div class="col-md-6 gap-1">
-                                                        <label>Intersección</label>
-                                                        <input type="text" class="form-control" name="interseccion"
-                                                            id="interseccion" placeholder="Intersección" />
-                                                    </div>
-                                                </div>
-                                                <div class="row mb-2">
-                                                    <div class="col-md-6 gap-1">
-                                                        <label>Referencia</label>
-                                                        <input type="text" class="form-control" name="referencia"
-                                                            id="referencia" placeholder="Referencia" />
-                                                    </div>
-                                                </div>
-                                                <div class="row">
-                                                    <div class="col-md-12">
-                                                        &nbsp;
-                                                    </div>
-                                                </div>
-                                                <div class="row my-2">
-                                                    <div class="col-md-12">
-                                                        <h2 class="card-title">Establecimientos</h2>
-                                                    </div>
-                                                </div>
-                                                <div class="row my-2">
-                                                    <div class="col-md-1">
-                                                        <b>Abiertos:</b>
-                                                    </div>
-                                                    <div class="col-md-1">
-                                                        <span id="abiertos-count">0</span>
-                                                    </div>
-                                                    <div class="col-md-1">
-                                                        <b>Cerrados:</b>
-                                                    </div>
-                                                    <div class="col-md-1">
-                                                        <span id="cerrados-count">0</span>
                                                     </div>
                                                 </div>
                                                 <div class="row">
@@ -676,6 +691,7 @@
                         </div>
                     </div>
                 </div>
+            </div>
         </form>
     </div>
 
@@ -693,7 +709,7 @@
 
             /*=============================================
                         BRIGDE PARA EL SELECTOR DE 
-                           ACTIVIDADES ECONOMICAS
+                        ACTIVIDADES ECONOMICAS
             ===============================================*/
             (function() {
                 function wireConfecamSelect(selectId, placeholder, opts = {}) {
@@ -734,7 +750,7 @@
                     function syncChecksFromSelect() {
                         $sel.find('option').each(function() {
                             const row = $drop.find(
-                            `.ms-option[data-value="${CSS.escape(this.value)}"]`);
+                                `.ms-option[data-value="${CSS.escape(this.value)}"]`);
                             row.toggleClass('checked', this.selected);
                         });
                     }
@@ -1037,10 +1053,7 @@
                     });
                     return;
                 }
-                // si quieres, aquí sincronizas de nuevo el hidden antes de abrir el modal:
                 $('#id_camara_form').val(idCam);
-                // abrir tu modal (si no se abre automáticamente en otro handler)
-                // $('#ModalSocio').modal('show');
             });
 
 
@@ -1106,9 +1119,6 @@
 
             function toggleNaturalSinRuc(active) {
                 if (active) {
-                    // Ocultar el contenido del tab
-                    //$('#datos_tributarios').hide(); 
-                    // Ocultar el botón o enlace que activa el tab
                     $('a[href="#datos_tributarios"]').hide();
                     $('#datos_tributarios').hide();
 
@@ -1621,7 +1631,7 @@
                 .on('shown.bs.modal', function() {
                     if (typeof initConfecamSelect === 'function') {
                         initConfecamSelect('actividad_economica',
-                        'Seleccione actividades…'); // closeOnSelect activo por defecto
+                            'Seleccione actividades…'); // closeOnSelect activo por defecto
                     }
                     // Detecta "modo edición" por visibilidad del botón Actualizar (opcional)
                     const editMode = $('#btn_update_socio').is(':visible');
@@ -3458,6 +3468,114 @@
             calcularDuracion('fecha_registro_sri', 'fecha_nacimiento',
                 'error-fecha-fecha-nacimiento-mayor', 'anios_edad'
             );
+
+            /* ==========================================================
+                UI Socios (personería 1/2) – disposición y toggles
+            ========================================================== */
+
+            // 1) Reubicar/renombrar sección: “Datos de Nacimiento” → “Datos Personales”
+            //    y colocar Nombre/Razón Social/Contacto ANTES del bloque de fecha_nac.
+            function ensureDatosPersonalesLayout() {
+                try {
+                    // Renombrar el título (busca el h5 previo al bloque de nacimiento)
+                    const $titleRow = $('#fecha_nac_block').prevAll('.row').has('h5').first();
+                    $titleRow.find('h5').text('Datos Personales');
+
+                    // Mover bloques al inicio de la sección “Datos Personales”
+                    // (quedarán antes de fecha_nac_block)
+                    $('#sin_razon_social, #con_razon_social, #natural').each(function() {
+                        const $el = $(this);
+                        if ($el.length) $el.insertBefore('#fecha_nac_block');
+                    });
+                } catch (e) {
+                    console.warn('[ensureDatosPersonalesLayout] no se pudo reordenar:', e);
+                }
+            }
+
+            // 2) Función única para aplicar el UI según personería
+            function applyPersoneriaUI(tipo) {
+                // Oculta todo lo que no sea común
+                $('#id_con_ruc').hide(); // Identificación RUC (13 dígitos)
+                $('#id_sin_ruc').hide(); // Select Tipo Identificación
+                $('#wrap_identificacion_sin_ruc').hide(); // Input Identificación sin RUC
+
+                // Nombre/Razón Social y Contacto
+                $('#sin_razon_social').hide(); // “Nombre” (naturales sin RUC)
+                $('#con_razon_social').hide(); // “Razón social” (naturales con RUC)
+                $('#natural').hide(); // Correo/Teléfono
+
+                // Pestaña Tributaria
+                $('#tab_item_tributario').hide();
+                $('#datos_tributarios').removeClass('show active');
+
+                // Aplicar por tipo
+                if (tipo === '1') {
+                    // Natural SIN RUC
+                    $('#id_sin_ruc').show(); // Tipo de identificación
+                    $('#wrap_identificacion_sin_ruc').show(); // Identificación (sin RUC)
+                    $('#sin_razon_social').show(); // Nombre (Nombres y Apellidos)
+                    $('#natural').show(); // Correo/Teléfono
+                    // Mantener solo “Datos Generales” visible
+                    $('.nav-link[href="#datos_generales"]').tab('show');
+                } else if (tipo === '2') {
+                    // Natural CON RUC
+                    $('#id_con_ruc').show(); // Identificación (RUC)
+                    $('#con_razon_social').show(); // Razón social
+                    $('#natural').show(); // Correo/Teléfono
+                    // Mostrar pestaña tributaria
+                    $('#tab_item_tributario').show();
+                } else {
+                    // Sin selección válida
+                    $('.nav-link[href="#datos_generales"]').tab('show');
+                }
+            }
+
+            // 3) Estados iniciales al abrir “Agregar Nuevo Registro”
+            function initNuevoSocioUI() {
+                ensureDatosPersonalesLayout();
+
+                // Al abrir modal nuevo, no mostrar identificaciones hasta escoger personería
+                $('#id_con_ruc').hide();
+                $('#id_sin_ruc').hide();
+                $('#wrap_identificacion_sin_ruc').hide();
+
+                // Ocultar ambos nombres/razón social y contacto hasta elegir personería
+                $('#sin_razon_social').hide();
+                $('#con_razon_social').hide();
+                $('#natural').hide();
+
+                // Ocultar tributarios
+                $('#tab_item_tributario').hide();
+                $('#datos_tributarios').removeClass('show active');
+
+                // Reset de selects/inputs de identificación
+                $('#tipo_identificacion').val('-1');
+                $('#identificacion').val('');
+                $('#identificacion_sin_ruc').val('');
+            }
+
+            // Hook: cuando se abre el modal de “Nuevo”
+            $(document).on('click', '#btn_new_socio', function() {
+                // tras tus resets actuales:
+                setTimeout(() => {
+                    initNuevoSocioUI();
+                }, 0);
+            });
+
+            // Hook: cuando cambia el tipo de personería (aplica UI)
+            $('#tipo_personeria').off('change.personeriaUI').on('change.personeriaUI', function() {
+                ensureDatosPersonalesLayout();
+                applyPersoneriaUI(String($(this).val() || ''));
+            });
+
+            // Hook: al mostrar el modal, asegurar layout (edición/alta)
+            $('#ModalSocio').on('shown.bs.modal', function() {
+                ensureDatosPersonalesLayout();
+                // Si ya viene seteado el tipo (edición), aplicar UI
+                const val = String($('#tipo_personeria').val() || '');
+                if (val && val !== '-1') applyPersoneriaUI(val);
+            });
+
 
         });
     </script>

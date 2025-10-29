@@ -115,14 +115,21 @@
                                     </ul>
                                     <div class="tab-content">
                                         <div id="datos_generales" class="tab-pane active">
+                                            <div class="row my-2 mt-4">
+                                                <div class="col-md-12">
+                                                    <h2 class="card-title">Datos Generales</h2>
+                                                </div>
+                                            </div>
                                             <div class="row mb-2">
-                                                <div class="col-md-6 gap-1">
+                                                <div class="col-md-4 gap-1">
                                                     <label>Fecha de Inscripción/Afiliación</label>
                                                     <input type="text" data-plugin-datepicker class="form-control"
                                                         name="fecha_ingreso" id="fecha_ingreso"
                                                         placeholder="Fecha de Inscripción/Afiliación">
                                                 </div>
-                                                <div class="col-md-6 gap-1">
+                                            </div>
+                                            <div class="row mb-2">
+                                                <div class="col-md-4 gap-1">
                                                     <label>RUC</label>
                                                     <input type="text" class="form-control" name="ruc"
                                                         id="ruc" placeholder="RUC de la Cámara">
@@ -130,13 +137,34 @@
                                                         tener
                                                         13 dígitos.</div>
                                                 </div>
-                                            </div>
-                                            <div class="row mb-2">
-                                                <div class="col-md-6 gap-1">
+                                                <div class="col-md-4 gap-1">
                                                     <label>Razón Social</label>
                                                     <input type="text" class="form-control" name="razon_social"
                                                         id="razon_social" placeholder="Razón Social">
                                                 </div>
+                                                <div class="col-md-4 gap-1">
+                                                    <label>Fecha de Constitución</label>
+                                                    <input type="text" data-plugin-datepicker class="form-control"
+                                                        name="fecha_constitucion" id="fecha_constitucion"
+                                                        placeholder="Fecha de Constitución">
+                                                    <div id="error-fecha-constitucion"
+                                                        style="color: red; display: none;">La fecha de constitución
+                                                        debe ser menor a la fecha de inicio de actividades.</div>
+                                                </div>
+                                            </div>
+                                            <div class="row mb-2">
+                                                <div class="col-md-4 gap-1">
+                                                    <label>Años de Creación</label>
+                                                    <input type="text" class="form-control" name="anios_creacion"
+                                                        id="anios_creacion" placeholder="Años de Creación" disabled>
+                                                </div>
+                                            </div>
+                                            <div class="row my-2 mt-4">
+                                                <div class="col-md-12">
+                                                    <h2 class="card-title">Información del Representante Legal</h2>
+                                                </div>
+                                            </div>
+                                            <div class="row mb-2">
                                                 <div class="col-md-6 gap-1">
                                                     <label>Cédula Representante Legal</label>
                                                     <input type="text" class="form-control"
@@ -147,9 +175,7 @@
                                                         La Cédula debe tener 10 dígitos.
                                                     </div>
                                                 </div>
-                                            </div>
-                                            <div class="row mb-2">
-                                                <div class="col-md-12 gap-1">
+                                                <div class="col-md-6 gap-1">
                                                     <label>Nombre Completo Representante Legal</label>
                                                     <input type="text" class="form-control"
                                                         name="representante_legal"
@@ -220,8 +246,13 @@
                                             </div>
                                         </div>
                                         <div id="datos_tributarios" class="tab-pane">
+                                            <div class="row my-2 mt-4">
+                                                <div class="col-md-12">
+                                                    <h2 class="card-title">Datos Principales</h2>
+                                                </div>
+                                            </div>
                                             <div class="row mb-2">
-                                                <div class="col-md-6 gap-1">
+                                                <div class="col-md-4 gap-1">
                                                     <label>Tipo de Régimen</label>
                                                     <select id="tipo_regimen" name="tipo_regimen"
                                                         class="form-control populate">
@@ -232,35 +263,7 @@
                                                         @endforeach
                                                     </select>
                                                 </div>
-                                                <div class="col-md-6 gap-1">
-                                                    <label>Fecha de Inicio de Actividades</label>
-                                                    <input type="text" data-plugin-datepicker class="form-control"
-                                                        name="fecha_registro" id="fecha_registro"
-                                                        placeholder="Fecha de Inicio de Actividades">
-                                                </div>
-                                            </div>
-                                            <div class="row mb-2">
-                                                <div class="col-md-6 gap-1">
-                                                    <label>Fecha de Constitución</label>
-                                                    <input type="text" data-plugin-datepicker class="form-control"
-                                                        name="fecha_constitucion" id="fecha_constitucion"
-                                                        placeholder="Fecha de Constitución">
-                                                    <div id="error-fecha-constitucion"
-                                                        style="color: red; display: none;">La fecha de constitución
-                                                        debe ser menor a la fecha de inicio de actividades.</div>
-                                                </div>
-                                                <div class="col-md-6 gap-1">
-                                                    <label>Años de Creación</label>
-                                                    <small class="text-info d-block"><i
-                                                            class="fas fa-info-circle"></i>
-                                                        Se calcula automáticamente al ingresar la fecha de constitución.
-                                                    </small>
-                                                    <input type="text" class="form-control" name="anios_creacion"
-                                                        id="anios_creacion" placeholder="Años de Creación" disabled>
-                                                </div>
-                                            </div>
-                                            <div class="row mb-2">
-                                                <div class="col-md-6 gap-1">
+                                                <div class="col-md-4 gap-1">
                                                     <label>Agente de Retención</label>
                                                     <select id="agente_retencion" name="agente_retencion"
                                                         class="form-control populate">
@@ -269,7 +272,7 @@
                                                         <option value=0>No</option>
                                                     </select>
                                                 </div>
-                                                <div class="col-md-6 gap-1">
+                                                <div class="col-md-4 gap-1">
                                                     <label>Contributente Especial</label>
                                                     <select id="contribuyente_especial" name="contribuyente_especial"
                                                         class="form-control populate">
@@ -279,19 +282,17 @@
                                                     </select>
                                                 </div>
                                             </div>
-                                            <div class="row">
-                                                <div class="col-md-12">
-                                                    &nbsp;
+                                            <div class="row mb-2">
+                                                <div class="col-md-4 gap-1">
+                                                    <label>Fecha de Inicio de Actividades</label>
+                                                    <input type="text" data-plugin-datepicker class="form-control"
+                                                        name="fecha_registro" id="fecha_registro"
+                                                        placeholder="Fecha de Inicio de Actividades">
                                                 </div>
                                             </div>
-                                            <div class="row my-2">
+                                            <div class="row my-2 mt-4">
                                                 <div class="col-md-12">
                                                     <h2 class="card-title">Dirección Principal</h2>
-                                                </div>
-                                            </div>
-                                            <div class="row">
-                                                <div class="col-md-12">
-                                                    &nbsp;
                                                 </div>
                                             </div>
                                             <div class="row mb-2">
@@ -491,7 +492,6 @@
                                             <input type="hidden" id="obligaciones_seleccionadas_create"
                                                 name="obligaciones_seleccionadas_create">
                                         </div>
-
                                     </div>
                                 </div>
                             </div>

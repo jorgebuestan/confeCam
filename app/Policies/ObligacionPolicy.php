@@ -5,6 +5,7 @@ namespace App\Policies;
 use App\Models\User;
 use App\Models\Obligacion;
 use Illuminate\Auth\Access\HandlesAuthorization;
+use Illuminate\Auth\Access\Response;
 
 class ObligacionPolicy
 {
@@ -30,9 +31,11 @@ class ObligacionPolicy
         return $user->can('Obligaciones Legales - Obligaciones - Editar');
     }
 
-    public function delete(User $user, Obligacion $obligacion): bool
+    public function delete(User $user, Obligacion $obligacion): Response
     {
-        return $user->can('Obligaciones Legales - Obligaciones - Eliminar');
+        return $user->can('Obligaciones Legales - Obligaciones - Eliminar')
+            ? Response::allow()
+            : Response::deny('No tienes permisos para eliminar obligaciones.');
     }
 
     public function restore(User $user, Obligacion $obligacion): bool

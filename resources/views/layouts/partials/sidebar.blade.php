@@ -74,7 +74,7 @@
                                         class="block text-gray-300 hover:text-white">
                                         📤 Obligaciones por Cámara</a></li>
                             @endcan
-                            @can('Camaras - Archivos Obligaciones - Ver')
+                            @can('Camaras - Archivos Obligaciones - Ver Tabla')
                                 <li><a href="{{ route('camara.obligaciones.index') }}"
                                         class="block text-gray-300 hover:text-white">
                                         📂 Archivos de Obligaciones por Cámara</a>
@@ -117,7 +117,7 @@
                                 <li><a href="{{ route('admin.obligaciones_establecimientos_socio') }}"
                                         class="block text-gray-300 hover:text-white">🗃️ Obligaciones por Socios</a></li>
                             @endcan
-                            @can('Socios - Archivos Obligaciones - Ver')
+                            @can('Socios - Archivos Obligaciones - Ver Tabla')
                                 <li><a href="{{ route('socio.obligaciones.index') }}"
                                         class="block text-gray-300 hover:text-white"> 📑 Archivos de Obligaciones por Socios</a>
                                 </li>
@@ -141,20 +141,16 @@
                         <ul class="ml-4 mt-2 space-y-2">
                             @canany([
                                 'Obligaciones Legales - Entidades - Ver',
-                                'Obligaciones Legales - Obligaciones por
-                                Entidad - Ver',
+                                'Obligaciones Legales - Obligaciones por Entidad - Ver',
+                                'Obligaciones Legales - Obligaciones - Ver'
                                 ])
                                 <li>
                                     <a href="{{ route('admin.obligaciones_legales.index') }}"
                                         class="block text-gray-300 hover:text-white">
-                                        💼 Entidades y Obligaciones Legales
+                                        💼 Mantenimiento de Entidades y Obligaciones
                                     </a>
                                 </li>
                             @endcanany
-                            @can('Obligaciones Legales - Obligaciones - Ver')
-                                <li><a href="{{ route('admin.maestro_obligaciones') }}"
-                                        class="block text-gray-300 hover:text-white">🪛 Mantenimiento de Obligaciones</a></li>
-                            @endcan
                         </ul>
                     </details>
                 </li>

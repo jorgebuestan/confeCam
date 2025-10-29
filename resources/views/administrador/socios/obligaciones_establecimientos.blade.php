@@ -899,7 +899,7 @@
             }
 
 
-            // Agregar obligación
+            // Agregar obligación 
             $("#agregarObligacion").click(async function() {
                 if (!validarRegistro()) return;
 
@@ -924,7 +924,6 @@
 
                 if (!registro.isConfirmed) return;
 
-                // (Opcional) loader mientras guarda
                 Swal.fire({
                     target: document.getElementById("ModalObligacion"),
                     title: "Guardando...",
@@ -950,7 +949,7 @@
                         target: document.getElementById("ModalObligacion"),
                         icon: "success",
                         title: "Éxito",
-                        text: res.message || "Obligación registrada con éxito",
+                        text: res?.message || "Obligación registrada con éxito",
                         confirmButtonText: "Aceptar",
                     });
 
@@ -958,12 +957,23 @@
                     table.ajax.reload(null, false);
                 } catch (res) {
                     let msg = "Ocurrió un error al registrar la obligación.";
-                    if (res.status === 400 || res.status === 422) {
-                        const errors = res.responseJSON?.errors || {};
-                        msg = Object.values(errors).flat().join("\n") || 'Datos inválidos.';
-                    } else if (res.status === 409) {
+
+                    // --- Manejo fino de 422 ---
+                    if (res?.status === 422) {
+                        // 1) Si el back envía 'message' (p.ej. duplicado activo), muéstralo tal cual
+                        if (res.responseJSON?.message) {
+                            msg = res.responseJSON.message;
+                        } else if (res.responseJSON?.errors) {
+                            // 2) Errores de validación de campos
+                            msg = Object.values(res.responseJSON.errors).flat().join("\n") ||
+                                'Datos inválidos.';
+                        }
+                    } else if (res?.status === 409) {
                         msg = res.responseJSON?.message || msg;
+                    } else if (res?.responseJSON?.message) {
+                        msg = res.responseJSON.message;
                     }
+
                     Swal.fire({
                         target: document.getElementById("ModalObligacion"),
                         icon: "error",
@@ -974,7 +984,8 @@
                 }
             });
 
-            
+
+
             // DELETE obligación (cambio a DELETE + CSRF)
             $(document).on('click', '.delete-obligacion', function() {
                 let id = $(this).data('id');

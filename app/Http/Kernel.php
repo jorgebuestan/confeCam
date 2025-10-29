@@ -36,13 +36,13 @@ class Kernel extends HttpKernel
             \Illuminate\View\Middleware\ShareErrorsFromSession::class,
             \App\Http\Middleware\VerifyCsrfToken::class,
             \Illuminate\Routing\Middleware\SubstituteBindings::class,
-           //\App\Http\Middleware\SetCamaraContext::class, // Middleware para establecer el contexto de cámara
+            //\App\Http\Middleware\SetCamaraContext::class, // Middleware para establecer el contexto de cámara
             \App\Http\Middleware\SetCurrentCamaraContext::class,
         ],
 
         'api' => [
             // \Laravel\Sanctum\Http\Middleware\EnsureFrontendRequestsAreStateful::class,
-            \Illuminate\Routing\Middleware\ThrottleRequests::class.':api',
+            \Illuminate\Routing\Middleware\ThrottleRequests::class . ':api',
             \Illuminate\Routing\Middleware\SubstituteBindings::class,
         ],
     ];
@@ -76,5 +76,9 @@ class Kernel extends HttpKernel
         'permission' => \Spatie\Permission\Middleware\PermissionMiddleware::class,
         'check.role' => \App\Http\Middleware\CheckRole::class,
         'password.change' => \App\Http\Middleware\CheckPasswordChange::class,
-    ]; 
+    ];
+
+    protected $commands = [
+        \App\Console\Commands\BackfillPeriodosSocios::class,
+    ];
 }

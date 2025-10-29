@@ -46,4 +46,12 @@ class ArchivoObligacionSocioPolicy
     {
         return $user->can('Socios - Archivos Obligaciones - Eliminar');
     }
+
+    public function viewByCamaraId(User $user, int $idCamara): bool
+    {
+        if ($user->can('Camaras - Modulo - Ver Todas')) {
+            return true;
+        }
+        return (int)($user->camara_id ?? 0) === (int)$idCamara;
+    }
 }

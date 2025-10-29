@@ -17,7 +17,7 @@ class ObligacionesCumplimientoService
         $row = DB::table('camaras_obligaciones as co')
             ->join('obligaciones as o', 'o.id', '=', 'co.id_obligacion')
             ->join('tiempo_presentacion as tp', 'tp.id', '=', 'o.id_tiempo_presentacion')
-            ->join('tipo_presentacion as tpr', 'tpr.id', '=', 'o.id_tipo_presentacion')
+            ->leftJoin('tipo_presentacion as tpr', 'tpr.id', '=', 'o.id_tipo_presentacion')
             ->where('co.estado', 1) // solo activas
             ->where('co.id_camara', $idCamara)
             ->where('co.id_establecimiento', $idEstablecimiento)
@@ -48,7 +48,7 @@ class ObligacionesCumplimientoService
         $row = DB::table('socios_obligaciones as so')
             ->join('obligaciones as o', 'o.id', '=', 'so.id_obligacion')
             ->join('tiempo_presentacion as tp', 'tp.id', '=', 'o.id_tiempo_presentacion')
-            ->join('tipo_presentacion as tpr', 'tpr.id', '=', 'o.id_tipo_presentacion')
+            ->leftJoin('tipo_presentacion as tpr', 'tpr.id', '=', 'o.id_tipo_presentacion')
             ->where('so.estado', 1) // solo activas
             ->where('so.id_socio', $idSocio)
             ->where('so.id_establecimiento', $idEstablecimientoSocio) // establecimientos_socios.id
@@ -171,8 +171,8 @@ class ObligacionesCumplimientoService
                 'estado_calc'        => $fechaCumplimiento
                     ? 'cumplida'
                     : DB::raw("CASE WHEN periodo_fin < CURDATE() THEN 'vencida' ELSE COALESCE(estado_calc,'al_dia') END"),
-                'updated_at'         => $now,
-                'created_at'         => DB::raw('COALESCE(created_at, "' . $now . '")'),
+                'updated_at'         => $now->toDateTimeString(),
+                'created_at'         => DB::raw('COALESCE(created_at, "' . $now->toDateTimeString() . '")'),
             ]
         );
     }
@@ -231,6 +231,96 @@ class ObligacionesCumplimientoService
 
         return true;
     }
+
+    public function alimentarDesdeArchivoCamaraPorPeriodoKey(
+        int $idCamara,
+        int $idEstablecimiento,
+        int $idEntidad,
+        int $idObligacion,
+        string $periodoKey,
+        ?string $rutaArchivo = null,
+        ?Carbon $uploadedAt = null
+    ): bool {
+        // Asignación activa
+        $meta = $this->getMetaCamara($idCamara, $idEstablecimiento, $idEntidad, $idObligacion);
+        if (!$meta) return false;
+
+        $asignId   = (int)$meta['asign_id'];
+        $uploadedAt = $uploadedAt ?: Carbon::now();
+
+        // Intentar tomar tipo/ini/fin desde OC (ya sembrado por seed/sync)
+        $oc = DB::table('obligaciones_cumplimientos')
+            ->where('origen', 'camara')
+            ->where('id_asignacion', $asignId)
+            ->where('periodo_key', $periodoKey)
+            ->select('periodo_tipo', 'periodo_inicio', 'periodo_fin')
+            ->first();
+
+        if ($oc) {
+            $tipo = (string)$oc->periodo_tipo;
+            $pIni = Carbon::parse($oc->periodo_inicio);
+            $pFin = Carbon::parse($oc->periodo_fin);
+        } else {
+            // Fallback si alguien no sincronizó antes
+            [$tipo, $pIni, $pFin] = $this->parsePeriodoKey($periodoKey) ?? [null, null, null];
+            if (!$tipo || !$pIni || !$pFin) return false;
+        }
+
+        $this->registrarCumplimiento(
+            'camara',
+            $asignId,
+            $periodoKey,
+            $tipo,
+            $pIni,
+            $pFin,
+            $uploadedAt,
+            $rutaArchivo,
+            'archivo_camara'
+        );
+
+        return true;
+    }
+
+
+    public function anularArchivoCamaraPorPeriodoKey(
+        int $idCamara,
+        int $idEstablecimiento,
+        int $idEntidad,
+        int $idObligacion,
+        string $periodoKey
+    ): bool {
+        $meta = $this->getMetaCamara($idCamara, $idEstablecimiento, $idEntidad, $idObligacion);
+        if (!$meta) return false;
+
+        $asignId = (int)$meta['asign_id'];
+
+        $row = DB::table('obligaciones_cumplimientos')
+            ->where('origen', 'camara')
+            ->where('id_asignacion', $asignId)
+            ->where('periodo_key', $periodoKey)
+            ->select('periodo_fin')
+            ->first();
+
+        if (!$row) return false;
+
+        $fin = Carbon::parse($row->periodo_fin);
+
+        DB::table('obligaciones_cumplimientos')
+            ->where('origen', 'camara')
+            ->where('id_asignacion', $asignId)
+            ->where('periodo_key', $periodoKey)
+            ->update([
+                'evidencia_path'     => null,
+                'fecha_cumplimiento' => null,
+                'fuente'             => null,
+                'estado_calc'        => Carbon::today()->gt($fin) ? 'vencida' : 'al_dia',
+                'updated_at'         => now(),
+            ]);
+
+        return true;
+    }
+
+
 
     // SOCIO
     public function alimentarDesdeArchivoSocio(
@@ -364,6 +454,56 @@ class ObligacionesCumplimientoService
             $cursor->addMonthsNoOverflow($step);
         }
         return $out;
+    }
+
+
+    private function parsePeriodoKey(string $key): ?array
+    {
+        $key = strtoupper(trim($key));
+
+        if ($key === 'U:UNICA') {
+            $hoy = Carbon::today();
+            return ['UNI', $hoy->copy(), $hoy->copy()];
+        }
+
+        if (preg_match('/^M:(\d{4})-(\d{2})$/', $key, $m)) {
+            $y = (int)$m[1];
+            $mo = (int)$m[2];
+            $ini = Carbon::create($y, $mo, 1);
+            return ['MEN', $ini, $ini->copy()->endOfMonth()];
+        }
+
+        if (preg_match('/^B:(\d{4})-([1-6])$/', $key, $m)) {
+            $y = (int)$m[1];
+            $slot = (int)$m[2];
+            $startMonth = ($slot - 1) * 2 + 1;
+            $ini = Carbon::create($y, $startMonth, 1);
+            return ['BIM', $ini, $ini->copy()->addMonths(1)->endOfMonth()];
+        }
+
+        if (preg_match('/^T:(\d{4})-Q([1-4])$/', $key, $m)) {
+            $y = (int)$m[1];
+            $q = (int)$m[2];
+            $startMonth = ($q - 1) * 3 + 1;
+            $ini = Carbon::create($y, $startMonth, 1);
+            return ['TRI', $ini, $ini->copy()->addMonths(2)->endOfMonth()];
+        }
+
+        if (preg_match('/^S:(\d{4})-H([12])$/', $key, $m)) {
+            $y = (int)$m[1];
+            $h = (int)$m[2];
+            $startMonth = ($h == 1) ? 1 : 7;
+            $ini = Carbon::create($y, $startMonth, 1);
+            return ['SEM', $ini, $ini->copy()->addMonths(5)->endOfMonth()];
+        }
+
+        if (preg_match('/^A:(\d{4})$/', $key, $m)) {
+            $y = (int)$m[1];
+            $ini = Carbon::create($y, 1, 1);
+            return ['ANU', $ini, $ini->copy()->endOfYear()];
+        }
+
+        return null;
     }
 
     /**
@@ -532,7 +672,7 @@ class ObligacionesCumplimientoService
         $co = DB::table('camaras_obligaciones as a')
             ->join('obligaciones as o', 'o.id', '=', 'a.id_obligacion')
             ->join('tiempo_presentacion as tp', 'tp.id', '=', 'o.id_tiempo_presentacion')
-            ->join('tipo_presentacion as tpr', 'tpr.id', '=', 'o.id_tipo_presentacion')
+            ->leftJoin('tipo_presentacion as tpr', 'tpr.id', '=', 'o.id_tipo_presentacion')
             ->selectRaw("
             a.id,
             a.id_camara,
@@ -550,7 +690,7 @@ class ObligacionesCumplimientoService
 
         if (!$co) return 0;
 
-        $today = Carbon::today();
+        $today  = Carbon::today();
         $tiempo = mb_strtolower($co->tiempo_desc ?? '');
 
         // ------- ÚNICA VEZ -------
@@ -562,16 +702,18 @@ class ObligacionesCumplimientoService
             $key  = 'U:UNICA';
             $tipo = 'UNI';
 
-            // AOC placeholder
-            DB::table('archivos_obligaciones_camaras')->updateOrInsert(
-                [
-                    'id_camara'          => $co->id_camara,
-                    'id_establecimiento' => $co->id_establecimiento,
-                    'id_obligacion'      => $co->id_obligacion,
-                    'periodo_key'        => $key,
-                ],
-                [
-                    'id_entidad'         => $co->id_entidad,
+            // AOC: upsert condicional (NO pisar si ya hay archivo)
+            $keyAttrs = [
+                'id_camara'          => $co->id_camara,
+                'id_establecimiento' => $co->id_establecimiento,
+                'id_entidad'         => $co->id_entidad,
+                'id_obligacion'      => $co->id_obligacion,
+                'periodo_key'        => $key,
+            ];
+
+            $exists = DB::table('archivos_obligaciones_camaras')->where($keyAttrs)->first();
+            if (!$exists) {
+                DB::table('archivos_obligaciones_camaras')->insert($keyAttrs + [
                     'periodo_tipo'       => $tipo,
                     'periodo_inicio'     => $pIni->toDateString(),
                     'periodo_fin'        => $pFin->toDateString(),
@@ -579,11 +721,21 @@ class ObligacionesCumplimientoService
                     'fecha_cumplimiento' => null,
                     'subido_por'         => null,
                     'validado'           => 0,
-                    'estado'             => 1,
+                    'estado'             => 0,
+                    'created_at'         => now(),
                     'updated_at'         => now(),
-                    'created_at'         => DB::raw('COALESCE(created_at,NOW())'),
-                ]
-            );
+                ]);
+            } else {
+                // Solo metadatos; NO tocar archivo si ya existe
+                DB::table('archivos_obligaciones_camaras')
+                    ->where($keyAttrs)
+                    ->update([
+                        'periodo_tipo'   => $tipo,
+                        'periodo_inicio' => $pIni->toDateString(),
+                        'periodo_fin'    => $pFin->toDateString(),
+                        'updated_at'     => now(),
+                    ]);
+            }
 
             // OC espejo
             DB::table('obligaciones_cumplimientos')->updateOrInsert(
@@ -607,17 +759,21 @@ class ObligacionesCumplimientoService
         // ------- CONSECUTIVAS -------
         $expected = $this->expectedPeriodsSinceStart((string)$co->tipo_desc, $co->fecha_inicio, $today);
         $n = 0;
+
         foreach ($expected as [$key, $tipoCode, $ini, $fin]) {
-            // AOC placeholder
-            DB::table('archivos_obligaciones_camaras')->updateOrInsert(
-                [
-                    'id_camara'          => $co->id_camara,
-                    'id_establecimiento' => $co->id_establecimiento,
-                    'id_obligacion'      => $co->id_obligacion,
-                    'periodo_key'        => $key,
-                ],
-                [
-                    'id_entidad'         => $co->id_entidad,
+            $keyAttrs = [
+                'id_camara'          => $co->id_camara,
+                'id_establecimiento' => $co->id_establecimiento,
+                'id_entidad'         => $co->id_entidad,
+                'id_obligacion'      => $co->id_obligacion,
+                'periodo_key'        => $key,
+            ];
+
+            $exists = DB::table('archivos_obligaciones_camaras')->where($keyAttrs)->first();
+
+            if (!$exists) {
+                // Insert placeholder
+                DB::table('archivos_obligaciones_camaras')->insert($keyAttrs + [
                     'periodo_tipo'       => $tipoCode,
                     'periodo_inicio'     => $ini->toDateString(),
                     'periodo_fin'        => $fin->toDateString(),
@@ -625,11 +781,21 @@ class ObligacionesCumplimientoService
                     'fecha_cumplimiento' => null,
                     'subido_por'         => null,
                     'validado'           => 0,
-                    'estado'             => 1,
+                    'estado'             => 0,
+                    'created_at'         => now(),
                     'updated_at'         => now(),
-                    'created_at'         => DB::raw('COALESCE(created_at,NOW())'),
-                ]
-            );
+                ]);
+            } else {
+                // Update metadatos; no tocar archivo si ya hay
+                DB::table('archivos_obligaciones_camaras')
+                    ->where($keyAttrs)
+                    ->update([
+                        'periodo_tipo'   => $tipoCode,
+                        'periodo_inicio' => $ini->toDateString(),
+                        'periodo_fin'    => $fin->toDateString(),
+                        'updated_at'     => now(),
+                    ]);
+            }
 
             // OC espejo
             DB::table('obligaciones_cumplimientos')->updateOrInsert(
@@ -649,20 +815,22 @@ class ObligacionesCumplimientoService
 
             $n++;
         }
+
         return $n;
     }
-    
+
+
 
     public function syncAOCyOCPorCambioFechaInicioCamara(int $coId): int
     {
-        // 1) Primero sincroniza OC con tu método existente
+        // 1) Primero OC
         $insertedOC = $this->syncPorCambioFechaInicio('camara', $coId);
 
         // 2) Trae la asignación para recalcular AOC
         $co = DB::table('camaras_obligaciones as a')
             ->join('obligaciones as o', 'o.id', '=', 'a.id_obligacion')
             ->join('tiempo_presentacion as tp', 'tp.id', '=', 'o.id_tiempo_presentacion')
-            ->join('tipo_presentacion as tpr', 'tpr.id', '=', 'o.id_tipo_presentacion')
+            ->leftJoin('tipo_presentacion as tpr', 'tpr.id', '=', 'o.id_tipo_presentacion')
             ->selectRaw("
             a.id,
             a.id_camara,
@@ -689,24 +857,40 @@ class ObligacionesCumplimientoService
             $pFin = $pIni->copy();
             $key  = 'U:UNICA';
 
-            DB::table('archivos_obligaciones_camaras')->updateOrInsert(
-                [
-                    'id_camara'          => $co->id_camara,
-                    'id_establecimiento' => $co->id_establecimiento,
-                    'id_obligacion'      => $co->id_obligacion,
-                    'periodo_key'        => $key,
-                ],
-                [
-                    'id_entidad'       => $co->id_entidad,
-                    'periodo_tipo'     => 'UNI',
-                    'periodo_inicio'   => $pIni->toDateString(),
-                    'periodo_fin'      => $pFin->toDateString(),
-                    'updated_at'       => now(),
-                    'created_at'       => DB::raw('COALESCE(created_at,NOW())'),
-                ]
-            );
+            $keyAttrs = [
+                'id_camara'          => $co->id_camara,
+                'id_establecimiento' => $co->id_establecimiento,
+                'id_entidad'         => $co->id_entidad,
+                'id_obligacion'      => $co->id_obligacion,
+                'periodo_key'        => $key,
+            ];
 
-            // Borra en AOC los periodos que ya no apliquen (si NO tienen archivo)
+            $exists = DB::table('archivos_obligaciones_camaras')->where($keyAttrs)->first();
+            if (!$exists) {
+                DB::table('archivos_obligaciones_camaras')->insert($keyAttrs + [
+                    'periodo_tipo'   => 'UNI',
+                    'periodo_inicio' => $pIni->toDateString(),
+                    'periodo_fin'    => $pFin->toDateString(),
+                    'ruta_archivo'   => '',
+                    'fecha_cumplimiento' => null,
+                    'subido_por'     => null,
+                    'validado'       => 0,
+                    'estado'         => 0,
+                    'created_at'     => now(),
+                    'updated_at'     => now(),
+                ]);
+            } else {
+                DB::table('archivos_obligaciones_camaras')
+                    ->where($keyAttrs)
+                    ->update([
+                        'periodo_tipo'   => 'UNI',
+                        'periodo_inicio' => $pIni->toDateString(),
+                        'periodo_fin'    => $pFin->toDateString(),
+                        'updated_at'     => now(),
+                    ]);
+            }
+
+            // limpia fuera de rango, solo si no tienen archivo
             DB::table('archivos_obligaciones_camaras')
                 ->where('id_camara', $co->id_camara)
                 ->where('id_establecimiento', $co->id_establecimiento)
@@ -724,30 +908,40 @@ class ObligacionesCumplimientoService
         $expected = $this->expectedPeriodsSinceStart((string)$co->tipo_desc, $co->fecha_inicio, $today);
         $expectedKeys = array_map(fn($x) => $x[0], $expected);
 
-        // existentes AOC
-        $exist = DB::table('archivos_obligaciones_camaras')
-            ->where('id_camara', $co->id_camara)
-            ->where('id_establecimiento', $co->id_establecimiento)
-            ->where('id_obligacion', $co->id_obligacion)
-            ->get()->keyBy('periodo_key');
-
         foreach ($expected as [$key, $tipoCode, $ini, $fin]) {
-            DB::table('archivos_obligaciones_camaras')->updateOrInsert(
-                [
-                    'id_camara'          => $co->id_camara,
-                    'id_establecimiento' => $co->id_establecimiento,
-                    'id_obligacion'      => $co->id_obligacion,
-                    'periodo_key'        => $key,
-                ],
-                [
-                    'id_entidad'     => $co->id_entidad,
+            $keyAttrs = [
+                'id_camara'          => $co->id_camara,
+                'id_establecimiento' => $co->id_establecimiento,
+                'id_entidad'         => $co->id_entidad,
+                'id_obligacion'      => $co->id_obligacion,
+                'periodo_key'        => $key,
+            ];
+
+            $exists = DB::table('archivos_obligaciones_camaras')->where($keyAttrs)->first();
+
+            if (!$exists) {
+                DB::table('archivos_obligaciones_camaras')->insert($keyAttrs + [
                     'periodo_tipo'   => $tipoCode,
                     'periodo_inicio' => $ini->toDateString(),
                     'periodo_fin'    => $fin->toDateString(),
+                    'ruta_archivo'   => '',
+                    'fecha_cumplimiento' => null,
+                    'subido_por'     => null,
+                    'validado'       => 0,
+                    'estado'         => 0,
+                    'created_at'     => now(),
                     'updated_at'     => now(),
-                    'created_at'     => DB::raw('COALESCE(created_at,NOW())'),
-                ]
-            );
+                ]);
+            } else {
+                DB::table('archivos_obligaciones_camaras')
+                    ->where($keyAttrs)
+                    ->update([
+                        'periodo_tipo'   => $tipoCode,
+                        'periodo_inicio' => $ini->toDateString(),
+                        'periodo_fin'    => $fin->toDateString(),
+                        'updated_at'     => now(),
+                    ]);
+            }
         }
 
         // eliminar AOC fuera de rango (solo si no tienen archivo)
@@ -762,5 +956,407 @@ class ObligacionesCumplimientoService
             ->delete();
 
         return $insertedOC;
+    }
+
+
+    // ===========================================
+    // FLUJO PARA SOCIOS
+    // ===========================================
+
+    public function seedAOSyOCDesdeAsignacionSocio(int $soId): int
+    {
+        $so = DB::table('socios_obligaciones as a')
+            ->join('obligaciones as o', 'o.id', '=', 'a.id_obligacion')
+            ->join('tiempo_presentacion as tp', 'tp.id', '=', 'o.id_tiempo_presentacion')
+            ->leftJoin('tipo_presentacion as tpr', 'tpr.id', '=', 'o.id_tipo_presentacion')
+            ->selectRaw("
+            a.id,
+            a.id_socio,
+            a.id_establecimiento,
+            a.id_entidad,
+            a.id_obligacion,
+            a.fecha_inicio,
+            a.fecha_presentacion,
+            tp.descripcion  as tiempo_desc,
+            tpr.descripcion as tipo_desc
+        ")
+            ->where('a.id', $soId)
+            ->where('a.estado', 1)
+            ->first();
+
+        if (!$so) return 0;
+
+        $today  = Carbon::today();
+        $tiempo = mb_strtolower($so->tiempo_desc ?? '');
+
+        // ------- ÚNICA VEZ -------
+        if ($tiempo === 'unica vez' || $tiempo === 'única vez') {
+            $pIni = $so->fecha_presentacion
+                ? Carbon::parse($so->fecha_presentacion)
+                : ($so->fecha_inicio ? Carbon::parse($so->fecha_inicio) : $today->copy());
+            $pFin = $pIni->copy();
+            $key  = 'U:UNICA';
+            $tipo = 'UNI';
+
+            // AOC: upsert condicional (NO pisar si ya hay archivo)
+            $keyAttrs = [
+                'id_socio'           => $so->id_socio,
+                'id_establecimiento' => $so->id_establecimiento,
+                'id_entidad'         => $so->id_entidad,
+                'id_obligacion'      => $so->id_obligacion,
+                'periodo_key'        => $key,
+            ];
+
+            $exists = DB::table('archivos_obligaciones_socios')->where($keyAttrs)->first();
+            if (!$exists) {
+                DB::table('archivos_obligaciones_socios')->insert($keyAttrs + [
+                    'periodo_tipo'       => $tipo,
+                    'periodo_inicio'     => $pIni->toDateString(),
+                    'periodo_fin'        => $pFin->toDateString(),
+                    'ruta_archivo'       => '',
+                    'fecha_cumplimiento' => null,
+                    'subido_por'         => null,
+                    'validado'           => 0,
+                    'estado'             => 0,
+                    'created_at'         => now(),
+                    'updated_at'         => now(),
+                ]);
+            } else {
+                // Solo metadatos; NO tocar archivo si ya existe
+                DB::table('archivos_obligaciones_socios')
+                    ->where($keyAttrs)
+                    ->update([
+                        'periodo_tipo'   => $tipo,
+                        'periodo_inicio' => $pIni->toDateString(),
+                        'periodo_fin'    => $pFin->toDateString(),
+                        'updated_at'     => now(),
+                    ]);
+            }
+
+            // OC espejo
+            DB::table('obligaciones_cumplimientos')->updateOrInsert(
+                ['origen' => 'socio', 'id_asignacion' => $so->id, 'periodo_key' => $key],
+                [
+                    'periodo_tipo'       => $tipo,
+                    'periodo_inicio'     => $pIni->toDateString(),
+                    'periodo_fin'        => $pFin->toDateString(),
+                    'evidencia_path'     => null,
+                    'fuente'             => null,
+                    'fecha_cumplimiento' => null,
+                    'estado_calc'        => $today->gt($pFin) ? 'vencida' : 'al_dia',
+                    'updated_at'         => now(),
+                    'created_at'         => DB::raw('COALESCE(created_at,NOW())'),
+                ]
+            );
+
+            return 1;
+        }
+
+        // ------- CONSECUTIVAS -------
+        $expected = $this->expectedPeriodsSinceStart((string)$so->tipo_desc, $so->fecha_inicio, $today);
+        $n = 0;
+
+        foreach ($expected as [$key, $tipoCode, $ini, $fin]) {
+            $keyAttrs = [
+                'id_socio'           => $so->id_socio,
+                'id_establecimiento' => $so->id_establecimiento,
+                'id_entidad'         => $so->id_entidad,
+                'id_obligacion'      => $so->id_obligacion,
+                'periodo_key'        => $key,
+            ];
+
+            $exists = DB::table('archivos_obligaciones_socios')->where($keyAttrs)->first();
+
+            if (!$exists) {
+                // Insert placeholder
+                DB::table('archivos_obligaciones_socios')->insert($keyAttrs + [
+                    'periodo_tipo'       => $tipoCode,
+                    'periodo_inicio'     => $ini->toDateString(),
+                    'periodo_fin'        => $fin->toDateString(),
+                    'ruta_archivo'       => '',
+                    'fecha_cumplimiento' => null,
+                    'subido_por'         => null,
+                    'validado'           => 0,
+                    'estado'             => 0,
+                    'created_at'         => now(),
+                    'updated_at'         => now(),
+                ]);
+            } else {
+                // Update metadatos; no tocar archivo si ya hay
+                DB::table('archivos_obligaciones_socios')
+                    ->where($keyAttrs)
+                    ->update([
+                        'periodo_tipo'   => $tipoCode,
+                        'periodo_inicio' => $ini->toDateString(),
+                        'periodo_fin'    => $fin->toDateString(),
+                        'updated_at'     => now(),
+                    ]);
+            }
+
+            // OC espejo
+            DB::table('obligaciones_cumplimientos')->updateOrInsert(
+                ['origen' => 'socio', 'id_asignacion' => $so->id, 'periodo_key' => $key],
+                [
+                    'periodo_tipo'       => $tipoCode,
+                    'periodo_inicio'     => $ini->toDateString(),
+                    'periodo_fin'        => $fin->toDateString(),
+                    'evidencia_path'     => null,
+                    'fuente'             => null,
+                    'fecha_cumplimiento' => null,
+                    'estado_calc'        => now()->gt($fin) ? 'vencida' : 'al_dia',
+                    'updated_at'         => now(),
+                    'created_at'         => DB::raw('COALESCE(created_at,NOW())'),
+                ]
+            );
+
+            $n++;
+        }
+
+        return $n;
+    }
+
+    public function syncAOSyOCPorCambioFechaInicioSocio(int $soId): int
+    {
+        // 1) Primero OC (recalcula por cambio de fechas)
+        $insertedOC = $this->syncPorCambioFechaInicio('socio', $soId);
+
+        // 2) Trae la asignación para recalcular AOS
+        $so = DB::table('socios_obligaciones as a')
+            ->join('obligaciones as o', 'o.id', '=', 'a.id_obligacion')
+            ->join('tiempo_presentacion as tp', 'tp.id', '=', 'o.id_tiempo_presentacion')
+            ->leftJoin('tipo_presentacion as tpr', 'tpr.id', '=', 'o.id_tipo_presentacion')
+            ->selectRaw("
+            a.id,
+            a.id_socio,
+            a.id_establecimiento,
+            a.id_entidad,
+            a.id_obligacion,
+            a.fecha_inicio,
+            a.fecha_presentacion,
+            tp.descripcion  as tiempo_desc,
+            tpr.descripcion as tipo_desc
+        ")
+            ->where('a.id', $soId)->first();
+
+        if (!$so) return $insertedOC;
+
+        $tiempo = mb_strtolower($so->tiempo_desc ?? '');
+        $today  = Carbon::today();
+
+        // ---- ÚNICA VEZ ----
+        if ($tiempo === 'unica vez' || $tiempo === 'única vez') {
+            $pIni = $so->fecha_presentacion
+                ? Carbon::parse($so->fecha_presentacion)
+                : ($so->fecha_inicio ? Carbon::parse($so->fecha_inicio) : $today->copy());
+            $pFin = $pIni->copy();
+            $key  = 'U:UNICA';
+
+            // ✅ NUEVO: asegurar que OC refleje la nueva fecha del período U:UNICA
+            DB::table('obligaciones_cumplimientos')->updateOrInsert(
+                [
+                    'origen'        => 'socio',
+                    'id_asignacion' => $so->id,
+                    'periodo_key'   => $key,
+                ],
+                [
+                    'periodo_tipo'   => 'UNI',
+                    'periodo_inicio' => $pIni->toDateString(),
+                    'periodo_fin'    => $pFin->toDateString(),
+                    // Si manejas estado_calc u otros campos derivados, actualízalos aquí también.
+                    'updated_at'     => now(),
+                    'created_at'     => now(), // solo aplica si inserta
+                ]
+            );
+
+            $keyAttrs = [
+                'id_socio'           => $so->id_socio,
+                'id_establecimiento' => $so->id_establecimiento,
+                'id_entidad'         => $so->id_entidad,
+                'id_obligacion'      => $so->id_obligacion,
+                'periodo_key'        => $key,
+            ];
+
+            $exists = DB::table('archivos_obligaciones_socios')->where($keyAttrs)->first();
+            if (!$exists) {
+                DB::table('archivos_obligaciones_socios')->insert($keyAttrs + [
+                    'periodo_tipo'       => 'UNI',
+                    'periodo_inicio'     => $pIni->toDateString(),
+                    'periodo_fin'        => $pFin->toDateString(),
+                    'ruta_archivo'       => '',
+                    'fecha_cumplimiento' => null,
+                    'subido_por'         => null,
+                    'validado'           => 0,
+                    'estado'             => 0,
+                    'created_at'         => now(),
+                    'updated_at'         => now(),
+                ]);
+            } else {
+                DB::table('archivos_obligaciones_socios')
+                    ->where($keyAttrs)
+                    ->update([
+                        'periodo_tipo'   => 'UNI',
+                        'periodo_inicio' => $pIni->toDateString(),
+                        'periodo_fin'    => $pFin->toDateString(),
+                        'updated_at'     => now(),
+                    ]);
+            }
+
+            // limpiar fuera de rango, solo si no tienen archivo (filtrando por ENTIDAD también)
+            DB::table('archivos_obligaciones_socios')
+                ->where('id_socio', $so->id_socio)
+                ->where('id_establecimiento', $so->id_establecimiento)
+                ->where('id_entidad', $so->id_entidad)
+                ->where('id_obligacion', $so->id_obligacion)
+                ->where('periodo_key', '<>', $key)
+                ->where(function ($w) {
+                    $w->whereNull('ruta_archivo')->orWhere('ruta_archivo', '');
+                })
+                ->delete();
+
+            return $insertedOC;
+        }
+
+        // ---- CONSECUTIVAS ----
+        $expected = $this->expectedPeriodsSinceStart((string)$so->tipo_desc, $so->fecha_inicio, $today);
+        $expectedKeys = array_map(fn($x) => $x[0], $expected);
+
+        foreach ($expected as [$key, $tipoCode, $ini, $fin]) {
+            $keyAttrs = [
+                'id_socio'           => $so->id_socio,
+                'id_establecimiento' => $so->id_establecimiento,
+                'id_entidad'         => $so->id_entidad,
+                'id_obligacion'      => $so->id_obligacion,
+                'periodo_key'        => $key,
+            ];
+
+            $exists = DB::table('archivos_obligaciones_socios')->where($keyAttrs)->first();
+
+            if (!$exists) {
+                DB::table('archivos_obligaciones_socios')->insert($keyAttrs + [
+                    'periodo_tipo'       => $tipoCode,
+                    'periodo_inicio'     => $ini->toDateString(),
+                    'periodo_fin'        => $fin->toDateString(),
+                    'ruta_archivo'       => '',
+                    'fecha_cumplimiento' => null,
+                    'subido_por'         => null,
+                    'validado'           => 0,
+                    'estado'             => 0,
+                    'created_at'         => now(),
+                    'updated_at'         => now(),
+                ]);
+            } else {
+                DB::table('archivos_obligaciones_socios')
+                    ->where($keyAttrs)
+                    ->update([
+                        'periodo_tipo'   => $tipoCode,
+                        'periodo_inicio' => $ini->toDateString(),
+                        'periodo_fin'    => $fin->toDateString(),
+                        'updated_at'     => now(),
+                    ]);
+            }
+        }
+
+        // eliminar AOS fuera de rango (solo si no tienen archivo) — incluir ENTIDAD
+        DB::table('archivos_obligaciones_socios')
+            ->where('id_socio', $so->id_socio)
+            ->where('id_establecimiento', $so->id_establecimiento)
+            ->where('id_entidad', $so->id_entidad)
+            ->where('id_obligacion', $so->id_obligacion)
+            ->whereNotIn('periodo_key', $expectedKeys)
+            ->where(function ($w) {
+                $w->whereNull('ruta_archivo')->orWhere('ruta_archivo', '');
+            })
+            ->delete();
+
+        return $insertedOC;
+    }
+
+
+
+    public function alimentarDesdeArchivoSocioPorPeriodoKey(
+        int $idSocio,
+        int $idEstablecimiento,
+        int $idEntidad,
+        int $idObligacion,
+        string $periodoKey,
+        ?string $rutaArchivo = null,
+        ?Carbon $uploadedAt = null
+    ): bool {
+        // Asignación activa
+        $meta = $this->getMetaSocio($idSocio, $idEstablecimiento, $idEntidad, $idObligacion);
+        if (!$meta) return false;
+
+        $asignId   = (int)$meta['asign_id'];
+        $uploadedAt = $uploadedAt ?: Carbon::now();
+
+        // Intentar tomar tipo/ini/fin desde OC (ya sembrado por seed/sync)
+        $oc = DB::table('obligaciones_cumplimientos')
+            ->where('origen', 'socio')
+            ->where('id_asignacion', $asignId)
+            ->where('periodo_key', $periodoKey)
+            ->select('periodo_tipo', 'periodo_inicio', 'periodo_fin')
+            ->first();
+
+        if ($oc) {
+            $tipo = (string)$oc->periodo_tipo;
+            $pIni = Carbon::parse($oc->periodo_inicio);
+            $pFin = Carbon::parse($oc->periodo_fin);
+        } else {
+            // Fallback si alguien no sincronizó antes
+            [$tipo, $pIni, $pFin] = $this->parsePeriodoKey($periodoKey) ?? [null, null, null];
+            if (!$tipo || !$pIni || !$pFin) return false;
+        }
+
+        $this->registrarCumplimiento(
+            'socio',
+            $asignId,
+            $periodoKey,
+            $tipo,
+            $pIni,
+            $pFin,
+            $uploadedAt,
+            $rutaArchivo,
+            'archivo_socio'
+        );
+
+        return true;
+    }
+
+    public function anularArchivoSocioPorPeriodoKey(
+        int $idSocio,
+        int $idEstablecimiento,
+        int $idEntidad,
+        int $idObligacion,
+        string $periodoKey
+    ): bool {
+        $meta = $this->getMetaSocio($idSocio, $idEstablecimiento, $idEntidad, $idObligacion);
+        if (!$meta) return false;
+
+        $asignId = (int)$meta['asign_id'];
+
+        $row = DB::table('obligaciones_cumplimientos')
+            ->where('origen', 'socio')
+            ->where('id_asignacion', $asignId)
+            ->where('periodo_key', $periodoKey)
+            ->select('periodo_fin')
+            ->first();
+
+        if (!$row) return false;
+
+        $fin = Carbon::parse($row->periodo_fin);
+
+        DB::table('obligaciones_cumplimientos')
+            ->where('origen', 'socio')
+            ->where('id_asignacion', $asignId)
+            ->where('periodo_key', $periodoKey)
+            ->update([
+                'evidencia_path'     => null,
+                'fecha_cumplimiento' => null,
+                'fuente'             => null,
+                'estado_calc'        => Carbon::today()->gt($fin) ? 'vencida' : 'al_dia',
+                'updated_at'         => now(),
+            ]);
+
+        return true;
     }
 }
