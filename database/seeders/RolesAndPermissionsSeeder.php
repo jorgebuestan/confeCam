@@ -67,6 +67,11 @@ class RolesAndPermissionsSeeder extends Seeder
                     'Categorias' => ['Ver', 'Crear', 'Editar', 'Eliminar'],
                     'Banners' => ['Ver', 'Crear', 'Editar', 'Eliminar'],
                 ],
+                'Parámetros' => [
+                    'Modulo' => ['Ver'],
+                    'Cargos' => ['Ver', 'Crear', 'Editar', 'Eliminar'],
+                    'TipoInstituciones' => ['Ver', 'Crear', 'Editar', 'Eliminar'],
+                ],
             ];
 
             // 3) Crear permisos a partir del mapa
@@ -225,6 +230,18 @@ class RolesAndPermissionsSeeder extends Seeder
                 'Aplicación - Banners - Crear',
                 'Aplicación - Banners - Editar',
                 'Aplicación - Banners - Eliminar',
+
+                // Parámetros
+                'Parámetros - Modulo - Ver',
+                'Parámetros - Cargos - Ver',
+                'Parámetros - Cargos - Crear',
+                'Parámetros - Cargos - Editar',
+                'Parámetros - Cargos - Eliminar',
+                'Parámetros - TipoInstituciones - Ver',
+                'Parámetros - TipoInstituciones - Crear',
+                'Parámetros - TipoInstituciones - Editar',
+                'Parámetros - TipoInstituciones - Eliminar',
+
             ];
             $administrador->syncPermissions($adminAllows);
 

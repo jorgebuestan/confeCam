@@ -12,7 +12,9 @@ return new class extends Migration
     public function up(): void
     {
         Schema::table('model_has_roles', function (Blueprint $t) {
+            if (!Schema::hasColumn('model_has_roles', 'camara_id')) {
             $t->unsignedBigInteger('camara_id')->nullable()->after('role_id');
+        }
         });
 
         Schema::table('model_has_permissions', function (Blueprint $t) {

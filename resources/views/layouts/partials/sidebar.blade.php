@@ -65,6 +65,10 @@
                                 <li><a href="{{ route('admin.maestro_camaras') }}" class="block text-gray-300 hover:text-white">
                                         🛠️ Mantenimiento de Cámaras</a></li>
                             @endcan
+                            @can('Camaras - Mantenimientos - Ver')
+                                <li><a href="{{ route('admin.maestro_camaras') }}" class="block text-gray-300 hover:text-white">
+                                        ✍️ Mantenimiento de Directivas</a></li>
+                            @endcan
                             @can('Camaras - Obligaciones - Ver')
                                 <li><a href="{{ route('admin.obligaciones_establecimientos') }}"
                                         class="block text-gray-300 hover:text-white">
@@ -216,6 +220,28 @@
                 </li>
             @endcan
 
+            @can('Parámetros - Modulo - Ver')
+                <li>
+                    <details class="group">
+                        <summary
+                            class="flex items-center justify-between text-white hover:bg-gray-700 p-2 rounded-md cursor-pointer">
+                            <span class="flex items-center gap-3">
+                                <i class="fa fa-folder" style="color:rgb(81, 200, 255);"></i>
+                                <span>Parámetros</span>
+                            </span>
+                            <i class="fas fa-chevron-down group-open:rotate-180 transition-transform"></i>
+                        </summary>
+                        <ul class="ml-4 mt-2 space-y-2">
+                            
+                                <li><a href="{{ route('admin.parametros_cargos') }}"
+                                        class="block text-gray-300 hover:text-white"><i class="fa fa-user" style="color:rgb(81, 200, 255); margin-right: 0.5rem;"></i> Cargos</a>
+                                </li>
+                                <li><a href="{{ route('admin.parametros_tipos_institucion') }}"
+                                        class="block text-gray-300 hover:text-white"><i class="fa fa-school" style="color:rgb(81, 200, 255); margin-right: 0.5rem;"></i> Tipo de Instituciones</a>
+                                </li>
+
+                        </ul>
+            @endcan
         </ul>
     </nav>
 </aside>
