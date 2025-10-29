@@ -1,6 +1,6 @@
 <div class="container">
     <form enctype="multipart/form-data" class="modal fade" id="ModalModificarCamara" tabindex="-1"
-        aria-labelledby="ModalModificarCamaraLabel" aria-hidden="true">
+        aria-labelledby="ModalModificarCamaraLabel" aria-hidden="true" autocomplete="off">
         @csrf
         <div class="modal-dialog modal-xl">
             <div class="modal-content">
@@ -42,6 +42,17 @@
                                             </div>
                                             <div class="row mb-2">
                                                 <div class="col-md-4 gap-1">
+                                                    <label>Fecha de Registro</label>
+                                                    <input type="text" class="form-control"
+                                                        id="fecha_registro_camara_mod" readonly>
+                                                </div>
+                                                <div class="col-md-4 gap-1">
+                                                    <label>Tipo de Institución</label>
+                                                    <input type="text" class="form-control"
+                                                        name="tipo_institucion_mod" id="tipo_institucion_mod"
+                                                        placeholder="Ej. Cámara Provincial">
+                                                </div>
+                                                <div class="col-md-4 gap-1">
                                                     <label>Fecha de Inscripción/Afiliación</label>
                                                     <input type="text" data-plugin-datepicker class="form-control"
                                                         name="fecha_ingreso_mod" id="fecha_ingreso_mod"
@@ -66,7 +77,7 @@
                                                     <label>Fecha de Constitución</label>
                                                     <input type="text" data-plugin-datepicker class="form-control"
                                                         name="fecha_constitucion_mod" id="fecha_constitucion_mod"
-                                                        placeholder="Fecha de Constitución">
+                                                        autocomplete="off" placeholder="Fecha de Constitución" required>
                                                     <div id="error-fecha-constitucion-mod"
                                                         style="color: red; display: none;">La fecha de constitución
                                                         debe ser menor a la fecha de registro.</div>
@@ -78,6 +89,42 @@
                                                     <input type="text" class="form-control"
                                                         name="anios_creacion_mod" id="anios_creacion_mod"
                                                         placeholder="Años de Creación" disabled>
+                                                </div>
+                                                <div class="col-md-4 gap-1">
+                                                    <label>Número de Resolución o Acuerdo</label>
+                                                    <input type="text" class="form-control"
+                                                        name="numero_resolucion_acuerdo_mod"
+                                                        id="numero_resolucion_acuerdo_mod"
+                                                        autocomplete="off" maxlength="25" required
+                                                        placeholder="Numero de Resolución o Acuerdo">
+                                                </div>
+                                                <div class="col-md-4 gap-1">
+                                                    <label>Ministerio que emitió la Resolución</label>
+                                                    @php
+                                                        $oldMinisterioMod = old('ministerio_emisor_resolucion_mod');
+                                                        if ($oldMinisterioMod && !is_numeric($oldMinisterioMod)) {
+                                                            $matchedId = collect($ministerios)->search(function ($nombre) use ($oldMinisterioMod) {
+                                                                return $nombre === mb_strtoupper($oldMinisterioMod);
+                                                            });
+                                                            $oldMinisterioMod = $matchedId === false ? null : $matchedId;
+                                                        }
+                                                    @endphp
+                                                    <select class="form-select"
+                                                        name="ministerio_emisor_resolucion_mod"
+                                                        id="ministerio_emisor_resolucion_mod" required>
+                                                        <option value="" disabled
+                                                            {{ $oldMinisterioMod ? '' : 'selected' }}>Selecciona una entidad
+                                                        </option>
+                                                        @forelse ($ministerios as $id => $ministerio)
+                                                            <option value="{{ $id }}"
+                                                                {{ (string) $oldMinisterioMod === (string) $id ? 'selected' : '' }}>
+                                                                {{ $ministerio }}
+                                                            </option>
+                                                        @empty
+                                                            <option value="" disabled>No hay entidades disponibles
+                                                            </option>
+                                                        @endforelse
+                                                    </select>
                                                 </div>
                                             </div>
                                             <div class="row my-2 mt-4">

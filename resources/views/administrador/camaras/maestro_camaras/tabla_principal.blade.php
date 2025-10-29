@@ -49,7 +49,7 @@
                             @if ($canSeeAllLocal)
                                 {{-- Selector de Cámara (solo Super/Ver Todas) --}}
                                 <div class="col-12 col-sm-6 col-md-4 col-lg-3">
-                                    <label for="id_camara" class="form-label mb-1">Cámara</label>
+                                    <label for="id_camara" class="form-label mb-1">Tipo de Institución</label>
                                     <select id="id_camara" name="id_camara" class="form-select">
                                         <option value="0" @selected((int) $selectedCamaraId === 0)>Todas</option>
                                         @foreach ($camarasSelect ?? [] as $id => $label)

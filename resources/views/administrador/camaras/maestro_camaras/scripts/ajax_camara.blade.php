@@ -1035,10 +1035,67 @@
 
                     // Cargar datos en campos
                     $('#camara_id').val(response.id);
+                    (function() {
+                        const raw = response.created_at || '';
+                        let formatted = '';
+                        if (raw) {
+                            const dt = new Date(raw);
+                            if (!Number.isNaN(dt.getTime())) {
+                                const dia = String(dt.getDate()).padStart(2, '0');
+                                const mes = String(dt.getMonth() + 1).padStart(2, '0');
+                                const año = dt.getFullYear();
+                                const hora = String(dt.getHours()).padStart(2, '0');
+                                const minuto = String(dt.getMinutes()).padStart(2, '0');
+                                formatted = `${dia}/${mes}/${año} ${hora}:${minuto}`;
+                            }
+                        }
+                        $('#fecha_registro_camara_mod').val(formatted);
+                    })();
                     $('#fecha_ingreso_mod').val(response.fecha_ingreso.split('-').reverse()
                         .join('/'));
                     $('#ruc_mod').val(response.ruc);
                     $('#razon_social_mod').val(response.razon_social);
+                    $('#tipo_institucion_mod').val(response.tipo_institucion || '');
+                    $('#numero_resolucion_acuerdo_mod').val(response.numero_resolucion_acuerdo || '');
+                    (function() {
+                        const ministerioNombre = (response.ministerio_emisor_resolucion || '').toString().trim();
+                        const ministerioId = response.ministerio_emisor_resolucion_id || '';
+                        const $select = $('#ministerio_emisor_resolucion_mod');
+                        const api = $select.data('msApi');
+
+                        if (ministerioId && $select.find(`option[value="${CSS.escape(ministerioId)}"]`).length) {
+                            $select.val(String(ministerioId)).trigger('change');
+                            if (api && typeof api.rebuild === 'function') {
+                                api.rebuild();
+                            }
+                            return;
+                        }
+
+                        if (ministerioNombre) {
+                            const ministerioUpper = ministerioNombre.toUpperCase();
+                            const matchOption = $select.find('option').filter(function() {
+                                return $(this).text().trim().toUpperCase() === ministerioUpper;
+                            }).first();
+                            let selectedValue = '';
+                            if (matchOption.length) {
+                                selectedValue = matchOption.val();
+                            } else {
+                                selectedValue = `__dyn_${Date.now()}`;
+                                $select.append(
+                                    `<option value="${selectedValue}">${ministerioNombre}</option>`
+                                );
+                            }
+                            $select.val(selectedValue).trigger('change');
+                            if (api && typeof api.rebuild === 'function') {
+                                api.rebuild();
+                            }
+                        } else {
+                            $select.val('').trigger('change');
+                            if (api && typeof api.rebuild === 'function') {
+                                api.rebuild();
+                            }
+                        }
+                    })();
                     $('#cedula_representante_legal_mod').val(response
                         .cedula_representante_legal);
                     $('#representante_legal_mod').val(response.representante_legal);

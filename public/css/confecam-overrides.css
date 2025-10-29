@@ -281,7 +281,7 @@ html:not(.sidebar-left-collapsed) #sidebar-left details[open] > ul > li + li{
 .ms-option.checked::before{ content:"✓"; color:#16a34a; font-weight:700; }
 
 /* Oculta el select nativo pero mantiene el envío */
-select[multiple].ms-hidden{
+.ms-hidden{
   position:absolute !important; left:-99999px !important; width:1px !important; height:1px !important;
   opacity:0 !important; pointer-events:none !important;
 }
