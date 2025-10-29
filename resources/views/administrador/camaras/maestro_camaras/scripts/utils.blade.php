@@ -118,11 +118,36 @@
         if (logoDropzoneCreate) {
             logoDropzoneCreate.reset();
         }
+        const $ministerio = $('#ministerio_emisor_resolucion');
+        if ($ministerio.length) {
+            $ministerio.val('').trigger('change');
+            const api = $ministerio.data('msApi');
+            if (api && typeof api.rebuild === 'function') {
+                api.rebuild();
+            }
+        }
+    }).on('shown.bs.modal', function() {
+        const now = new Date();
+        const dia = String(now.getDate()).padStart(2, '0');
+        const mes = String(now.getMonth() + 1).padStart(2, '0');
+        const anio = now.getFullYear();
+        const hora = String(now.getHours()).padStart(2, '0');
+        const minuto = String(now.getMinutes()).padStart(2, '0');
+        $('#fecha_registro_camara').val(`${dia}/${mes}/${anio} ${hora}:${minuto}`);
     });
 
     $('#ModalModificarCamara').on('hidden.bs.modal', function() {
         if (logoDropzoneEdit) {
             logoDropzoneEdit.reset();
+        }
+        $('#fecha_registro_camara_mod').val('');
+        const $ministerioMod = $('#ministerio_emisor_resolucion_mod');
+        if ($ministerioMod.length) {
+            $ministerioMod.val('').trigger('change');
+            const api = $ministerioMod.data('msApi');
+            if (api && typeof api.rebuild === 'function') {
+                api.rebuild();
+            }
         }
     });
 
@@ -659,8 +684,10 @@
             function wireConfecamSelect(selectId, placeholder, opts = {}) {
                 const settings = {
                     closeOnSelect: true,
+                    single: false,
                     ...opts
                 };
+                const isSingle = Boolean(settings.single);
 
                 const $sel = $('#' + selectId);
                 if (!$sel.length || $sel.data('ms-wired')) {
@@ -671,6 +698,9 @@
                 $sel.addClass('ms-hidden');
 
                 const $wrap = $('<div class="ms"></div>');
+                if (isSingle) {
+                    $wrap.addClass('ms-single');
+                }
                 const $control = $(`
       <div class="ms-control" tabindex="0" role="combobox" aria-haspopup="listbox" aria-expanded="false">
         <input class="ms-input" type="text" placeholder="${placeholder || 'Buscar…'}" aria-label="Buscar">
@@ -680,6 +710,14 @@
 
                 $sel.after($wrap.append($control, $drop));
                 const $input = $control.find('.ms-input');
+
+                function syncInputWithSelection() {
+                    if (!isSingle) return;
+                    const selectedOption = $sel.find('option:selected').first();
+                    const text = selectedOption.length ? (selectedOption.text() || '').trim() : '';
+                    $input.val(text);
+                    $control.toggleClass('ms-has-value', text.length > 0);
+                }
 
                 function renderDropdown() {
                     const html = $sel.find('option').map(function() {
@@ -699,6 +737,10 @@
           <div class="ms-option ms-empty" data-value="">
             <span>Sin opciones disponibles</span>
           </div>`);
+
+                    if (isSingle) {
+                        syncInputWithSelection();
+                    }
                 }
 
                 function syncChecksFromSelect() {
@@ -724,14 +766,22 @@
                 function open() {
                     $drop.addClass('show');
                     $control.attr('aria-expanded', 'true');
+                    if (isSingle) {
+                        $input.val('');
+                        filter('');
+                    }
                     $input.trigger('focus');
                 }
 
                 function close() {
                     $drop.removeClass('show');
                     $control.attr('aria-expanded', 'false');
-                    $input.val('');
-                    filter('');
+                    if (isSingle) {
+                        syncInputWithSelection();
+                    } else {
+                        $input.val('');
+                        filter('');
+                    }
                 }
 
                 function rebuild() {
@@ -747,10 +797,14 @@
                     } else {
                         close();
                     }
+                    if (isSingle && !wasOpen) {
+                        syncInputWithSelection();
+                    }
                 }
 
                 renderDropdown();
                 syncChecksFromSelect();
+                syncInputWithSelection();
 
                 $sel.data('msApi', {
                     rebuild,
@@ -776,6 +830,11 @@
                 $input.on('input', function() {
                     filter($(this).val());
                 });
+                if (isSingle) {
+                    $input.on('focus', function() {
+                        this.select();
+                    });
+                }
 
                 $drop.on('click', '.ms-option', function() {
                     if ($(this).hasClass('ms-empty')) {
@@ -784,6 +843,36 @@
                     const val = $(this).data('value') + '';
                     const opt = $sel.find(`option[value="${CSS.escape(val)}"]`)[0];
                     if (!opt) {
+                        return;
+                    }
+
+                    if (isSingle) {
+                        if (opt.disabled) {
+                            return;
+                        }
+
+                        $sel.val(val);
+                        $sel.find('option').each(function() {
+                            this.selected = this.value === val;
+                        });
+                        $drop.children('.ms-option').removeClass('checked');
+                        $(this).addClass('checked');
+
+                        $sel.trigger({
+                            type: 'select2:select',
+                            params: {
+                                data: {
+                                    id: val,
+                                    text: opt.text
+                                }
+                            }
+                        });
+
+                        $sel.trigger('change');
+
+                        if (settings.closeOnSelect) {
+                            close();
+                        }
                         return;
                     }
 
@@ -809,6 +898,9 @@
                 });
 
                 $sel.on('change', syncChecksFromSelect);
+                if (isSingle) {
+                    $sel.on('change', syncInputWithSelection);
+                }
             }
 
             function initMultiSelects() {
@@ -820,6 +912,14 @@
                 });
                 wireConfecamSelect('actividad_economica_est', 'Busca actividades…', {
                     closeOnSelect: false
+                });
+                wireConfecamSelect('ministerio_emisor_resolucion', 'Busca ministerio…', {
+                    closeOnSelect: true,
+                    single: true
+                });
+                wireConfecamSelect('ministerio_emisor_resolucion_mod', 'Busca ministerio…', {
+                    closeOnSelect: true,
+                    single: true
                 });
             }
 

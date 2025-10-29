@@ -27,6 +27,8 @@ use Illuminate\Validation\ValidationException;
 use Spatie\Permission\Models\Role;
 use Spatie\Permission\PermissionRegistrar;
 use Illuminate\Support\Facades\File;
+use App\Models\Entidad;
+use Illuminate\Validation\Rule;
 
 class CamaraController extends Controller
 {
@@ -58,6 +60,10 @@ class CamaraController extends Controller
         }
 
         $actividadesEconomicas = ActividadEconomica::pluck('descripcion', 'id');
+        $ministerios = Entidad::where('estado', 1)
+            ->whereRaw("UPPER(entidad) LIKE 'MINISTERIO%'")
+            ->orderBy('entidad', 'asc')
+            ->pluck('entidad', 'id');
 
         // Para el modal de creación
         $tiposDocumento = TipoDocumento::orderBy('descripcion')->get(['id', 'descripcion']);
@@ -78,6 +84,7 @@ class CamaraController extends Controller
             'parroquias',
             'actividadesEconomicas',
             'tiposDocumento',
+            'ministerios',
             'camarasSelect',
             'selectedCamaraId',
             'canSeeAll'
@@ -287,6 +294,13 @@ class CamaraController extends Controller
             'fecha_ingreso'               => ['required', 'date_format:d/m/Y'],
             'ruc'                         => ['required', 'string', 'max:13', 'unique:camaras,ruc'],
             'razon_social'                => ['required', 'string', 'max:255'],
+            'tipo_institucion'            => ['nullable', 'string', 'max:150'],
+            'numero_resolucion_acuerdo'   => ['required', 'string', 'max:25', 'regex:/^[A-Za-z0-9-]+$/'],
+            'ministerio_emisor_resolucion' => [
+                'required',
+                'integer',
+                Rule::exists('entidades', 'id')->where('estado', 1)
+            ],
             'cedula_representante_legal'  => ['required', 'regex:/^\d{10}$/'],
             'representante_legal'         => ['required', 'string', 'max:255'],
             'telefono_representante_legal' => ['nullable', 'string', 'max:50'],
@@ -336,12 +350,24 @@ class CamaraController extends Controller
                 );
             }
 
+            $ministerioEntidad = Entidad::where('estado', 1)
+                ->whereKey((int) $request->input('ministerio_emisor_resolucion'))
+                ->first();
+            if (!$ministerioEntidad) {
+                throw ValidationException::withMessages([
+                    'ministerio_emisor_resolucion' => 'La entidad seleccionada no es válida.'
+                ]);
+            }
+
             // Crear Cámara
             $camara = Camara::create([
                 'logo'                          => $rutaLogo,
                 'fecha_ingreso'                 => $fechaIngreso,
                 'ruc'                           => strtoupper($request->input('ruc')),
                 'razon_social'                  => strtoupper($request->input('razon_social')),
+                'tipo_institucion'              => $request->filled('tipo_institucion') ? strtoupper($request->input('tipo_institucion')) : null,
+                'numero_resolucion_acuerdo'     => strtoupper($request->input('numero_resolucion_acuerdo')),
+                'ministerio_emisor_resolucion'  => mb_strtoupper($ministerioEntidad->entidad),
                 'cedula_representante_legal'   => strtoupper($request->input('cedula_representante_legal')),
                 'representante_legal'          => strtoupper($request->input('representante_legal')),
                 'telefono_representante_legal' => strtoupper($request->input('telefono_representante_legal')),
@@ -579,6 +605,10 @@ class CamaraController extends Controller
 
         $camaraArray = array_merge($camaraArray, $logCamara);
 
+        $camaraArray['ministerio_emisor_resolucion_id'] = Entidad::where('estado', 1)
+            ->whereRaw('UPPER(entidad) = ?', [mb_strtoupper($camara->ministerio_emisor_resolucion ?? '')])
+            ->value('id');
+
         // ===== KPIs de establecimientos (1 query; respeta estados 1/2; ignora 0) =====
         $kpis = Establecimiento::query()
             ->where('id_camara', $id)
@@ -620,6 +650,13 @@ class CamaraController extends Controller
                 'fecha_ingreso_mod'                => ['required', 'date_format:d/m/Y'],
                 'ruc_mod'                          => ['required', 'string', 'max:13', "unique:camaras,ruc,{$camara->id}"],
                 'razon_social_mod'                 => ['required', 'string', 'max:255'],
+                'tipo_institucion_mod'             => ['nullable', 'string', 'max:150'],
+                'numero_resolucion_acuerdo_mod'    => ['required', 'string', 'max:25', 'regex:/^[A-Za-z0-9-]+$/'],
+                'ministerio_emisor_resolucion_mod' => [
+                    'required',
+                    'integer',
+                    Rule::exists('entidades', 'id')->where('estado', 1)
+                ],
                 'cedula_representante_legal_mod'   => ['required', 'regex:/^\d{10}$/'],
                 'representante_legal_mod'          => ['required', 'string', 'max:255'],
                 'telefono_representante_legal_mod' => ['nullable', 'string', 'max:50'],
@@ -671,12 +708,24 @@ class CamaraController extends Controller
                 );
             }
 
+            $ministerioEntidad = Entidad::where('estado', 1)
+                ->whereKey((int) $request->input('ministerio_emisor_resolucion_mod'))
+                ->first();
+            if (!$ministerioEntidad) {
+                throw ValidationException::withMessages([
+                    'ministerio_emisor_resolucion_mod' => 'La entidad seleccionada no es válida.'
+                ]);
+            }
+
             // 5) Update Cámara
             $camara->update([
                 'logo'                         => $rutaLogo,
                 'fecha_ingreso'                => $fechaIngreso,
                 'ruc'                          => $newRuc,
                 'razon_social'                 => strtoupper($request->input('razon_social_mod')),
+                'tipo_institucion'             => $request->filled('tipo_institucion_mod') ? strtoupper($request->input('tipo_institucion_mod')) : null,
+                'numero_resolucion_acuerdo'    => strtoupper($request->input('numero_resolucion_acuerdo_mod')),
+                'ministerio_emisor_resolucion' => mb_strtoupper($ministerioEntidad->entidad),
                 'cedula_representante_legal'   => strtoupper($request->input('cedula_representante_legal_mod')),
                 'representante_legal'          => strtoupper($request->input('representante_legal_mod')),
                 'telefono_representante_legal' => strtoupper($request->input('telefono_representante_legal_mod')),
