@@ -32,7 +32,8 @@ use App\Http\Controllers\SolicitudSocioArchivoController;
 use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\ObligacionesLegalesController;
 use App\Http\Controllers\AplicacionController;
-
+use App\Http\Controllers\ParametrosController;
+use App\Http\Controllers\TipoInstitucionController;
 
 
 /*
@@ -766,6 +767,24 @@ Route::middleware(['auth', SetCurrentCamaraContext::class])->group(function () {
     Route::patch('/administrador/aplicacion/categorias/{categoria}/estado', [AplicacionController::class, 'actualizarEstado'])
         ->middleware('auth')
         ->name('admin.aplicacion_categorias.estado');
+
+    /*---------------------------------------------------------
+                   
+                       MODULO PARÁMETROS
+
+    ----------------------------------------------------------*/
+    //Manejo de Cargos
+    Route::get('/cargo', [ParametrosController::class, 'index'])->name('admin.parametros_cargos');
+    Route::post('/cargo', [ParametrosController::class, 'store'])->name('admin.parametros_cargos_store');
+    Route::put('/cargo/{cargo}', [ParametrosController::class, 'update'])->name('admin.parametros_cargos_update');
+    Route::delete('/cargo/{cargo}', [ParametrosController::class, 'destroy'])->name('admin.parametros_cargos_destroy');
+    
+    //Manejo de Tipos de Institución
+    Route::get('/tipos-institucion', [TipoInstitucionController::class, 'index'])->name('admin.parametros_tipos_institucion');
+    Route::post('/tipos-institucion', [TipoInstitucionController::class, 'store'])->name('admin.parametros_tipos_institucion_store');
+    Route::put('/tipos-institucion/{tipo}', [TipoInstitucionController::class, 'update'])->name('admin.parametros_tipos_institucion_update');
+    Route::delete('/tipos-institucion/{tipo}', [TipoInstitucionController::class, 'destroy'])->name('admin.parametros_tipos_institucion_destroy');
 });
+
 
 require __DIR__ . '/auth.php';
