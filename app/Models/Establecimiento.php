@@ -5,6 +5,7 @@ namespace App\Models;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use App\Traits\LogsActivity;
+use Illuminate\Support\Facades\DB;
 
 class Establecimiento extends Model
 {
@@ -41,5 +42,18 @@ class Establecimiento extends Model
     public function camara()
     {
         return $this->belongsTo(Camara::class, 'id_camara');
+    }
+
+    public function enUso(): bool
+    {
+        return $this->tieneObligacionesAsignadas();
+    }
+
+    public function tieneObligacionesAsignadas(): bool
+    {
+        return DB::table('camaras_obligaciones')
+            ->where('id_establecimiento', $this->id)
+            ->where('estado', 1)
+            ->exists();
     }
 }

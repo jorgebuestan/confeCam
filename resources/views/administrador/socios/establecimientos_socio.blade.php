@@ -2550,11 +2550,11 @@
                     });
             });
 
-            // Eliminar Establecimiento (DELETE)
+            // Eliminar Establecimiento de Socio (DELETE)
             $(document).on('click', '.delete-establecimiento', async function() {
                 const $btn = $(this);
                 const establecimientoId = $btn.data('id');
-                console.log('Eliminar Establecimiento ID:', establecimientoId);
+                console.log('Eliminar EstablecimientoSocio ID:', establecimientoId);
 
                 const {
                     isConfirmed
@@ -2569,43 +2569,43 @@
                     cancelButtonText: 'Cancelar',
                     allowOutsideClick: false,
                 });
-
                 if (!isConfirmed) return;
 
-                // Deshabilitar botón para evitar doble clic
+                // Evitar doble clic
                 $btn.prop('disabled', true);
 
-                // Mostrar loader (¡sin await!)
                 Swal.fire({
                     title: 'Eliminando',
                     text: 'Por favor espere',
                     icon: 'info',
                     allowOutsideClick: false,
                     showConfirmButton: false,
-                    didOpen: () => Swal.showLoading()
+                    didOpen: () => Swal.showLoading(),
                 });
 
                 $.ajax({
                         url: "{{ route('admin.eliminar_establecimiento_socio', ':id') }}".replace(
                             ':id', establecimientoId),
                         type: 'DELETE',
+                        dataType: 'json', // <-- importante para xhr.responseJSON
                         headers: {
                             'X-CSRF-TOKEN': $('meta[name="csrf-token"]').attr('content')
                         }
                     })
                     .done(function(res) {
                         Swal.close();
+
+                        const msg = (res && (res.message || res.success)) ||
+                            'Registro eliminado correctamente.';
                         Swal.fire({
                             icon: 'success',
                             title: 'Éxito',
-                            text: (res && res.success) ? res.success :
-                                'Registro eliminado correctamente.',
+                            text: msg,
                             confirmButtonText: 'Aceptar',
                             allowOutsideClick: false
                         }).then(() => {
                             if (typeof table !== 'undefined' && table.ajax) {
-                                table.ajax.reload(null,
-                                    false); // mantiene la página/paginación
+                                table.ajax.reload(null, false);
                             } else {
                                 location.reload();
                             }
@@ -2613,25 +2613,57 @@
                     })
                     .fail(function(xhr) {
                         Swal.close();
-                        const msg = (xhr.responseJSON && xhr.responseJSON.error) ?
-                            xhr.responseJSON.error :
-                            'Hubo un problema al eliminar el Registro.';
+
+                        const backendMsg =
+                            (xhr.responseJSON && (xhr.responseJSON.message || xhr.responseJSON
+                                .error)) ||
+                            (xhr.responseText || '').toString().trim();
+
+                        let friendlyMsg;
+                        switch (xhr.status) {
+                            case 409:
+                                friendlyMsg = backendMsg ||
+                                    'No se puede eliminar: el establecimiento del socio tiene obligaciones asociadas.';
+                                break;
+                            case 404:
+                                friendlyMsg = backendMsg || 'Registro no encontrado.';
+                                break;
+                            case 403:
+                                friendlyMsg = backendMsg ||
+                                    'No está autorizado para eliminar este registro.';
+                                break;
+                            case 500:
+                                friendlyMsg = backendMsg ||
+                                    'Error interno del servidor al eliminar el registro.';
+                                break;
+                            default:
+                                friendlyMsg = backendMsg ||
+                                    'Hubo un problema al eliminar el registro.';
+                                break;
+                        }
+
                         Swal.fire({
                             icon: 'error',
                             title: 'Error',
-                            text: msg,
+                            text: friendlyMsg,
                             confirmButtonText: 'Aceptar',
                             allowOutsideClick: false
                         });
-                        console.error('Eliminar fallo:', xhr.responseText || xhr.statusText);
+
+                        console.error('Eliminar EstablecimientoSocio fallo:', {
+                            status: xhr.status,
+                            backendMsg,
+                            xhr
+                        });
                     })
                     .always(function() {
                         // Rehabilitar el botón pase lo que pase
                         $btn.prop('disabled', false);
                     });
             });
-            // Selects dependientes para país, provincia, cantón y parroquia (crear y modificar)
 
+
+            // Selects dependientes para país, provincia, cantón y parroquia (crear y modificar)
             $('#pais').change(function() {
                 let paisId = $(this).val();
 
@@ -2935,8 +2967,7 @@
                     const establecimientoSocioLogUpdate = Array.isArray(root.update) ? root.update : [];
 
                     const lastItem = establecimientoSocioLogUpdate.length ?
-                        establecimientoSocioLogUpdate[establecimientoSocioLogUpdate.length - 1] :
-                        {
+                        establecimientoSocioLogUpdate[establecimientoSocioLogUpdate.length - 1] : {
                             created_at: null,
                             user: {
                                 name: 'N/A'

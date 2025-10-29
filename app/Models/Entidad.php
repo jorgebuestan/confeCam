@@ -5,6 +5,7 @@ namespace App\Models;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use App\Traits\LogsActivity;
+use Illuminate\Support\Facades\DB;
 
 class Entidad extends Model
 {
@@ -29,5 +30,18 @@ class Entidad extends Model
     public function obligaciones()
     {
         return $this->hasMany(EntidadObligacion::class, 'id_entidad', 'id');
+    }
+
+    public function enUso(): bool
+    {
+        return $this->tieneObligaciones();
+    }
+
+    public function tieneObligaciones(): bool
+    {
+        return DB::table('entidades_obligaciones')
+            ->where('id_entidad', $this->id)
+            ->where('estado', 1)
+            ->exists();
     }
 }

@@ -527,61 +527,60 @@ class EstablecimientoController extends Controller
         }
     }
 
-    //Esta version elimina definitivamente el registro
-    // public function eliminar_establecimiento(int $id) 
-    // {
-    //     $establecimiento = Establecimiento::findOrFail($id);
-
-    //     // 🔒 Policy: solo puede eliminar quien esté autorizado
-    //     $this->authorize('delete', $establecimiento);
-
-    //     try {
-    //         DB::transaction(function () use ($establecimiento) {
-    //             // Si necesitas borrar dependencias, hazlo aquí antes del delete.
-    //             $establecimiento->delete();
-    //         });
-
-    //         return response()->json([
-    //             'success' => true,
-    //             'message' => 'Registro eliminado correctamente.'
-    //         ]);
-    //     } catch (\Throwable $e) {
-    //         report($e);
-    //         return response()->json([
-    //             'success' => false,
-    //             'message' => 'No se pudo eliminar el establecimiento.'
-    //         ], 500);
-    //     }
-    // }
-
     public function eliminar_establecimiento(int $id)
     {
-        $establecimiento = Establecimiento::findOrFail($id);
+        // Trae el registro con bloqueo pesimista (en lugar de findOrFail para controlar el 404 en JSON)
+        $establecimiento = Establecimiento::query()
+            ->whereKey($id)
+            ->lockForUpdate()
+            ->first();
+
+        if (!$establecimiento) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Establecimiento no encontrado.',
+            ], 404);
+        }
 
         // Policy: autorización para “eliminar”
         $this->authorize('delete', $establecimiento);
 
-        // Si ya está “eliminado” evita trabajo innecesario
-        if ((int) $establecimiento->estado === 0) {
+        // Idempotencia: ya eliminado
+        if ((int) ($establecimiento->estado ?? 1) === 0) {
             return response()->json([
                 'success' => true,
                 'message' => 'El establecimiento ya se encontraba eliminado.',
-            ]);
+            ], 200);
+        }
+
+        // Regla de negocio: NO eliminar si tiene obligaciones en la pivote camaras_obligaciones
+        if (method_exists($establecimiento, 'enUso') ? $establecimiento->enUso() : $this->establecimientoEnUso($establecimiento->id)) {
+            return response()->json([
+                'success' => false,
+                'message' => 'No se puede eliminar: el establecimiento tiene obligaciones asociadas.',
+            ], 409);
         }
 
         try {
-            DB::transaction(function () use ($establecimiento) {
-                $establecimiento->update([
-                    'estado' => 0, // ← soft delete por estado
-                ]);
-            });
+            DB::beginTransaction();
+
+            // Soft delete por flag
+            $establecimiento->estado = 0;
+            $establecimiento->save();
+
+            DB::commit();
 
             return response()->json([
                 'success' => true,
                 'message' => 'Establecimiento eliminado correctamente.',
-            ]);
+            ], 200);
         } catch (\Throwable $e) {
-            report($e);
+            DB::rollBack();
+            Log::error('Error al eliminar establecimiento', [
+                'establecimiento_id' => $id,
+                'error' => $e->getMessage(),
+            ]);
+
             return response()->json([
                 'success' => false,
                 'message' => 'No se pudo eliminar el establecimiento.',

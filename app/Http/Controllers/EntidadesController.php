@@ -5,9 +5,6 @@ namespace App\Http\Controllers;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
-use App\Models\Pais;
-use App\Models\Provincia;
-use App\Models\Canton;
 use App\Models\TipoEntidad;
 use App\Models\Entidad;
 use App\Models\LogActivity;
@@ -19,29 +16,6 @@ class EntidadesController extends Controller
 {
     public function maestro_entidades()
     {
-        // $this->authorize('viewAny', Entidad::class);
-
-        // $paises      = Pais::orderBy('nombre', 'asc')->pluck('nombre', 'id');
-        // $provincias  = Provincia::where('id_pais', 57)->orderBy('nombre', 'asc')->pluck('nombre', 'id');
-        // $cantones    = Canton::where('id_pais', 57)->where('id_provincia', 2)->orderBy('nombre', 'asc')->pluck('nombre', 'id');
-        // $tipo_entidad = TipoEntidad::pluck('descripcion', 'id');
-
-        // // (opcional) defaults
-        // if ($provinciaDefault = Provincia::find(1)) $provincias->put($provinciaDefault->id, $provinciaDefault->nombre);
-        // if ($cantonDefault = Canton::find(1))       $cantones->put($cantonDefault->id,   $cantonDefault->nombre);
-
-        // // Permisos (útil si quieres mostrar/ocultar botones en Blade)
-        // /** @var \App\Models\User|\Spatie\Permission\Traits\HasRoles $u */
-        // $u = auth()->user();
-        // $canCrear   = $u->can('Obligaciones Legales - Entidades - Crear');
-        // $canEditar  = $u->can('Obligaciones Legales - Entidades - Editar');
-        // $canEliminar = $u->can('Obligaciones Legales - Entidades - Eliminar');
-
-        // return view(
-        //     'administrador.entidades.maestro_entidades',
-        //     compact('paises', 'provincias', 'cantones', 'tipo_entidad', 'canCrear', 'canEditar', 'canEliminar')
-        // );
-
         return redirect()->route('admin.obligaciones_legales.index', ['tab' => 'entidades']);
     }
 
@@ -105,15 +79,15 @@ class EntidadesController extends Controller
             $btns = '<div class="d-flex justify-content-center align-items-center gap-2">';
 
             if ($canEditar) {
-                $btns .= '<button type="button" class="btn btn-outline-warning mb-3 btn-sm rounded-pill open-modal" title="Modificar" data-id="' . $r->id . '">&nbsp;<i class="fa fa-pen"></i>&nbsp;</button>';
+                $btns .= '<button type="button" class="btn btn-outline-warning btn-sm btn-circle rounded-pill open-modal" title="Modificar" data-id="' . $r->id . '"><i class="fa fa-pen"></i></button>';
             } else {
-                $btns .= '<button type="button" class="btn btn-outline-secondary mb-3 btn-sm rounded-pill" disabled title="Sin permiso">&nbsp;<i class="fa fa-pen"></i>&nbsp;</button>';
+                $btns .= '<button type="button" class="btn btn-outline-secondary btn-sm btn-circle rounded-pill" disabled title="Sin permiso"><i class="fa fa-pen"></i></button>';
             }
 
             if ($canEliminar) {
-                $btns .= '<button type="button" class="btn btn-outline-danger btn-sm rounded-pill mb-3 delete-entidad" title="Eliminar" data-id="' . $r->id . '">&nbsp;<i class="fa fa-trash"></i>&nbsp;</button>';
+                $btns .= '<button type="button" class="btn btn-outline-danger btn-sm btn-circle rounded-pill delete-entidad" title="Eliminar" data-id="' . $r->id . '"><i class="fa fa-trash"></i></button>';
             } else {
-                $btns .= '<button type="button" class="btn btn-outline-secondary btn-sm rounded-pill mb-3" disabled title="Sin permiso">&nbsp;<i class="fa fa-trash"></i>&nbsp;</button>';
+                $btns .= '<button type="button" class="btn btn-outline-secondary btn-sm btn-circle rounded-pill" disabled title="Sin permiso"><i class="fa fa-trash"></i></button>';
             }
 
             $btns .= '</div>';
@@ -240,20 +214,52 @@ class EntidadesController extends Controller
 
     public function eliminar_entidad($id)
     {
-        $entidad = Entidad::find($id);
-        if (!$entidad) return response()->json(['error' => 'Entidad no encontrada'], 404);
+        // Bloqueo pesimista para evitar carreras
+        $entidad = Entidad::query()
+            ->whereKey($id)
+            ->lockForUpdate()
+            ->first();
+
+        if (!$entidad) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Entidad no encontrada.'
+            ], 404);
+        }
 
         $this->authorize('delete', $entidad);
 
+        // Regla de negocio: no eliminar si tiene obligaciones asignadas
+        if ($entidad->enUso()) {
+            return response()->json([
+                'success' => false,
+                'message' => 'No se puede eliminar: la entidad tiene obligaciones asignadas.'
+            ], 409);
+        }
+
         try {
             DB::beginTransaction();
+
             $entidad->estado = 0;
             $entidad->save();
+
             DB::commit();
-            return response()->json(['success' => 'Entidad eliminada correctamente']);
-        } catch (\Exception $e) {
+
+            return response()->json([
+                'success' => true,
+                'message' => 'Entidad eliminada correctamente.'
+            ], 200);
+        } catch (\Throwable $e) {
             DB::rollBack();
-            return response()->json(['error' => 'Error al eliminar la Entidad: ' . $e->getMessage()], 500);
+            Log::error('Error al eliminar entidad', [
+                'entidad_id' => $id,
+                'error' => $e->getMessage(),
+            ]);
+
+            return response()->json([
+                'success' => false,
+                'message' => 'Error al eliminar la Entidad.'
+            ], 500);
         }
     }
 

@@ -65,12 +65,16 @@
                                 <li><a href="{{ route('admin.maestro_camaras') }}" class="block text-gray-300 hover:text-white">
                                         🛠️ Mantenimiento de Cámaras</a></li>
                             @endcan
+                            @can('Camaras - Mantenimientos - Ver')
+                                <li><a href="{{ route('admin.maestro_camaras') }}" class="block text-gray-300 hover:text-white">
+                                        ✍️ Mantenimiento de Directivas</a></li>
+                            @endcan
                             @can('Camaras - Obligaciones - Ver')
                                 <li><a href="{{ route('admin.obligaciones_establecimientos') }}"
                                         class="block text-gray-300 hover:text-white">
                                         📤 Obligaciones por Cámara</a></li>
                             @endcan
-                            @can('Camaras - Archivos Obligaciones - Ver')
+                            @can('Camaras - Archivos Obligaciones - Ver Tabla')
                                 <li><a href="{{ route('camara.obligaciones.index') }}"
                                         class="block text-gray-300 hover:text-white">
                                         📂 Archivos de Obligaciones por Cámara</a>
@@ -113,7 +117,7 @@
                                 <li><a href="{{ route('admin.obligaciones_establecimientos_socio') }}"
                                         class="block text-gray-300 hover:text-white">🗃️ Obligaciones por Socios</a></li>
                             @endcan
-                            @can('Socios - Archivos Obligaciones - Ver')
+                            @can('Socios - Archivos Obligaciones - Ver Tabla')
                                 <li><a href="{{ route('socio.obligaciones.index') }}"
                                         class="block text-gray-300 hover:text-white"> 📑 Archivos de Obligaciones por Socios</a>
                                 </li>
@@ -137,20 +141,16 @@
                         <ul class="ml-4 mt-2 space-y-2">
                             @canany([
                                 'Obligaciones Legales - Entidades - Ver',
-                                'Obligaciones Legales - Obligaciones por
-                                Entidad - Ver',
+                                'Obligaciones Legales - Obligaciones por Entidad - Ver',
+                                'Obligaciones Legales - Obligaciones - Ver'
                                 ])
                                 <li>
                                     <a href="{{ route('admin.obligaciones_legales.index') }}"
                                         class="block text-gray-300 hover:text-white">
-                                        💼 Entidades y Obligaciones Legales
+                                        💼 Mantenimiento de Entidades y Obligaciones
                                     </a>
                                 </li>
                             @endcanany
-                            @can('Obligaciones Legales - Obligaciones - Ver')
-                                <li><a href="{{ route('admin.maestro_obligaciones') }}"
-                                        class="block text-gray-300 hover:text-white">🪛 Mantenimiento de Obligaciones</a></li>
-                            @endcan
                         </ul>
                     </details>
                 </li>
@@ -216,6 +216,28 @@
                 </li>
             @endcan
 
+            @can('Parámetros - Modulo - Ver')
+                <li>
+                    <details class="group">
+                        <summary
+                            class="flex items-center justify-between text-white hover:bg-gray-700 p-2 rounded-md cursor-pointer">
+                            <span class="flex items-center gap-3">
+                                <i class="fa fa-folder" style="color:rgb(81, 200, 255);"></i>
+                                <span>Parámetros</span>
+                            </span>
+                            <i class="fas fa-chevron-down group-open:rotate-180 transition-transform"></i>
+                        </summary>
+                        <ul class="ml-4 mt-2 space-y-2">
+                            
+                                <li><a href="{{ route('admin.parametros_cargos') }}"
+                                        class="block text-gray-300 hover:text-white"><i class="fa fa-user" style="color:rgb(81, 200, 255); margin-right: 0.5rem;"></i> Cargos</a>
+                                </li>
+                                <li><a href="{{ route('admin.parametros_tipos_institucion') }}"
+                                        class="block text-gray-300 hover:text-white"><i class="fa fa-school" style="color:rgb(81, 200, 255); margin-right: 0.5rem;"></i> Tipo de Instituciones</a>
+                                </li>
+
+                        </ul>
+            @endcan
         </ul>
     </nav>
 </aside>
