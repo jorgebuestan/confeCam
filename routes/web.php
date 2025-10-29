@@ -769,8 +769,8 @@ Route::middleware(['auth', SetCurrentCamaraContext::class])->group(function () {
         ->name('admin.aplicacion_categorias.estado');
 
     /*---------------------------------------------------------
-                   
-                       MODULO PARÁMETROS
+                
+                    MODULO PARÁMETROS
 
     ----------------------------------------------------------*/
     //Manejo de Cargos
