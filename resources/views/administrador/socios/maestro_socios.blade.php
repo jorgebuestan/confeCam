@@ -727,10 +727,10 @@
                     // Construcción UI
                     const $wrap = $('<div class="ms"></div>');
                     const $control = $(`
-      <div class="ms-control" tabindex="0">
-        <input class="ms-input" type="text" placeholder="${placeholder || 'Buscar…'}" aria-label="Buscar">
-      </div>
-    `);
+                                        <div class="ms-control" tabindex="0">
+                                            <input class="ms-input" type="text" placeholder="${placeholder || 'Buscar…'}" aria-label="Buscar">
+                                        </div>
+                                        `);
                     const $drop = $('<div class="ms-dropdown"></div>');
                     $sel.after($wrap.append($control, $drop));
 
@@ -3375,20 +3375,6 @@
                         let fechaInicio = parseDate(fechaIngreso);
                         let fechaFin = parseDate(vencimiento);
 
-                        /*if (fechaFin >= fechaInicio) {
-                            Swal.fire({
-                                target: document.getElementById('ModalSocio'),
-                                icon: 'error',
-                                title: 'Error',
-                                text: alertText,
-                                showConfirmButton: true,
-                                allowOutsideClick: false,
-                                confirmButtonText: 'Aceptar',
-                            });
-                            $('#' + id_fin).val('');
-                            return;
-                        }*/
-
                         if (fechaFin >= fechaInicio) {
                             $('#' + id_fin).val('');
                             $('#' + alertText).show();
@@ -3575,6 +3561,236 @@
                 const val = String($('#tipo_personeria').val() || '');
                 if (val && val !== '-1') applyPersoneriaUI(val);
             });
+
+            // Guarda el padre original de #juridico para poder regresarlo si cambias de personería
+            var $juridico = $('#juridico');
+            var $juridicoOriginalParent = $juridico.parent();
+
+            // Asegura que "Identificación sin RUC" esté en la misma fila que "Tipo de identificación"
+            function ensureSinRucInline() {
+                // Forzar que ambos sean col-md-6 y estén contiguos
+                $('#id_sin_ruc').removeClass('col-md-12').addClass('col-md-6');
+                $('#wrap_identificacion_sin_ruc').removeClass('col-md-12').addClass('col-md-6');
+
+                // Insertar el input al lado del select (justo después)
+                if ($('#wrap_identificacion_sin_ruc').prev()[0] !== $('#id_sin_ruc')[0]) {
+                    $('#wrap_identificacion_sin_ruc').insertAfter('#id_sin_ruc');
+                }
+
+                // Ocultar cualquier espaciador heredado
+                $('#div_tipo_identificacion').hide();
+            }
+
+            // Mueve el bloque de Representante Legal al tab de Datos Tributarios, o lo devuelve
+            function placeJuridico(inTributarios) {
+                if (!$juridico.length) return;
+                if (inTributarios) {
+                    // Mostrar tab tributario y mover bloque
+                    $('#tab_item_tributario').show();
+                    if (!$juridico.parent().is('#datos_tributarios')) {
+                        // Lo ponemos al inicio del tab tributario
+                        $('#datos_tributarios').prepend($juridico);
+                    }
+                    $juridico.show();
+                } else {
+                    // Ocultar/retirar de tributario y devolver a su padre original
+                    $juridico.hide();
+                    if ($juridicoOriginalParent && !$juridico.parent().is($juridicoOriginalParent)) {
+                        $juridico.appendTo($juridicoOriginalParent);
+                    }
+                }
+            }
+
+            // Refuerza la lógica de UI por personería (extiende tu applyPersoneriaUI si ya existe)
+            function applyPersoneriaUI_Ext(tipo) {
+                // Siempre aseguramos inline para SIN RUC
+                ensureSinRucInline();
+
+                if (tipo === '1') {
+                    // NATURAL SIN RUC
+                    $('#id_sin_ruc').show();
+                    $('#wrap_identificacion_sin_ruc').show();
+
+                    $('#id_con_ruc').hide(); // No mostrar identificación RUC
+                    $('#con_razon_social').hide(); // No razón social
+                    $('#sin_razon_social').show(); // Sí nombre
+                    $('#natural').show(); // contacto
+
+                    // Oculta tributarios
+                    $('#tab_item_tributario').hide();
+                    $('#datos_tributarios').removeClass('show active');
+                    $('.nav-link[href="#datos_generales"]').tab('show');
+
+                    // Representante legal no aplica
+                    placeJuridico(false);
+                } else if (tipo === '2') {
+                    // NATURAL CON RUC
+                    $('#id_con_ruc').show(); // Identificación RUC
+                    $('#con_razon_social').show();
+                    $('#natural').show();
+
+                    // Oculta componentes SIN RUC
+                    $('#id_sin_ruc').hide();
+                    $('#wrap_identificacion_sin_ruc').hide();
+                    $('#sin_razon_social').hide();
+
+                    // Mostrar tributarios
+                    $('#tab_item_tributario').show();
+
+                    // Representante legal no aplica
+                    placeJuridico(false);
+                } else if (tipo === '3') {
+                    // JURÍDICA
+                    $('#id_con_ruc').show(); // Mantén RUC visible para jurídicas
+                    $('#con_razon_social').show();
+                    $('#natural').hide(); // Contacto de representante está en #juridico
+
+                    // Oculta SIN RUC
+                    $('#id_sin_ruc').hide();
+                    $('#wrap_identificacion_sin_ruc').hide();
+                    $('#sin_razon_social').hide();
+
+                    // Mostrar tributarios y mover representante legal ahí
+                    $('#tab_item_tributario').show();
+                    placeJuridico(true);
+
+                    // Opcional: activar tab tributario al elegir jurídica
+                    // $('.nav-link[href="#datos_tributarios"]').tab('show');
+                } else {
+                    // Reset neutro
+                    $('#id_con_ruc, #id_sin_ruc, #wrap_identificacion_sin_ruc').hide();
+                    $('#sin_razon_social, #con_razon_social, #natural').hide();
+                    $('#tab_item_tributario').hide();
+                    $('#datos_tributarios').removeClass('show active');
+                    placeJuridico(false);
+                    $('.nav-link[href="#datos_generales"]').tab('show');
+                }
+            }
+
+            /* Hooks */
+            $('#tipo_personeria').off('change.personeriaExt').on('change.personeriaExt', function() {
+                const tipo = String($(this).val() || '');
+                applyPersoneriaUI_Ext(tipo);
+            });
+
+            // Al abrir "Nuevo" o "Editar", normalizar layout y aplicar estado
+            $('#ModalSocio').on('shown.bs.modal', function() {
+                ensureSinRucInline();
+                const tipo = String($('#tipo_personeria').val() || '');
+                if (tipo && tipo !== '-1') applyPersoneriaUI_Ext(tipo);
+            });
+
+            /* ==========================================
+       PREVIEW de imagen en el drop-area (#fotoFile)
+       ========================================== */
+            (function initLogoDropzone() {
+                const $drop = $('#drop-area');
+                const $input = $('#fotoFile'); // tu input real
+                const $link = $('#image-link'); // ya existente
+                const $img = $('#image-preview'); // ya existente
+
+                // Crea un contenedor de preview “in-place” dentro del drop (si no existe)
+                let $dzPreview = $('#dz-preview');
+                if (!$dzPreview.length) {
+                    $dzPreview = $('<div id="dz-preview" class="mt-2"></div>');
+                    $drop.append($dzPreview);
+                }
+
+                const MAX_BYTES = 10 * 1024 * 1024; // 10MB
+                const ACCEPTED = ['image/jpeg', 'image/png', 'image/svg+xml'];
+
+                // Helpers
+                function resetPreview() {
+                    $img.hide().attr('src', '#');
+                    $link.hide().attr('href', '#');
+                    $dzPreview.empty();
+                }
+
+                function renderPreview(file, dataUrl) {
+                    // Muestra preview pequeño en el drop
+                    const name = $('<div class="text-muted" style="font-size:.9rem;"></div>').text(file.name);
+                    const thumb = $(
+                        '<img alt="preview" style="max-width:180px; max-height:120px; border-radius:8px; display:block; margin:6px auto 4px;" />'
+                    ).attr('src', dataUrl);
+
+                    $dzPreview.empty().append(thumb, name);
+
+                    // Mantén también tu preview/link inferior (para edición)
+                    $img.attr('src', dataUrl).show();
+                    $link.attr('href', dataUrl).show();
+                }
+
+                function handleFile(file) {
+                    if (!file) return;
+
+                    if (!ACCEPTED.includes(file.type)) {
+                        Swal.fire({
+                            icon: 'warning',
+                            title: 'Formato no permitido',
+                            text: 'Solo JPG, PNG o SVG.',
+                            confirmButtonText: 'Aceptar',
+                            allowOutsideClick: false
+                        });
+                        $input.val('');
+                        resetPreview();
+                        return;
+                    }
+                    if (file.size > MAX_BYTES) {
+                        Swal.fire({
+                            icon: 'warning',
+                            title: 'Archivo muy grande',
+                            text: 'Tamaño máximo 10 MB.',
+                            confirmButtonText: 'Aceptar',
+                            allowOutsideClick: false
+                        });
+                        $input.val('');
+                        resetPreview();
+                        return;
+                    }
+
+                    const reader = new FileReader();
+                    reader.onload = (e) => renderPreview(file, e.target.result);
+                    reader.readAsDataURL(file);
+                }
+
+                // Click (ya lo manejas con el <label>, pero por si se hace drop)
+                $drop.on('dragenter dragover', function(e) {
+                    e.preventDefault();
+                    e.stopPropagation();
+                    $(this).css('background', '#f4f6f8');
+                });
+                $drop.on('dragleave dragend drop', function(e) {
+                    e.preventDefault();
+                    e.stopPropagation();
+                    $(this).css('background', '#fafbfc');
+                });
+                $drop.on('drop', function(e) {
+                    const dt = e.originalEvent.dataTransfer;
+                    if (!dt || !dt.files || !dt.files.length) return;
+                    const file = dt.files[0];
+
+                    // Setearlo en el input real (para que viaje en FormData)
+                    const dataTransfer = new DataTransfer();
+                    dataTransfer.items.add(file);
+                    $input[0].files = dataTransfer.files;
+
+                    handleFile(file);
+                });
+
+                // Cambio por click
+                $input.on('change', function() {
+                    const file = this.files && this.files[0];
+                    handleFile(file);
+                });
+
+                // Limpiar al cerrar modal
+                $('#ModalSocio').on('hidden.bs.modal', function() {
+                    // Si quieres preservar cuando editas, comenta el reset:
+                    // $input.val('');
+                    // resetPreview();
+                });
+            })();
+
 
 
         });
