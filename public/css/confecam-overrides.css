@@ -258,10 +258,26 @@ html:not(.sidebar-left-collapsed) #sidebar-left details[open] > ul > li + li{
   min-height:38px; padding:6px 8px; background:#fff;
   border:1px solid #d1d5db; border-radius:8px; cursor:text;
 }
+
+.ms-single .ms-control{
+  min-height:38px; padding:0;
+}
+
+.ms-single .ms-control input{
+  padding: 2px 10px;
+  min-height:38px;
+  border-radius: 7px;
+}
+
+.ms-control:focus-within{
+  border-color:#42afa2 !important;
+  box-shadow:0 0 0 3px rgba(66,175,162,.28) !important;
+}
+
 .ms-chip{
   display:inline-flex; align-items:center; gap:6px;
   padding:2px 8px; border-radius:9999px;
-  background:#eef6ff; border:1px solid #93c5fd; color:#1e3a8a;
+  background:#eef6ff; border:1px solid #93c5fd; color:#3b82f6;
   font-size:12px;
 }
 .ms-chip .x{ cursor:pointer; opacity:.75; }
