@@ -15,4 +15,11 @@ class TipoInstitucion extends Model
         'nombreTipoInstitucion',
         'estado',
     ];
+    
+    //Funcion para convertir a mayusculas 
+    public function setNombreCargosAttribute($value)
+    {
+        $this->attributes['nombreTipoInstitucion'] = strtoupper($value);
+    }
+   
 }

@@ -14,6 +14,10 @@ class Cargo extends Model
         //'descripcion',
         //'salario',
     ];
-
+//Funcion para convertir a mayusculas 
+public function setNombreCargosAttribute($value)
+    {
+        $this->attributes['nombreCargos'] = strtoupper($value);
+    }
    
 }
