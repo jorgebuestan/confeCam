@@ -13,27 +13,27 @@ class ObligacionPolicy
 
     public function viewAny(User $user): bool
     {
-        return $user->can('Obligaciones Legales - Obligaciones - Ver');
+        return $user->can('Parámetros - Obligaciones - Ver');
     }
 
     public function view(User $user, Obligacion $obligacion): bool
     {
-        return $user->can('Obligaciones Legales - Obligaciones - Ver');
+        return $user->can('Parámetros - Obligaciones - Ver');
     }
 
     public function create(User $user): bool
     {
-        return $user->can('Obligaciones Legales - Obligaciones - Crear');
+        return $user->can('Parámetros - Obligaciones - Crear');
     }
 
     public function update(User $user, Obligacion $obligacion): bool
     {
-        return $user->can('Obligaciones Legales - Obligaciones - Editar');
+        return $user->can('Parámetros - Obligaciones - Editar');
     }
 
     public function delete(User $user, Obligacion $obligacion): Response
     {
-        return $user->can('Obligaciones Legales - Obligaciones - Eliminar')
+        return $user->can('Parámetros - Obligaciones - Eliminar')
             ? Response::allow()
             : Response::deny('No tienes permisos para eliminar obligaciones.');
     }

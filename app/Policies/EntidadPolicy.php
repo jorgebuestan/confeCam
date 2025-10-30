@@ -11,31 +11,31 @@ class EntidadPolicy
     /** Ver listado / acceder al módulo */
     public function viewAny(User $user): bool
     {
-        return $user->can('Obligaciones Legales - Entidades - Ver');
+        return $user->can('Parámetros - Entidades - Ver');
     }
 
     /** Ver detalle (modal/detalle) */
     public function view(User $user, Entidad $model): bool
     {
-        return $user->can('Obligaciones Legales - Entidades - Ver');
+        return $user->can('Parámetros - Entidades - Ver');
     }
 
     /** Crear */
     public function create(User $user): bool
     {
-        return $user->can('Obligaciones Legales - Entidades - Crear');
+        return $user->can('Parámetros - Entidades - Crear');
     }
 
     /** Editar */
     public function update(User $user, Entidad $model): bool
     {
-        return $user->can('Obligaciones Legales - Entidades - Editar');
+        return $user->can('Parámetros - Entidades - Editar');
     }
 
     /** Eliminar (borrado lógico) */
     public function delete(User $user, Entidad $entidad): Response
     {
-        return $user->can('Obligaciones Legales - Entidades - Eliminar')
+        return $user->can('Parámetros - Entidades - Eliminar')
             ? Response::allow()
             : Response::deny('No tienes permisos para eliminar entidades.');
     }

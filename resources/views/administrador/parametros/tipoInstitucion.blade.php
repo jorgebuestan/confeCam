@@ -145,33 +145,50 @@
         </div>
     </div>
 
-    {{-- Modal Eliminar --}}
+    {{-- Modal Eliminar (actualizado con mismo estilo del anterior) --}}
     <div class="modal fade" id="modalEliminarTipoInstitucion" tabindex="-1" aria-labelledby="modalEliminarTipoInstitucionLabel" aria-hidden="true">
         <div class="modal-dialog modal-dialog-centered modal-sm">
-            <div class="modal-content border-0 shadow">
-                <div class="modal-header border-0 pb-0">
-                    <div class="d-flex align-items-center text-warning">
-                        <i class="fa-solid fa-triangle-exclamation fs-3 me-2"></i>
-                        <h5 class="modal-title mb-0" id="modalEliminarTipoInstitucionLabel">¿Está seguro de que desea eliminar este registro?</h5>
-                    </div>
-                    <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Cerrar"></button>
+            <div class="modal-content text-center border-0 shadow-lg p-4">
+
+                {{-- Ícono de advertencia --}}
+                <div class="mx-auto mb-3"
+                     style="width:70px; height:70px; border-radius:50%; background-color:#FFF4E5; display:flex; align-items:center; justify-content:center;">
+                    <i class="fa fa-exclamation fs-1" style="color:#F4B266;"></i>
                 </div>
-                <div class="modal-body text-center py-4">
-                    <p class="mb-0 text-muted">¿Estás seguro de que deseas eliminar el tipo de institución "<span id="nombreTipoInstitucionAEliminar" class="fw-semibold text-dark"></span>"? Esta acción no se puede deshacer.</p>
-                </div>
-                <div class="modal-footer border-0 justify-content-center gap-2">
-                    <button type="button" class="btn btn-sm px-4" data-bs-dismiss="modal" style="background-color: #3085d6; border-color: #3085d6; color: white;">Cancelar</button>
-                    <form id="formEliminarTipoInstitucion" method="POST" style="display: inline;">
+
+                {{-- Título --}}
+                <h3 class="fw-bold mb-2" style="color:#333;">¿Eliminar Institución?</h3>
+
+                {{-- Texto descriptivo --}}
+                <p class="text-muted mb-4">
+                    Esta acción no se puede deshacer.<br>
+                    Se eliminará "<span id="nombreTipoInstitucionAEliminar" class="fw-semibold text-dark"></span>".
+                </p>
+
+                {{-- Botones --}}
+                <div class="d-flex justify-content-center gap-2">
+                    <form id="formEliminarTipoInstitucion" method="POST" style="display:inline;">
                         @csrf
                         @method('DELETE')
-                        <button type="submit" class="btn btn-sm px-4" style="background-color: #d33; border-color: #d33; color: white;">Aceptar</button>
+                        <button type="submit"
+                                class="btn btn-danger px-4 fw-semibold"
+                                style="border-radius:8px;">
+                            Sí, eliminar
+                        </button>
                     </form>
+
+                    <button type="button"
+                            class="btn btn-primary px-4 fw-semibold"
+                            data-bs-dismiss="modal"
+                            style="border-radius:8px;">
+                        Cancelar
+                    </button>
                 </div>
             </div>
         </div>
     </div>
 
-    {{-- Medio para pasar datos al modal de editar --}}
+    {{-- Script para pasar datos al modal de editar --}}
     <script>
         const modalEditarTipoInstitucion = document.getElementById('modalEditarTipoInstitucion');
         modalEditarTipoInstitucion.addEventListener('show.bs.modal', event => {
@@ -184,7 +201,7 @@
         });
     </script>
 
-    {{-- Medio para pasar datos al modal de eliminar --}}
+    {{-- Script para pasar datos al modal de eliminar --}}
     <script>
         const modalEliminarTipoInstitucion = document.getElementById('modalEliminarTipoInstitucion');
         modalEliminarTipoInstitucion.addEventListener('show.bs.modal', event => {

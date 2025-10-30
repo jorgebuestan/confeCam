@@ -48,13 +48,6 @@ class RolesAndPermissionsSeeder extends Seeder
                     'Archivos Obligaciones' => ['Ver', 'Guardar', 'Eliminar', 'Detalles', 'Ver Tabla'],
                 ],
 
-                'Obligaciones Legales' => [
-                    'Modulo' => ['Ver'],
-                    'Entidades' => ['Ver', 'Crear', 'Editar', 'Eliminar'],
-                    'Obligaciones' => ['Ver', 'Crear', 'Editar', 'Eliminar'],
-                    'Obligaciones por Entidad' => ['Ver', 'Crear', 'Editar', 'Eliminar'],
-                ],
-
                 'Reportes' => [
                     'Modulo' => ['Ver'],
                     'Socios por Camara' => ['Ver', 'Exportar PDF', 'Exportar Excel'],
@@ -71,6 +64,9 @@ class RolesAndPermissionsSeeder extends Seeder
                     'Modulo' => ['Ver'],
                     'Cargos' => ['Ver', 'Crear', 'Editar', 'Eliminar'],
                     'TipoInstituciones' => ['Ver', 'Crear', 'Editar', 'Eliminar'],
+                    'Entidades' => ['Ver', 'Crear', 'Editar', 'Eliminar'],
+                    'Obligaciones' => ['Ver', 'Crear', 'Editar', 'Eliminar'],
+                    'Obligaciones por Entidad' => ['Ver', 'Crear', 'Editar', 'Eliminar'],
                 ],
             ];
 
@@ -190,22 +186,7 @@ class RolesAndPermissionsSeeder extends Seeder
                 'Socios - Archivos Obligaciones - Eliminar',
                 'Socios - Archivos Obligaciones - Detalles',
                 'Socios - Archivos Obligaciones - Ver Tabla',
-
-                // Obligaciones Legales
-                'Obligaciones Legales - Modulo - Ver',
-                'Obligaciones Legales - Entidades - Ver',
-                'Obligaciones Legales - Entidades - Crear',
-                'Obligaciones Legales - Entidades - Editar',
-                'Obligaciones Legales - Entidades - Eliminar',
-                'Obligaciones Legales - Obligaciones - Ver',
-                'Obligaciones Legales - Obligaciones - Crear',
-                'Obligaciones Legales - Obligaciones - Editar',
-                'Obligaciones Legales - Obligaciones - Eliminar',
-                'Obligaciones Legales - Obligaciones por Entidad - Ver',
-                'Obligaciones Legales - Obligaciones por Entidad - Crear',
-                'Obligaciones Legales - Obligaciones por Entidad - Editar',
-                'Obligaciones Legales - Obligaciones por Entidad - Eliminar',
-
+                
                 // Reportes
                 'Reportes - Modulo - Ver',
                 'Reportes - Socios por Camara - Ver',
@@ -241,6 +222,18 @@ class RolesAndPermissionsSeeder extends Seeder
                 'Parámetros - TipoInstituciones - Crear',
                 'Parámetros - TipoInstituciones - Editar',
                 'Parámetros - TipoInstituciones - Eliminar',
+                'Parámetros - Entidades - Ver',
+                'Parámetros - Entidades - Crear',
+                'Parámetros - Entidades - Editar',
+                'Parámetros - Entidades - Eliminar',
+                'Parámetros - Obligaciones - Ver',
+                'Parámetros - Obligaciones - Crear',
+                'Parámetros - Obligaciones - Editar',
+                'Parámetros - Obligaciones - Eliminar',
+                'Parámetros - Obligaciones por Entidad - Ver',
+                'Parámetros - Obligaciones por Entidad - Crear',
+                'Parámetros - Obligaciones por Entidad - Editar',
+                'Parámetros - Obligaciones por Entidad - Eliminar',
 
             ];
             $administrador->syncPermissions($adminAllows);
@@ -301,21 +294,22 @@ class RolesAndPermissionsSeeder extends Seeder
                 'Socios - Archivos Obligaciones - Detalles',
                 'Socios - Archivos Obligaciones - Ver Tabla',
 
-                // Obligaciones Legales
-                'Obligaciones Legales - Modulo - Ver',
-                'Obligaciones Legales - Entidades - Ver',
-                'Obligaciones Legales - Entidades - Crear',
-                'Obligaciones Legales - Entidades - Editar',
-                'Obligaciones Legales - Entidades - Eliminar',
-                'Obligaciones Legales - Obligaciones - Ver',
-                'Obligaciones Legales - Obligaciones - Crear',
-                'Obligaciones Legales - Obligaciones - Editar',
-                'Obligaciones Legales - Obligaciones - Eliminar',
-                'Obligaciones Legales - Obligaciones por Entidad - Ver',
-                'Obligaciones Legales - Obligaciones por Entidad - Crear',
-                'Obligaciones Legales - Obligaciones por Entidad - Editar',
-                'Obligaciones Legales - Obligaciones por Entidad - Eliminar',
-
+                //Obligaciones Legales
+                //'Obligaciones Legales - Modulo - Ver',
+                'Parámetros - Modulo - Ver',
+                'Parámetros - Entidades - Ver',
+                'Parámetros - Entidades - Crear',
+                'Parámetros - Entidades - Editar',
+                'Parámetros - Entidades - Eliminar',
+                'Parámetros - Obligaciones - Ver',
+                'Parámetros - Obligaciones - Crear',
+                'Parámetros - Obligaciones - Editar',
+                'Parámetros - Obligaciones - Eliminar',
+                'Parámetros - Obligaciones por Entidad - Ver',
+                'Parámetros - Obligaciones por Entidad - Crear',
+                'Parámetros - Obligaciones por Entidad - Editar',
+                'Parámetros - Obligaciones por Entidad - Eliminar',
+                
                 // Reportes
                 'Reportes - Modulo - Ver',
                 'Reportes - Socios por Camara - Ver',
@@ -347,11 +341,11 @@ class RolesAndPermissionsSeeder extends Seeder
                 'Socios - Obligaciones - Ver',
                 'Socios - Archivos Obligaciones - Ver',
 
-                // Obligaciones Legales
-                'Obligaciones Legales - Modulo - Ver',
-                'Obligaciones Legales - Entidades - Ver',
-                'Obligaciones Legales - Obligaciones - Ver',
-                'Obligaciones Legales - Obligaciones por Entidad - Ver',
+                //Obligaciones Legales
+                //'Obligaciones Legales - Modulo - Ver',
+                'Parámetros - Entidades - Ver',
+                'Parámetros - Obligaciones - Ver',
+                'Parámetros - Obligaciones por Entidad - Ver',
 
                 // Reportes
                 'Reportes - Modulo - Ver',

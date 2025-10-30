@@ -71,8 +71,8 @@ class ObligacionesController extends Controller
 
         /** @var \App\Models\User|\Spatie\Permission\Traits\HasRoles $u */
         $u = Auth::user();
-        $canEdit   = $u->can('Obligaciones Legales - Obligaciones - Editar');
-        $canDelete = $u->can('Obligaciones Legales - Obligaciones - Eliminar');
+        $canEdit   = $u->can('Parámetros - Obligaciones - Editar');
+        $canDelete = $u->can('Parámetros - Obligaciones - Eliminar');
 
         $data = $obligaciones->map(function ($obligacion) use ($request, $canEdit, $canDelete) {
             $boton = '';

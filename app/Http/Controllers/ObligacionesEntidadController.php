@@ -85,7 +85,7 @@ class ObligacionesEntidadController extends Controller
         /** @var \App\Models\User|\Spatie\Permission\Traits\HasRoles $u */
         $u = Auth::user();
         $modulo = (int) $request->input('modulo', 1); // 1 = con botón eliminar; 2 = seleccionar
-        $puedeEliminar = $u->can('Obligaciones Legales - Obligaciones por Entidad - Eliminar');
+        $puedeEliminar = $u->can('Parámetros - Obligaciones por Entidad - Eliminar');
 
         $data = $obligaciones->map(function ($obligacion) use ($modulo, $puedeEliminar) {
             $btn = '';

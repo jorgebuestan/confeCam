@@ -72,8 +72,8 @@ class EntidadesController extends Controller
         // Permisos de acción
         /** @var \App\Models\User|\Spatie\Permission\Traits\HasRoles $u */
         $u = auth()->user();
-        $canEditar   = $u->can('Obligaciones Legales - Entidades - Editar');
-        $canEliminar = $u->can('Obligaciones Legales - Entidades - Eliminar');
+        $canEditar   = $u->can('Parámetros - Entidades - Editar');
+        $canEliminar = $u->can('Parámetros - Entidades - Eliminar');
 
         $data = $rows->map(function ($r) use ($canEditar, $canEliminar) {
             $btns = '<div class="d-flex justify-content-center align-items-center gap-2">';

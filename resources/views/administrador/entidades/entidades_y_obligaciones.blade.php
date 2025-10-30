@@ -880,7 +880,7 @@
             canViewEntidades: {{ $canViewEntidades ? 'true' : 'false' }},
             canViewObligaciones: {{ $canViewObligaciones ? 'true' : 'false' }},
             canViewObligacionesMto: {{ $canViewObligacionesMto ? 'true' : 'false' }},
-            activeTab: @json($activeTab)
+            activeTab: @json($activeTab),
         };
     </script>
 

@@ -137,33 +137,50 @@
         </div>
     </div>
 
+    {{-- Modal Eliminar --}}
+    <div class="modal fade" id="modalEliminarCargo" tabindex="-1" aria-labelledby="modalEliminarCargoLabel" aria-hidden="true">
+        <div class="modal-dialog modal-dialog-centered modal-sm">
+            <div class="modal-content text-center border-0 shadow-lg p-4">
 
-   <div class="modal fade" id="modalEliminarCargo" tabindex="-1" aria-labelledby="modalEliminarCargoLabel" aria-hidden="true">
-    <div class="modal-dialog modal-dialog-centered modal-sm">
-        <div class="modal-content border-0 shadow">
-            <div class="modal-header border-0 pb-0">
-                <div class="d-flex align-items-center text-warning">
-                    <i class="fa-solid fa-triangle-exclamation fs-3 me-2"></i>
-                    <h5 class="modal-title mb-0" id="modalEliminarCargoLabel">¿Está seguro de que desea eliminar este registro?</h5>
+                {{-- Ícono de advertencia --}}
+                <div class="mx-auto mb-3"
+                     style="width:70px; height:70px; border-radius:50%; background-color:#FFF4E5; display:flex; align-items:center; justify-content:center;">
+                    <i class="fa fa-exclamation fs-1" style="color:#F4B266;"></i>
                 </div>
-                <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Cerrar"></button>
-            </div>
-            <div class="modal-body text-center py-4">
-                <p class="mb-0 text-muted">¿Estás seguro de que deseas eliminar el cargo "<span id="nombreCargoAEliminar" class="fw-semibold text-dark"></span>"? Esta acción no se puede deshacer.</p>
-            </div>
-            <div class="modal-footer border-0 justify-content-center gap-2">
-                <button type="button" class="btn btn-sm px-4" data-bs-dismiss="modal" style="background-color: #3085d6; border-color: #3085d6; color: white;">Cancelar</button>
-                <form id="formEliminarCargo" method="POST" style="display: inline;">
-                    @csrf
-                    @method('DELETE')
-                    <button type="submit" class="btn btn-sm px-4" style="background-color: #d33; border-color: #d33; color: white;">Aceptar</button>
-                </form>
+
+                {{-- Accion Eliminar --}}
+                <h3 class="fw-bold mb-2" style="color:#333;">¿Eliminar Cargo?</h3>
+
+                {{-- Texto accion eliminar --}}
+                <p class="text-muted mb-4">
+                    Esta acción no se puede deshacer.<br>
+                    Se eliminará el cargo <span id="nombreCargoAEliminar" class="fw-semibold text-dark"></span>.
+                </p>
+
+                {{-- Botones --}}
+                <div class="d-flex justify-content-center gap-2">
+                    <form id="formEliminarCargo" method="POST" style="display:inline;">
+                        @csrf
+                        @method('DELETE')
+                        <button type="submit"
+                                class="btn btn-danger px-4 fw-semibold"
+                                style="border-radius:8px;">
+                            Sí, eliminar
+                        </button>
+                    </form>
+
+                    <button type="button"
+                            class="btn btn-primary px-4 fw-semibold"
+                            data-bs-dismiss="modal"
+                            style="border-radius:8px;">
+                        Cancelar
+                    </button>
+                </div>
             </div>
         </div>
     </div>
-</div>
 
-    {{-- Medio para pasar datos al modal de editar --}}
+    {{-- JS para pasar datos al modal de editar --}}
     <script>
         const modalEditarCargo = document.getElementById('modalEditarCargo');
         modalEditarCargo.addEventListener('show.bs.modal', event => {
@@ -176,7 +193,7 @@
         });
     </script>
 
-    {{-- Medio para pasar datos al modal de eliminar --}}
+    {{-- JS para pasar datos al modal de eliminar --}}
     <script>
         const modalEliminarCargo = document.getElementById('modalEliminarCargo');
         modalEliminarCargo.addEventListener('show.bs.modal', event => {

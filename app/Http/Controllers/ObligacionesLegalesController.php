@@ -11,8 +11,8 @@ class ObligacionesLegalesController extends Controller
 {
     public function indexUnified_Original()
     {
-        $canViewEntidades    = Gate::allows('Obligaciones Legales - Entidades - Ver');
-        $canViewObligaciones = Gate::allows('Obligaciones Legales - Obligaciones por Entidad - Ver');
+        $canViewEntidades    = Gate::allows('Parámetros - Entidades - Ver');
+        $canViewObligaciones = Gate::allows('Parámetros - Obligaciones por Entidad - Ver');
 
         // Si no puede ver nada, 403 global
         if (!$canViewEntidades && !$canViewObligaciones) {
@@ -44,9 +44,9 @@ class ObligacionesLegalesController extends Controller
         // Permisos para botoneras del tab ENTIDADES
         /** @var \App\Models\User|\Spatie\Permission\Traits\HasRoles $u */
         $u = auth()->user();
-        $canCrear     = $u->can('Obligaciones Legales - Entidades - Crear');
-        $canEditar    = $u->can('Obligaciones Legales - Entidades - Editar');
-        $canEliminar  = $u->can('Obligaciones Legales - Entidades - Eliminar');
+        $canCrear     = $u->can('Parámetros - Entidades - Crear');
+        $canEditar    = $u->can('Parámetros - Entidades - Editar');
+        $canEliminar  = $u->can('Parámetros - Entidades - Eliminar');
 
         // ====== Datos del tab OBLIGACIONES (venían de entidades_obligaciones) ======
         $tiempo_presentacion = TiempoPresentacion::pluck('descripcion', 'id');
@@ -73,9 +73,9 @@ class ObligacionesLegalesController extends Controller
 
     public function indexUnified()
     {
-        $canViewEntidades        = Gate::allows('Obligaciones Legales - Entidades - Ver');
-        $canViewObligacionesMto  = Gate::allows('Obligaciones Legales - Obligaciones - Ver'); // mantenimiento
-        $canViewObligaciones     = Gate::allows('Obligaciones Legales - Obligaciones por Entidad - Ver');
+        $canViewEntidades        = Gate::allows('Parámetros - Entidades - Ver');
+        $canViewObligacionesMto  = Gate::allows('Parámetros - Obligaciones - Ver'); // mantenimiento
+        $canViewObligaciones     = Gate::allows('Parámetros - Obligaciones por Entidad - Ver');
 
         if (!$canViewEntidades && !$canViewObligacionesMto && !$canViewObligaciones) {
             return view('not_authorized');
@@ -105,9 +105,9 @@ class ObligacionesLegalesController extends Controller
         $u = auth()->user();
 
         // Permisos de ENTIDADES (mantén estos nombres porque tu JS los usa)
-        $canCrear    = $u->can('Obligaciones Legales - Entidades - Crear');
-        $canEditar   = $u->can('Obligaciones Legales - Entidades - Editar');
-        $canEliminar = $u->can('Obligaciones Legales - Entidades - Eliminar');
+        $canCrear    = $u->can('Parámetros - Entidades - Crear');
+        $canEditar   = $u->can('Parámetros - Entidades - Editar');
+        $canEliminar = $u->can('Parámetros - Entidades - Eliminar');
 
         // ===== OBLIGACIONES POR ENTIDAD =====
         $tiempo_presentacion = TiempoPresentacion::pluck('descripcion', 'id');

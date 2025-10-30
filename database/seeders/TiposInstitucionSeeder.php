@@ -7,19 +7,17 @@ use Illuminate\Support\Facades\DB;
 
 class TiposInstitucionSeeder extends Seeder
 {
-    /**
-     * Run the database seeds.
-     */
+
     public function run(): void
     {
         $tipos = [
-            ['nombreTipoInstitucion' => 'Cámara', 'estado' => true],
-            ['nombreTipoInstitucion' => 'Fundación', 'estado' => true],
-            ['nombreTipoInstitucion' => 'Comité', 'estado' => true],
-            ['nombreTipoInstitucion' => 'Asociaciones', 'estado' => true],
-            ['nombreTipoInstitucion' => 'Clubes', 'estado' => true],
-            ['nombreTipoInstitucion' => 'Federaciones', 'estado' => true],
-            ['nombreTipoInstitucion' => 'Confederaciones', 'estado' => true],
+            ['nombreTipoInstitucion' => 'CÁMARA', 'estado' => true],
+            ['nombreTipoInstitucion' => 'FUNDACIÓN', 'estado' => true],
+            ['nombreTipoInstitucion' => 'COMITÉ', 'estado' => true],
+            ['nombreTipoInstitucion' => 'ASOCIACIONES', 'estado' => true],
+            ['nombreTipoInstitucion' => 'CLUBES', 'estado' => true],
+            ['nombreTipoInstitucion' => 'FEDERACIONES', 'estado' => true],
+            ['nombreTipoInstitucion' => 'CONFEDERACIONES', 'estado' => true],
         ];
 
         DB::table('tipos_institucion')->insert($tipos);
